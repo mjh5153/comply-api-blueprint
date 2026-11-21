@@ -16,10 +16,10 @@ public final class JdbcTenantDirectory implements TenantDirectory {
     private final DataSource dataSource;
     private final JdbcClient jdbc;
 
-    public JdbcTenantDirectory(TenantScopedJdbc scoped, DataSource dataSource, JdbcClient jdbc) {
+    public JdbcTenantDirectory(TenantScopedJdbc scoped, DataSource dataSource) {
         this.scoped = scoped;
         this.dataSource = dataSource;
-        this.jdbc = jdbc;
+        this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Override

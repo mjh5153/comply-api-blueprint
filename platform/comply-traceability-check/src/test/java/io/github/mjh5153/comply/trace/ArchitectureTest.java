@@ -200,22 +200,26 @@ class ArchitectureTest {
 
     @Test
     @Tag("SEC-04")
-    void SEC04_noTransactionalAnnotationsInCoreOrAdapterPackages() {
+    void SEC04_noTransactionalAnnotationsInCoreAdapterOrRuntimePackages() {
         // The tenant transaction boundary is TenantScopedJdbc.inCurrentTenant only; a declarative transaction would
-        // open a connection without app.tenant_id (or be rejected at run time).
+        // open a connection without app.tenant_id (or be rejected at run time). Meta-annotations are covered too.
         String[] transactional = {
-            "org.springframework.transaction.annotation.Transactional", "jakarta.transaction.Transactional"
+            "org.springframework.transaction.annotation.Transactional",
+            "jakarta.transaction.Transactional",
+            "javax.transaction.Transactional"
         };
-        String[] scope = Stream.concat(Arrays.stream(CORE_PACKAGES), Stream.of(ADAPTERS))
+        String[] scope = Stream.concat(Arrays.stream(CORE_PACKAGES), Stream.of(ADAPTERS, RUNTIMES))
                 .toArray(String[]::new);
         noClasses().that().resideInAnyPackage(scope)
-                .should().beAnnotatedWith(transactional[0])
-                .orShould().beAnnotatedWith(transactional[1])
+                .should().beMetaAnnotatedWith(transactional[0])
+                .orShould().beMetaAnnotatedWith(transactional[1])
+                .orShould().beMetaAnnotatedWith(transactional[2])
                 .allowEmptyShould(true)
                 .check(classes);
         noMethods().that().areDeclaredInClassesThat().resideInAnyPackage(scope)
-                .should().beAnnotatedWith(transactional[0])
-                .orShould().beAnnotatedWith(transactional[1])
+                .should().beMetaAnnotatedWith(transactional[0])
+                .orShould().beMetaAnnotatedWith(transactional[1])
+                .orShould().beMetaAnnotatedWith(transactional[2])
                 .allowEmptyShould(true)
                 .check(classes);
     }

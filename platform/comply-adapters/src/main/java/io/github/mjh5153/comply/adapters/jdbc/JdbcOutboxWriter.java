@@ -13,9 +13,9 @@ public final class JdbcOutboxWriter implements OutboxWriter {
     private final DataSource dataSource;
     private final JdbcClient jdbc;
 
-    public JdbcOutboxWriter(DataSource dataSource, JdbcClient jdbc) {
+    public JdbcOutboxWriter(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.jdbc = jdbc;
+        this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Override

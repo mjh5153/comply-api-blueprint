@@ -24,9 +24,9 @@ public final class JdbcAuditLog implements AuditLog {
     private final DataSource dataSource;
     private final JdbcClient jdbc;
 
-    public JdbcAuditLog(DataSource dataSource, JdbcClient jdbc) {
+    public JdbcAuditLog(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.jdbc = jdbc;
+        this.jdbc = JdbcClient.create(dataSource);
     }
 
     @Override

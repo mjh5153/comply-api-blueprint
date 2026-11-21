@@ -54,7 +54,7 @@ class JdbcAdaptersIT {
         ds = DB.loginAs("api_rw").dataSource();
         jdbc = JdbcClient.create(ds);
         transactionManager = new DataSourceTransactionManager(ds);
-        scoped = new TenantScopedJdbc(ds, jdbc, transactionManager);
+        scoped = new TenantScopedJdbc(ds, transactionManager);
     }
 
     OutboxEvent event(TenantId tenant, UUID id) {
@@ -81,7 +81,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("REL-02")
     void REL02_enqueueIsIdempotentOnTheStableEventId() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
         UUID id = UUID.randomUUID();
 
         boolean first = TenantContext.callAs(alice, () -> scoped.inCurrentTenant(() -> writer.enqueue(event(a, id))));
@@ -106,8 +106,8 @@ class JdbcAdaptersIT {
     @Tag("SEC-03")
     @Tag("SEC-08")
     void SEC03_SEC08_writersRejectAnotherTenantsRecordsBeforeTheDatabase() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
-        JdbcAuditLog auditLog = new JdbcAuditLog(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
+        JdbcAuditLog auditLog = new JdbcAuditLog(ds);
 
         assertThatThrownBy(() -> TenantContext.runAs(alice, () -> scoped.inCurrentTenant(
                 () -> writer.enqueue(event(b, UUID.randomUUID()))))).isInstanceOf(CrossTenantAccessException.class);
@@ -120,7 +120,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_scopedJdbcAndWriterFailClosedWithoutTenantContextOrTransaction() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
 
         assertThatThrownBy(() -> scoped.inCurrentTenant(() -> 1)).isInstanceOf(TenantContextMissingException.class);
         assertThatThrownBy(() -> TenantContext.runAs(alice, () -> writer.enqueue(event(a, UUID.randomUUID()))))
@@ -130,7 +130,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_writerFailsClosedInsideAPlainTransactionThatInCurrentTenantDidNotOpen() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
         TransactionTemplate plain = new TransactionTemplate(transactionManager);
 
         assertThatThrownBy(() -> TenantContext.runAs(alice, () -> plain.execute(
@@ -141,7 +141,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_tenantAuditFailsClosedInsideAPlainTransactionThatInCurrentTenantDidNotOpen() {
-        JdbcAuditLog auditLog = new JdbcAuditLog(ds, jdbc);
+        JdbcAuditLog auditLog = new JdbcAuditLog(ds);
         TransactionTemplate plain = new TransactionTemplate(transactionManager);
         AuditEvent event = audit(Scope.tenant(a));
 
@@ -154,7 +154,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_inCurrentTenantRejectsJoiningAnOuterTransactionItDidNotOpenForAliceThenBob() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
         TransactionTemplate outer = new TransactionTemplate(transactionManager);
 
         // The outer transaction has no tenant context. Without the binding check, alice's set_config would be
@@ -204,7 +204,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_writerFailsClosedInsideARequiresNewTransactionOpenedInsideInCurrentTenant() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
         TransactionTemplate requiresNew = new TransactionTemplate(transactionManager);
         requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         UUID id = UUID.randomUUID();
@@ -240,13 +240,30 @@ class JdbcAdaptersIT {
 
     @Test
     @Tag("SEC-04")
+    void SEC04_secondTenantTransactionInsideNotSupportedIsRejectedWithAClearMessageBeforeTheWork() {
+        TransactionTemplate notSupported = new TransactionTemplate(transactionManager);
+        notSupported.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+        boolean[] workRan = {false};
+
+        TenantContext.runAs(alice, () -> scoped.inCurrentTenant(() -> {
+            assertThatThrownBy(() -> notSupported.execute(status -> scoped.inCurrentTenant(() -> {
+                workRan[0] = true;
+                return null;
+            }))).isInstanceOf(IllegalStateException.class).hasMessageContaining("tenant transaction already open");
+            return null;
+        }));
+
+        assertThat(workRan[0]).isFalse();
+    }
+
+    @Test
+    @Tag("SEC-04")
     void SEC04_writerAndDirectoryOnAnotherDataSourceFailClosedInsideInCurrentTenant() {
         // As above: let the outer transaction commit despite the caught rejections inside it.
         transactionManager.setGlobalRollbackOnParticipationFailure(false);
         DataSource other = DB.loginAs("api_rw").dataSource();
-        JdbcClient otherJdbc = JdbcClient.create(other);
-        JdbcOutboxWriter otherWriter = new JdbcOutboxWriter(other, otherJdbc);
-        JdbcTenantDirectory otherDirectory = new JdbcTenantDirectory(scoped, other, otherJdbc);
+        JdbcOutboxWriter otherWriter = new JdbcOutboxWriter(other);
+        JdbcTenantDirectory otherDirectory = new JdbcTenantDirectory(scoped, other);
 
         TenantContext.runAs(alice, () -> scoped.inCurrentTenant(() -> {
             assertThatThrownBy(() -> otherWriter.enqueue(event(a, UUID.randomUUID())))
@@ -262,7 +279,7 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-04")
     void SEC04_nestedInCurrentTenantForTheSameTenantJoinsTheOpenTransaction() {
-        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds, jdbc);
+        JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
 
         TenantContext.runAs(alice, () -> scoped.inCurrentTenant(() -> {
             writer.enqueue(event(a, UUID.randomUUID()));
@@ -281,7 +298,7 @@ class JdbcAdaptersIT {
                 new SingleConnectionDataSource(login.url(), login.username(), login.password(), true);
         try {
             JdbcClient reused = JdbcClient.create(single);
-            TenantScopedJdbc reusedScoped = new TenantScopedJdbc(single, reused, new DataSourceTransactionManager(single));
+            TenantScopedJdbc reusedScoped = new TenantScopedJdbc(single, new DataSourceTransactionManager(single));
 
             String during = TenantContext.callAs(alice, () -> reusedScoped.inCurrentTenant(() -> reused
                     .sql("select comply.current_tenant_id()::text").query(String.class).single()));
@@ -298,7 +315,7 @@ class JdbcAdaptersIT {
     @Tag("OBS-25")
     @Tag("DATA-20")
     void OBS25_DATA20_tenantAuditEventIsAppendedOnceWithReferenceColumnsOnly() {
-        JdbcAuditLog auditLog = new JdbcAuditLog(ds, jdbc);
+        JdbcAuditLog auditLog = new JdbcAuditLog(ds);
         AuditEvent event = audit(Scope.tenant(a));
 
         TenantContext.runAs(alice, () -> scoped.inCurrentTenant(() -> {
@@ -337,8 +354,8 @@ class JdbcAdaptersIT {
     @Tag("OBS-25")
     void INV06_SEC07_OBS25_sharedCatalogEventsAreWrittenByCatalogRolesOnly() {
         DataSource ingestionDs = DB.loginAs("ingestion_rw").dataSource();
-        JdbcAuditLog ingestionLog = new JdbcAuditLog(ingestionDs, JdbcClient.create(ingestionDs));
-        JdbcAuditLog apiLog = new JdbcAuditLog(ds, jdbc);
+        JdbcAuditLog ingestionLog = new JdbcAuditLog(ingestionDs);
+        JdbcAuditLog apiLog = new JdbcAuditLog(ds);
         AuditEvent shared = audit(Scope.sharedCatalog());
 
         ingestionLog.append(shared);
@@ -353,7 +370,7 @@ class JdbcAdaptersIT {
     @Tag("SEC-08")
     @Tag("SEC-03")
     void SEC08_SEC03_tenantDirectoryReturnsOnlyTheCallersTenant() {
-        JdbcTenantDirectory directory = new JdbcTenantDirectory(scoped, ds, jdbc);
+        JdbcTenantDirectory directory = new JdbcTenantDirectory(scoped, ds);
 
         assertThat(TenantContext.callAs(alice, () -> directory.statusOf(a))).contains(TenantStatus.ACTIVE);
         assertThat(TenantContext.callAs(bob, () -> directory.statusOf(b))).contains(TenantStatus.SUSPENDED);

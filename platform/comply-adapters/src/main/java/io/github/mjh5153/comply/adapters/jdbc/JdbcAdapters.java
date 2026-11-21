@@ -7,13 +7,12 @@ import io.github.mjh5153.comply.tenancy.application.port.TenantDirectory;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /**
  * Imported by each runtime's composition root; binds core ports to their JDBC implementations (ARCH-02).
- * Everything is built from the one injected DataSource. The JdbcClient and the transaction manager are kept private
- * (not beans) so they cannot clash with a transaction manager Boot auto-configures; transaction resources are keyed
+ * Everything is built from the one injected DataSource. Each adapter derives its own JdbcClient from that DataSource, and the
+ * transaction manager is kept private (not a bean) so they cannot clash with a transaction manager Boot auto-configures; transaction resources are keyed
  * by DataSource, so this private manager and any other manager on the same DataSource share one transaction.
  * The private manager does not receive Boot's TransactionManagerCustomizers.
  */
@@ -21,32 +20,30 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 @Implements({"ARCH-02"})
 public class JdbcAdapters {
     private final DataSource dataSource;
-    private final JdbcClient jdbc;
     private final DataSourceTransactionManager transactionManager;
 
     JdbcAdapters(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.jdbc = JdbcClient.create(dataSource);
         this.transactionManager = new DataSourceTransactionManager(dataSource);
     }
 
     @Bean
     TenantScopedJdbc tenantScopedJdbc() {
-        return new TenantScopedJdbc(dataSource, jdbc, transactionManager);
+        return new TenantScopedJdbc(dataSource, transactionManager);
     }
 
     @Bean
     OutboxWriter outboxWriter() {
-        return new JdbcOutboxWriter(dataSource, jdbc);
+        return new JdbcOutboxWriter(dataSource);
     }
 
     @Bean
     AuditLog auditLog() {
-        return new JdbcAuditLog(dataSource, jdbc);
+        return new JdbcAuditLog(dataSource);
     }
 
     @Bean
     TenantDirectory tenantDirectory(TenantScopedJdbc scoped) {
-        return new JdbcTenantDirectory(scoped, dataSource, jdbc);
+        return new JdbcTenantDirectory(scoped, dataSource);
     }
 }

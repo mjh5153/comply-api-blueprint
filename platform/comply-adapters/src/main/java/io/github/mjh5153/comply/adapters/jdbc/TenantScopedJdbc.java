@@ -25,8 +25,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <li>{@code inCurrentTenant} is the only tenant transaction boundary. A transaction is joined only when this class
  * opened it for the same tenant; an outer transaction opened elsewhere is rejected, because set_config would
  * otherwise overwrite (and leave behind) the tenant of whatever the outer transaction already did.</li>
- * <li>No {@code @Transactional}, REQUIRES_NEW or NESTED around or inside tenant work (annotations are forbidden by
- * ArchitectureTest; programmatic REQUIRES_NEW is rejected at run time by the binding check).</li>
+ * <li>No {@code @Transactional} around or inside tenant work (annotations are forbidden by ArchitectureTest).
+ * Programmatic propagation inside tenant work: REQUIRED and NESTED are accepted and safe (the same connection
+ * holder is used, and set_config ran before any savepoint, so the tenant setting survives a savepoint rollback).
+ * REQUIRES_NEW is rejected by the binding check. NOT_SUPPORTED, or opening a second tenant transaction inside one
+ * (which suspends the first), fails closed with "tenant transaction already open" before any SQL or work.</li>
  * <li>No tenant writes from transaction synchronizations or after-commit hooks: the binding is removed before
  * commit, so such writes fail closed. Run a fresh {@code inCurrentTenant} after it returns.</li>
  * <li>The private transaction manager built by {@link JdbcAdapters} does not receive Spring Boot's
@@ -43,9 +46,9 @@ public final class TenantScopedJdbc {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
 
-    public TenantScopedJdbc(DataSource dataSource, JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+    public TenantScopedJdbc(DataSource dataSource, PlatformTransactionManager transactionManager) {
         this.dataSource = dataSource;
-        this.jdbc = jdbc;
+        this.jdbc = JdbcClient.create(dataSource);
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -63,7 +66,14 @@ public final class TenantScopedJdbc {
             if (holder == null) {
                 throw new IllegalStateException("transaction manager is not bound to the tenant DataSource");
             }
-            TransactionSynchronizationManager.bindResource(TENANT_KEY, new Binding(dataSource, holder, tenant));
+            if (TransactionSynchronizationManager.hasResource(TENANT_KEY)) {
+                // Reached only when a tenant transaction is already open on this thread but the new transaction is
+                // not a join (for example PROPAGATION_NOT_SUPPORTED suspended it). Fail closed, clearly.
+                throw new IllegalStateException(
+                        "tenant transaction already open on this thread; do not open a second tenant transaction"
+                                + " (for example inside NOT_SUPPORTED) inside inCurrentTenant");
+            }
+            TransactionSynchronizationManager.bindResource(TENANT_KEY,new Binding(dataSource, holder, tenant));
             try {
                 jdbc.sql("select set_config('app.tenant_id', :tenant, true)")
                         .param("tenant", tenant.value().toString())
