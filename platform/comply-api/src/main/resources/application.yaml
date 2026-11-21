@@ -1,0 +1,59 @@
+# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22
+spring:
+  application:
+    name: comply-api
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: false
+  datasource:
+    url: ${COMPLY_DB_URL}
+    username: ${COMPLY_DB_USER}
+    password: ${COMPLY_DB_PASSWORD}
+    hikari:
+      # REL-09 connection budget: max instances x maximum-pool-size is checked in InfraPolicyTest.
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+      validation-timeout: 1000
+      max-lifetime: 1800000
+  flyway:
+    enabled: true
+    schemas: comply
+    user: ${COMPLY_MIGRATOR_USER}
+    password: ${COMPLY_MIGRATOR_PASSWORD}
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+server:
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
+    max-connections: 200
+    accept-count: 50
+    max-swallow-size: 64KB
+    max-http-form-post-size: 64KB
+    connection-timeout: 5s
+
+comply:
+  http:
+    max-body-bytes: 65536
+  tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    build:
+      enabled: true

@@ -1,0 +1,91 @@
+package io.github.mjh5153.comply.runtime.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.env.Environment;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+// @SpringBootTest turns metrics export off by default; the Prometheus endpoint is what is under test here.
+@AutoConfigureObservability
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class ApiRuntimeIT {
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        ApiTestDatabase.register(registry);
+    }
+
+    @Autowired
+    TestRestTemplate http;
+
+    @Autowired
+    Environment env;
+
+    @Autowired
+    DataSource dataSource;
+
+    JdbcClient jdbc;
+
+    @BeforeEach
+    void client() {
+        jdbc = JdbcClient.create(dataSource);
+    }
+
+    @Test
+    @Tag("TF-07")
+    void TF07_healthAndPrometheusEndpointsAreExposed() {
+        ResponseEntity<String> health = http.getForEntity("/actuator/health", String.class);
+        ResponseEntity<String> metrics = http.getForEntity("/actuator/prometheus", String.class);
+
+        assertThat(health.getStatusCode().value()).isEqualTo(200);
+        assertThat(health.getBody()).contains("\"UP\"");
+        assertThat(metrics.getStatusCode().value()).isEqualTo(200);
+        assertThat(metrics.getBody()).contains("hikaricp_connections_max");
+    }
+
+    @Test
+    @Tag("ARCH-22")
+    @SuppressWarnings("unchecked")
+    void ARCH22_infoBindsBuildAndSchemaVersionsAndMigrationsUseSeparateCredentials() {
+        Map<String, Object> info = http.getForObject("/actuator/info", Map.class);
+
+        assertThat((Map<String, Object>) info.get("comply")).containsEntry("schemaVersion", "4");
+        assertThat(info).containsKey("build");
+        assertThat(env.getProperty("spring.flyway.user")).isNotEqualTo(env.getProperty("spring.datasource.username"));
+    }
+
+    @Test
+    @Tag("SEC-03")
+    void SEC03_theRuntimeSessionIsNeitherSuperuserNorBypassRlsAndIsAnApiRwMember() {
+        Map<String, Object> role = jdbc.sql("select rolsuper, rolbypassrls, pg_has_role(current_user, 'api_rw', 'member') as api_rw"
+                + " from pg_roles where rolname = current_user").query().singleRow();
+
+        assertThat(role).containsEntry("rolsuper", false).containsEntry("rolbypassrls", false)
+                .containsEntry("api_rw", true);
+    }
+
+    @Test
+    @Tag("NFR-08")
+    @Tag("ARCH-21")
+    void NFR08_ARCH21_runtimeBoundsArePinnedInConfiguration() {
+        assertThat(env.getProperty("spring.datasource.hikari.maximum-pool-size", Integer.class)).isEqualTo(5);
+        assertThat(env.getProperty("server.tomcat.threads.max", Integer.class)).isEqualTo(20);
+        assertThat(env.getProperty("server.tomcat.max-connections", Integer.class)).isEqualTo(200);
+        assertThat(env.getProperty("comply.http.max-body-bytes", Integer.class)).isEqualTo(65536);
+        assertThat(env.getProperty("spring.datasource.hikari.connection-timeout", Integer.class)).isEqualTo(3000);
+    }
+}
