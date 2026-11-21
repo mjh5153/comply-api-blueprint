@@ -24,6 +24,8 @@ class SchemaIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history");
     static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator");
+    // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
+    static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
     static final String INSERT_OUTBOX = """
             insert into comply.outbox_event (tenant_id, event_id, event_type, schema_version, payload, created_at)
             values (:t, :e, 'scan.requested', 1, '{}'::jsonb, now())""";
@@ -100,52 +102,62 @@ class SchemaIT {
                 .allSatisfy(k -> assertThat(k.columns()).as(k.name()).contains("tenant_id"));
     }
 
-    @Test
-    @Tag("ARCH-23")
-    @Tag("SEC-03")
-    @Tag("INV-05")
-    @Tag("FR-12")
-    void ARCH23_SEC03_INV05_FR12_everyTenantTableEnablesAndForcesTenantRowLevelSecurity() {
-        List<String> tenantTables = tenantTables();
-        List<String> protectedTables = DB.admin().sql("""
-                select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                where n.nspname = 'comply' and c.relkind = 'r' and c.relrowsecurity and c.relforcerowsecurity
-                  and exists (select 1 from pg_policies p
-                              where p.schemaname = 'comply' and p.tablename = c.relname
-                                and p.qual like '%current_tenant_id()%'
-                                and coalesce(p.with_check, p.qual) like '%current_tenant_id()%')""")
-                .query(String.class).list();
-
-        assertThat(protectedTables).containsExactlyInAnyOrderElementsOf(tenantTables);
+    record PolicyRow(String table, String name, String permissive, String cmd, String qual, String withCheck) {
     }
 
     @Test
     @Tag("ARCH-23")
     @Tag("SEC-03")
-    void ARCH23_SEC03_applicationRolesNeitherOwnTablesNorBypassRowLevelSecurity() {
+    @Tag("INV-05")
+    void ARCH23_SEC03_INV05_everyTenantTableEnablesForcesAndExactlyOnePermissiveTenantPolicy() {
+        List<String> tenantTables = tenantTables();
+        List<String> rlsForced = DB.admin().sql("""
+                select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'comply' and c.relkind = 'r' and c.relrowsecurity and c.relforcerowsecurity""")
+                .query(String.class).list();
+        List<PolicyRow> policies = DB.admin().sql("""
+                select tablename, policyname, permissive, cmd, qual, with_check
+                from pg_policies where schemaname = 'comply'""")
+                .query((rs, i) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6)))
+                .list();
+
+        assertThat(tenantTables).isNotEmpty();
+        assertThat(rlsForced).containsAll(tenantTables);
+        for (String table : tenantTables) {
+            List<PolicyRow> forTable = policies.stream().filter(p -> p.table().equals(table)).toList();
+            assertThat(forTable).as("policies on %s", table).hasSize(1);
+            PolicyRow policy = forTable.get(0);
+            assertThat(policy.permissive()).as("%s permissive", table).isEqualTo("PERMISSIVE");
+            assertThat(policy.cmd()).as("%s cmd", table).isEqualTo("ALL");
+            assertThat(policy.qual()).as("%s using", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
+            assertThat(policy.withCheck()).as("%s with check", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
+        }
+    }
+
+    @Test
+    @Tag("ARCH-23")
+    @Tag("SEC-03")
+    void ARCH23_SEC03_runtimeRolesAreUnprivilegedNoLoginGroupsAndOwnNoTables() {
         List<String> privilegedRoles = DB.admin().sql("""
                 select rolname from pg_roles
                 where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator')
-                  and (rolsuper or rolbypassrls)""").query(String.class).list();
-        List<String> ownedByGroupRole = DB.admin().sql("""
+                  and (rolcanlogin or rolcreaterole or rolcreatedb or rolsuper or rolbypassrls)""")
+                .query(String.class).list();
+        List<String> ownedByRuntimeRole = DB.admin().sql("""
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 join pg_roles r on r.oid = c.relowner
                 where n.nspname = 'comply' and c.relkind = 'r'
-                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator')""")
+                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher')""")
                 .query(String.class).list();
         long existingGroupRoles = DB.admin().sql("""
                 select count(*) from pg_roles
                 where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator')""")
                 .query(Long.class).single();
-        // A login member of an app role must not inherit superuser or BYPASSRLS either.
-        String memberName = DB.loginAs("api_rw").username();
-        boolean memberBypasses = DB.admin().sql("select rolsuper or rolbypassrls from pg_roles where rolname = :n")
-                .param("n", memberName).query(Boolean.class).single();
 
         assertThat(existingGroupRoles).isEqualTo(GROUP_ROLES.size());
         assertThat(privilegedRoles).isEmpty();
-        assertThat(ownedByGroupRole).isEmpty();
-        assertThat(memberBypasses).isFalse();
+        assertThat(ownedByRuntimeRole).isEmpty();
     }
 
     @Test
@@ -188,14 +200,13 @@ class SchemaIT {
                 .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("row-level security");
         assertThatThrownBy(() -> inContext(api, "not-a-uuid", jdbc -> jdbc
                 .sql("select count(*) from comply.tenant_audit_event").query(Long.class).single()))
-                .isInstanceOf(DataAccessException.class);
+                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("invalid input syntax for type uuid");
     }
 
     @Test
-    @Tag("SEC-08")
     @Tag("SEC-03")
     @Tag("TEST-04")
-    void SEC08_SEC03_TEST04_repositoryLayerCannotReadOrWriteAnotherTenantsRows() {
+    void SEC03_TEST04_databaseRlsRejectsCrossTenantReadAndWrite() {
         TenantId a = new TenantId(UUID.randomUUID());
         TenantId b = new TenantId(UUID.randomUUID());
         DB.seedTenant(a, "ACTIVE");
@@ -218,8 +229,42 @@ class SchemaIT {
     }
 
     @Test
+    @Tag("SEC-03")
+    @Tag("TEST-04")
+    void SEC03_TEST04_otherTenantsTenantAndOutboxRowsAreInvisibleAndForeignOutboxUpdatesMatchNothing() {
+        TenantId a = new TenantId(UUID.randomUUID());
+        TenantId b = new TenantId(UUID.randomUUID());
+        DB.seedTenant(a, "ACTIVE");
+        DB.seedTenant(b, "ACTIVE");
+        UUID eventA = UUID.randomUUID();
+        UUID eventB = UUID.randomUUID();
+        DB.admin().sql(INSERT_OUTBOX).param("t", a.value()).param("e", eventA).update();
+        DB.admin().sql(INSERT_OUTBOX).param("t", b.value()).param("e", eventB).update();
+        Login worker = DB.loginAs("worker_rw");
+
+        List<UUID> visibleTenantRows = inTenant(worker, a, jdbc -> jdbc
+                .sql("select tenant_id from comply.tenant").query(UUID.class).list());
+        List<UUID> visibleOutbox = inTenant(worker, a, jdbc -> jdbc
+                .sql("select event_id from comply.outbox_event").query(UUID.class).list());
+        int foreignUpdate = inTenant(worker, a, jdbc -> jdbc
+                .sql("update comply.outbox_event set published_at = now() where event_id = :e")
+                .param("e", eventB).update());
+        int ownUpdate = inTenant(worker, a, jdbc -> jdbc
+                .sql("update comply.outbox_event set published_at = now() where event_id = :e")
+                .param("e", eventA).update());
+        long foreignPublished = DB.admin().sql("select count(*) from comply.outbox_event where event_id = :e and published_at is not null")
+                .param("e", eventB).query(Long.class).single();
+
+        assertThat(visibleTenantRows).containsExactly(a.value());
+        assertThat(visibleOutbox).containsExactly(eventA);
+        assertThat(ownUpdate).isEqualTo(1);
+        assertThat(foreignUpdate).isZero();
+        assertThat(foreignPublished).isZero();
+    }
+
+    @Test
     @Tag("OBS-25")
-    void OBS25_auditTablesRejectUpdateDeleteAndTruncateEvenForTheSuperuser() {
+    void OBS25_auditTablesRejectPlainUpdateDeleteAndTruncateDmlEvenForTheSuperuser() {
         TenantId tenant = new TenantId(UUID.randomUUID());
         DB.seedTenant(tenant, "ACTIVE");
         UUID auditId = DB.seedTenantAudit(tenant);
@@ -246,12 +291,13 @@ class SchemaIT {
         for (Login login : List.of(api, worker)) {
             assertThatThrownBy(() -> inTenant(login, tenant, jdbc -> jdbc
                     .sql("update comply.tenant_audit_event set outcome = 'FAILED' where audit_id = :a")
-                    .param("a", auditId).update())).isInstanceOf(DataAccessException.class);
+                    .param("a", auditId).update())).rootCause().hasMessageContaining("permission denied for table");
             assertThatThrownBy(() -> inTenant(login, tenant, jdbc -> jdbc
                     .sql("delete from comply.tenant_audit_event where audit_id = :a")
-                    .param("a", auditId).update())).isInstanceOf(DataAccessException.class);
+                    .param("a", auditId).update())).rootCause().hasMessageContaining("permission denied for table");
             assertThatThrownBy(() -> inTenant(login, tenant, jdbc -> jdbc
-                    .sql("truncate comply.tenant_audit_event").update())).isInstanceOf(DataAccessException.class);
+                    .sql("truncate comply.tenant_audit_event").update()))
+                    .rootCause().hasMessageContaining("permission denied for table");
         }
         String outcome = DB.admin().sql("select outcome from comply.tenant_audit_event where audit_id = :a")
                 .param("a", auditId).query(String.class).single();
@@ -277,7 +323,13 @@ class SchemaIT {
                 insert into comply.catalog_audit_event
                   (audit_id, actor_ref, action, target_type, target_ref, outcome, occurred_at)
                 values (gen_random_uuid(), 'x', 'catalog.publish', 'catalog', 'x', 'SUCCEEDED', now())""").update())
-                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied");
+                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied for table catalog_audit_event");
+        JdbcClient worker = JdbcClient.create(DB.loginAs("worker_rw").dataSource());
+        assertThatThrownBy(() -> worker.sql("""
+                insert into comply.catalog_audit_event
+                  (audit_id, actor_ref, action, target_type, target_ref, outcome, occurred_at)
+                values (gen_random_uuid(), 'x', 'catalog.publish', 'catalog', 'x', 'SUCCEEDED', now())""").update())
+                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied for table catalog_audit_event");
     }
 
     @Test
@@ -289,6 +341,6 @@ class SchemaIT {
                 .query(String.class).single()).isEqualTo(valid);
         assertThatThrownBy(() -> DB.admin().sql("select cast(:v as comply.content_hash)")
                 .param("v", valid.toUpperCase()).query(String.class).single())
-                .rootCause().hasMessageContaining("content_hash");
+                .rootCause().hasMessageContaining("content_hash_format");
     }
 }

@@ -32,6 +32,8 @@ CREATE TABLE comply.catalog_audit_event (
     trace_ref      text                 CHECK (length(trace_ref) BETWEEN 1 AND 64)
 );
 
+-- Append-only is enforced by triggers against plain DML (UPDATE, DELETE, TRUNCATE). The table owner or a
+-- superuser can still ALTER TABLE ... DISABLE TRIGGER; Task 16 owns the owner/migrator credential and its custody.
 CREATE TRIGGER tenant_audit_event_append_only
     BEFORE UPDATE OR DELETE ON comply.tenant_audit_event
     FOR EACH ROW EXECUTE FUNCTION comply.reject_mutation();

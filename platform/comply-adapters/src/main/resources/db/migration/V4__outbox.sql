@@ -1,4 +1,6 @@
 -- implements: DATA-19, REL-02, SEC-02, SEC-03, REC-01
+-- Open (P4, spec §11.4): the relay role and the cross-tenant outbox drain design are not decided here;
+-- the grants below are the Phase 1 tenant-scoped minimum.
 CREATE TABLE comply.outbox_event (
     tenant_id      uuid        NOT NULL REFERENCES comply.tenant (tenant_id),
     event_id       uuid        NOT NULL,
