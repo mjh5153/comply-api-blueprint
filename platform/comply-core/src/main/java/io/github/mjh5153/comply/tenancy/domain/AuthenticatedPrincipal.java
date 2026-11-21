@@ -13,4 +13,10 @@ public record AuthenticatedPrincipal(TenantId tenantId, String subjectRef, Set<S
         Objects.requireNonNull(subjectRef, "subjectRef");
         roles = Set.copyOf(roles);
     }
+
+    /** Redacted: neither the raw tenant id nor the subject reference is rendered (OBS-03). */
+    @Override
+    public String toString() {
+        return "AuthenticatedPrincipal[tenantId=<redacted>, subjectRef=<redacted>, roles=" + roles + "]";
+    }
 }

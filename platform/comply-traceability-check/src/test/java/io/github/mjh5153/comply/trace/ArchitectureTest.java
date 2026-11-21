@@ -10,6 +10,10 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.TenantId;
+import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
+import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -100,6 +104,16 @@ class ArchitectureTest {
                 .check(classes);
         classes().that().resideInAPackage("..runtime..dto..")
                 .should().beAssignableTo(Record.class)
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    @Tag("SEC-01")
+    @Tag("INV-07")
+    void SEC01_INV07_onlyTenantAuthenticatorsMayConstructAnAuthenticatedPrincipal() {
+        noClasses().that().areNotAssignableTo(TenantAuthenticator.class)
+                .should().callConstructor(AuthenticatedPrincipal.class, TenantId.class, String.class, Set.class)
                 .allowEmptyShould(true)
                 .check(classes);
     }

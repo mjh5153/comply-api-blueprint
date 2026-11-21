@@ -2,8 +2,10 @@ package io.github.mjh5153.comply.tenancy.application;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
+import io.github.mjh5153.comply.tenancy.domain.ConflictingPrincipalBindingException;
 import io.github.mjh5153.comply.tenancy.domain.CrossTenantAccessException;
 import io.github.mjh5153.comply.tenancy.domain.TenantContextMissingException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -16,9 +18,17 @@ public final class TenantContext {
     }
 
     public static <T> T callAs(AuthenticatedPrincipal principal, Supplier<T> work) {
+        Objects.requireNonNull(principal, "principal");
+        Objects.requireNonNull(work, "work");
         AuthenticatedPrincipal previous = CURRENT.get();
-        if (previous != null && !previous.tenantId().equals(principal.tenantId())) {
-            throw new CrossTenantAccessException();
+        if (previous != null) {
+            if (!previous.tenantId().equals(principal.tenantId())) {
+                throw new CrossTenantAccessException();
+            }
+            // Fail closed: a nested bind may only repeat the identical principal.
+            if (!previous.equals(principal)) {
+                throw new ConflictingPrincipalBindingException();
+            }
         }
         CURRENT.set(principal);
         try {
@@ -33,6 +43,7 @@ public final class TenantContext {
     }
 
     public static void runAs(AuthenticatedPrincipal principal, Runnable work) {
+        Objects.requireNonNull(work, "work");
         callAs(principal, () -> {
             work.run();
             return null;
@@ -47,6 +58,10 @@ public final class TenantContext {
         return principal;
     }
 
+    /**
+     * Diagnostic only. Tenant-scoped code must use {@link #requireCurrent()} so that a missing
+     * binding fails closed instead of silently falling through an empty Optional.
+     */
     public static Optional<AuthenticatedPrincipal> current() {
         return Optional.ofNullable(CURRENT.get());
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
+import io.github.mjh5153.comply.tenancy.domain.ConflictingPrincipalBindingException;
 import io.github.mjh5153.comply.tenancy.domain.CrossTenantAccessException;
 import io.github.mjh5153.comply.tenancy.domain.TenantContextMissingException;
 import java.lang.reflect.Method;
@@ -50,13 +51,14 @@ class TenantContextTest {
     @Tag("SEC-01")
     @Tag("INV-07")
     void SEC01_INV07_tenantContextCanOnlyBeBoundFromAnAuthenticatedPrincipal() {
-        List<Method> binders = Arrays.stream(TenantContext.class.getDeclaredMethods())
+        // Pin the full public surface: any added way to bind fails this test. The ArchUnit rule
+        // in ArchitectureTest additionally restricts who may construct a principal.
+        List<Method> surface = Arrays.stream(TenantContext.class.getDeclaredMethods())
                 .filter(m -> Modifier.isPublic(m.getModifiers()))
-                .filter(m -> m.getName().endsWith("As"))
                 .toList();
-        // Non-vacuous: the binder set is pinned, so an empty or widened set fails.
-        assertThat(binders).extracting(Method::getName).containsExactlyInAnyOrder("callAs", "runAs");
-        assertThat(binders).allSatisfy(
+        assertThat(surface).extracting(Method::getName)
+                .containsExactlyInAnyOrder("callAs", "runAs", "requireCurrent", "current");
+        assertThat(surface).filteredOn(m -> m.getName().endsWith("As")).hasSize(2).allSatisfy(
                 m -> assertThat(m.getParameterTypes()[0]).isEqualTo(AuthenticatedPrincipal.class));
         assertThatThrownBy(() -> new AuthenticatedPrincipal(null, "s", Set.of()))
                 .isInstanceOf(NullPointerException.class);
@@ -91,8 +93,8 @@ class TenantContextTest {
 
     @Test
     @Tag("SEC-04")
-    void SEC04_nestedSameTenantBindingRestoresThePreviousPrincipalEvenWhenWorkThrows() {
-        AuthenticatedPrincipal aliceTwo = new AuthenticatedPrincipal(TENANT_A, "sub-ref-a2", Set.of());
+    void SEC04_nestedIdenticalPrincipalRestoresThePreviousBindingEvenWhenWorkThrows() {
+        AuthenticatedPrincipal aliceTwo = new AuthenticatedPrincipal(TENANT_A, "sub-ref-a", Set.of("analyst"));
         TenantContext.runAs(ALICE, () -> {
             assertThatThrownBy(() -> TenantContext.runAs(aliceTwo, () -> {
                 assertThat(TenantContext.requireCurrent()).isSameAs(aliceTwo);
@@ -103,6 +105,63 @@ class TenantContextTest {
             assertThat(TenantContext.requireCurrent()).isSameAs(ALICE);
         });
         assertThat(TenantContext.current()).isEmpty();
+    }
+
+    @Test
+    @Tag("SEC-04")
+    void SEC04_nestedSameTenantDifferentPrincipalIsRejectedAndOuterBindingStaysIntact() {
+        AuthenticatedPrincipal otherSubject = new AuthenticatedPrincipal(TENANT_A, "sub-ref-other", Set.of("analyst"));
+        AuthenticatedPrincipal otherRoles = new AuthenticatedPrincipal(TENANT_A, "sub-ref-a", Set.of("admin"));
+        TenantContext.runAs(ALICE, () -> {
+            assertThatThrownBy(() -> TenantContext.runAs(otherSubject, () -> { }))
+                    .isInstanceOf(ConflictingPrincipalBindingException.class);
+            assertThatThrownBy(() -> TenantContext.runAs(otherRoles, () -> { }))
+                    .isInstanceOf(ConflictingPrincipalBindingException.class);
+            assertThat(TenantContext.requireCurrent()).isSameAs(ALICE);
+        });
+        assertThat(TenantContext.current()).isEmpty();
+    }
+
+    @Test
+    @Tag("SEC-04")
+    void SEC04_nullPrincipalOrWorkIsRejectedWithoutBinding() {
+        assertThatThrownBy(() -> TenantContext.callAs(null, () -> "x")).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> TenantContext.runAs(null, () -> { })).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> TenantContext.callAs(ALICE, null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> TenantContext.runAs(ALICE, null)).isInstanceOf(NullPointerException.class);
+        assertThat(TenantContext.current()).isEmpty();
+    }
+
+    @Test
+    @Tag("SEC-01")
+    @Tag("OBS-03")
+    void SEC01_OBS03_principalToStringRedactsTenantAndSubjectButKeepsRoles() {
+        String text = ALICE.toString();
+        assertThat(text).doesNotContain(TENANT_A.toString()).doesNotContain("sub-ref-a").contains("analyst");
+    }
+
+    @Test
+    @Tag("SEC-01")
+    void SEC01_principalRolesAreADefensiveImmutableCopyAndSubjectRefIsRequired() {
+        Set<String> mutable = new java.util.HashSet<>(Set.of("analyst"));
+        AuthenticatedPrincipal p = new AuthenticatedPrincipal(TENANT_A, "s", mutable);
+        mutable.add("admin");
+        assertThat(p.roles()).containsExactly("analyst");
+        assertThatThrownBy(() -> p.roles().add("admin")).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> new AuthenticatedPrincipal(TENANT_A, null, Set.of()))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @Tag("SEC-08")
+    void SEC08_guardFailsClosedOnNullOwnerAndNeverLeaksTheCurrentTenantInTheMessage() {
+        TenantContext.runAs(ALICE, () -> {
+            assertThatThrownBy(() -> TenantGuard.requireSameTenant(null))
+                    .isInstanceOf(CrossTenantAccessException.class);
+            assertThatThrownBy(() -> TenantGuard.requireSameTenant(TENANT_B))
+                    .hasMessageNotContaining(TENANT_A.toString())
+                    .hasMessageNotContaining(TENANT_B.toString());
+        });
     }
 
     @Test
