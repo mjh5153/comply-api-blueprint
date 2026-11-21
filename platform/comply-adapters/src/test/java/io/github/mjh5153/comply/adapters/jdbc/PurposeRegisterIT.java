@@ -228,8 +228,10 @@ class PurposeRegisterIT {
     }
 
     /**
-     * Untagged helper. The allow-list below is a test-local copy of the logging allow-list; Task 13 verifies the
-     * real log output against it.
+     * Untagged helper. The allow-list below is a test-local copy used only to check that the register's logAttributes
+     * stay within the known vocabulary. The real log output is enforced against the register's logAttributes (parsed
+     * from the YAML, not copied) by ObservabilityIT.DATA21_OBS03_logsUseOnlyAllowListedKeysAndCarryNoContentOrRawIdentifiers
+     * in comply-api.
      */
     private static void assertLogAttributesWithinAllowList() {
         Set<String> allowed = new TreeSet<>(Set.of("@timestamp", "level", "logger_name", "message", "stack_trace",

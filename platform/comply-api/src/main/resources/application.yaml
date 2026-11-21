@@ -1,4 +1,4 @@
-# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22
+# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01
 spring:
   application:
     name: comply-api
@@ -57,3 +57,6 @@ management:
   info:
     build:
       enabled: true
+  tracing:
+    sampling:
+      probability: 1.0

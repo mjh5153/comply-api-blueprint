@@ -72,7 +72,7 @@ class TenantContextTest {
             TenantGuard.requireSameTenant(TENANT_A);
             assertThatThrownBy(() -> TenantGuard.requireSameTenant(TENANT_B))
                     .isInstanceOf(CrossTenantAccessException.class)
-                    .hasMessageNotContaining(TENANT_B.toString());
+                    .hasMessageNotContaining(TENANT_B.value().toString());
         });
         assertThatThrownBy(() -> TenantGuard.requireSameTenant(TENANT_A))
                 .isInstanceOf(TenantContextMissingException.class);
@@ -116,7 +116,7 @@ class TenantContextTest {
             assertThatThrownBy(() -> TenantContext.runAs(otherSubject, () -> { }))
                     .isInstanceOf(ConflictingPrincipalBindingException.class)
                     .hasMessageNotContaining("sub-ref-a").hasMessageNotContaining("sub-ref-other")
-                    .hasMessageNotContaining(TENANT_A.toString());
+                    .hasMessageNotContaining(TENANT_A.value().toString());
             assertThatThrownBy(() -> TenantContext.runAs(otherRoles, () -> { }))
                     .isInstanceOf(ConflictingPrincipalBindingException.class);
             assertThat(TenantContext.requireCurrent()).isSameAs(ALICE);
@@ -143,7 +143,7 @@ class TenantContextTest {
     @Tag("OBS-03")
     void SEC01_OBS03_principalToStringRedactsTenantAndSubjectButKeepsRoles() {
         String text = ALICE.toString();
-        assertThat(text).doesNotContain(TENANT_A.toString()).doesNotContain("sub-ref-a").contains("analyst");
+        assertThat(text).doesNotContain(TENANT_A.value().toString()).doesNotContain("sub-ref-a").contains("analyst");
     }
 
     @Test
@@ -165,8 +165,8 @@ class TenantContextTest {
             assertThatThrownBy(() -> TenantGuard.requireSameTenant(null))
                     .isInstanceOf(CrossTenantAccessException.class);
             assertThatThrownBy(() -> TenantGuard.requireSameTenant(TENANT_B))
-                    .hasMessageNotContaining(TENANT_A.toString())
-                    .hasMessageNotContaining(TENANT_B.toString());
+                    .hasMessageNotContaining(TENANT_A.value().toString())
+                    .hasMessageNotContaining(TENANT_B.value().toString());
         });
     }
 

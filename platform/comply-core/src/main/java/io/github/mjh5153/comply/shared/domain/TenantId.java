@@ -14,8 +14,9 @@ public record TenantId(UUID value) {
         return new TenantId(UUID.fromString(value));
     }
 
+    /** Redacted: a tenant id must never reach a log line or message by accident. Use value() deliberately. */
     @Override
     public String toString() {
-        return value.toString();
+        return "TenantId[redacted]";
     }
 }

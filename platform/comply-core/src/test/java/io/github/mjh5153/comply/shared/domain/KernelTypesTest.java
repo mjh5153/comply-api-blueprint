@@ -35,6 +35,22 @@ class KernelTypesTest {
     }
 
     @Test
+    @Tag("FR-12")
+    void FR12_tenantIdToStringIsRedactedAndNeverContainsTheUuid() {
+        String raw = "8f0c2a51-6a3f-4d6e-9a1a-2b5f4c3d2e10";
+        TenantId tenant = TenantId.of(raw);
+        Scope scope = Scope.tenant(tenant);
+        List<String> texts = List.of(tenant.toString(), "tenant=" + tenant, String.valueOf(tenant),
+                scope.toString(), List.of(tenant).toString());
+
+        assertThat(texts).allSatisfy(text -> assertThat(text)
+                .doesNotContain(raw, raw.replace("-", ""), "8f0c2a51", "2b5f4c3d2e10")
+                .contains("redacted"));
+        assertThat(tenant.value().toString()).isEqualTo(raw);
+        assertThat(tenant).isEqualTo(TenantId.of(raw));
+    }
+
+    @Test
     @Tag("DATA-36")
     @Tag("TEST-01")
     void DATA36_TEST01_contentHashIsCanonicalSha256() {

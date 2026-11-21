@@ -57,7 +57,7 @@ class CoreRecordsTest {
                 "scan.accept", "scan", "target-secret-ref", "1", AuditOutcome.SUCCEEDED, Instant.EPOCH, "t");
 
         assertThat(event.toString()).doesNotContain("actor-secret-ref").doesNotContain("target-secret-ref")
-                .doesNotContain(TENANT.toString());
+                .doesNotContain(TENANT.value().toString());
     }
 
     @Test
@@ -119,7 +119,7 @@ class CoreRecordsTest {
         OutboxEvent event = new OutboxEvent(TENANT, UUID.randomUUID(), "scan.requested", 1,
                 "{\"secret\":\"payload-secret\"}", Instant.EPOCH);
 
-        assertThat(event.toString()).doesNotContain(TENANT.toString()).doesNotContain("payload-secret");
+        assertThat(event.toString()).doesNotContain(TENANT.value().toString()).doesNotContain("payload-secret");
     }
 
     @Test
