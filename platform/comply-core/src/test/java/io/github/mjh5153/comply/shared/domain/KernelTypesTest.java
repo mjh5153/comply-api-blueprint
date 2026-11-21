@@ -3,11 +3,16 @@ package io.github.mjh5153.comply.shared.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -53,8 +58,20 @@ class KernelTypesTest {
 
         assertThat(effective.value()).isInstanceOf(KnownOrUnknown.Unknown.class);
         assertThat(retrievedAt.value()).isEqualTo(Instant.parse("2026-11-07T10:00:00Z"));
-        assertThat(Arrays.stream(SourceEffectiveTime.class.getDeclaredMethods()))
-                .noneMatch(m -> Arrays.asList(m.getParameterTypes()).contains(RecordedInstant.class));
+        for (Class<?> type : Arrays.asList(SourceEffectiveTime.class, SourcePublishedTime.class)) {
+            List<Class<?>> forbidden = Arrays.asList(RecordedInstant.class, Clock.class, ObservedAt.class);
+            List<Class<?>> parameterTypes = new ArrayList<>();
+            for (Constructor<?> c : type.getDeclaredConstructors()) {
+                parameterTypes.addAll(Arrays.asList(c.getParameterTypes()));
+            }
+            for (Method method : type.getDeclaredMethods()) {
+                parameterTypes.addAll(Arrays.asList(method.getParameterTypes()));
+            }
+            for (RecordComponent component : type.getRecordComponents()) {
+                parameterTypes.add(component.getType());
+            }
+            assertThat(parameterTypes).as(type.getSimpleName()).doesNotContainAnyElementsOf(forbidden);
+        }
         assertThatThrownBy(() -> SourcePublishedTime.unknown(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThat(ObservedAt.known(Instant.EPOCH).value()).isEqualTo(new KnownOrUnknown.Known<>(Instant.EPOCH));
     }
