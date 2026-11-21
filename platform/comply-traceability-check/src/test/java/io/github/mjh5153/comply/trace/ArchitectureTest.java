@@ -23,6 +23,7 @@ import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -124,7 +125,7 @@ class ArchitectureTest {
      * Identity Platform adapter, so adapters.identity is chosen here.
      */
     static final String API_SECURITY = ROOT + ".runtime.api.security..";
-    static final String IDENTITY_ADAPTER = ADAPTERS.replace("..", "") + ".identity..";
+    static final String IDENTITY_ADAPTER = ROOT + ".adapters.identity..";
     static final String API = ROOT + ".runtime.api..";
 
     @Test
@@ -132,7 +133,9 @@ class ArchitectureTest {
     @Tag("INV-07")
     void SEC01_INV07_onlySanctionedTenantAuthenticatorsMayConstructAnAuthenticatedPrincipal() {
         // Limitation: reflective or MethodHandle construction is not detectable by ArchUnit and is
-        // left to code review. The request-layer rule below covers Jackson-style binding.
+        // left to code review. The request-layer rule below covers framework binding into fields
+        // and parameters; explicit ObjectMapper deserialization into a local variable is also
+        // left to code review.
         DescribedPredicate<JavaClass> sanctionedAuthenticator = assignableTo(TenantAuthenticator.class)
                 .and(resideInAnyPackage(API_SECURITY, IDENTITY_ADAPTER))
                 .as("sanctioned tenant authenticators");
@@ -140,6 +143,8 @@ class ArchitectureTest {
                 .should().callConstructor(AuthenticatedPrincipal.class, TenantId.class, String.class, Set.class)
                 .allowEmptyShould(true)
                 .check(classes);
+        // Limitation: a lambda or method-reference TenantAuthenticator is not a named implementing
+        // class, so it escapes this location rule and is left to code review.
         classes().that().areAssignableTo(TenantAuthenticator.class).and().areNotInterfaces()
                 .should().resideInAnyPackage(API_SECURITY, IDENTITY_ADAPTER)
                 .allowEmptyShould(true)
@@ -159,9 +164,19 @@ class ArchitectureTest {
                 .should().haveRawType(AuthenticatedPrincipal.class)
                 .allowEmptyShould(true)
                 .check(classes);
+        // Rule (c) intentionally also rejects response DTO records with a TenantId component under
+        // runtime.api, because raw tenant ids are not echoed (OBS-03). Task 10 must not add an
+        // exemption.
         codeUnits().that().areDeclaredInClassesThat().resideInAPackage(API)
                 .and().areDeclaredInClassesThat().resideOutsideOfPackage(API_SECURITY)
                 .should(notTakeTenantIdentityParameters())
+                .allowEmptyShould(true)
+                .check(classes);
+        // API code gets the tenant only from TenantContext.requireCurrent().tenantId(); it must not
+        // mint a TenantId from request data.
+        noClasses().that().resideInAPackage(API).and().resideOutsideOfPackage(API_SECURITY)
+                .should().callMethod(TenantId.class, "of", String.class)
+                .orShould().callConstructor(TenantId.class, UUID.class)
                 .allowEmptyShould(true)
                 .check(classes);
     }
