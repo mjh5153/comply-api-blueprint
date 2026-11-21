@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="x.GoodTest" tests="2" failures="1">
+<testsuite name="x.GoodTest" tests="6" failures="2">
   <testcase name="SEC01_rejectsOtherTenant" classname="x.GoodTest"/>
   <testcase name="ARCH22_SEC01_tagsDisagreeWithName(String)[1]" classname="x.GoodTest">
     <failure message="boom"/>
   </testcase>
+  <testcase name="CFG01_checkFails" classname="x.GoodTest">
+    <failure message="check failed"/>
+  </testcase>
+  <testcase name="SKP01_skipped" classname="x.GoodTest">
+    <skipped/>
+  </testcase>
+  <testcase name="NOC01_passesWithoutCode" classname="x.GoodTest"/>
+  <testcase name="RDY01_passes" classname="x.GoodTest"/>
 </testsuite>

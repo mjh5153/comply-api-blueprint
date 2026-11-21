@@ -18,4 +18,24 @@ class GoodTest {
     void NOPE99_unknownId() {}
 
     void helperIsNotATest() {}
+
+    @Test
+    @Tag("CFG-01")
+    void CFG01_checkFails() {}
+
+    @Test
+    @Tag("EVD-01")
+    void EVD01_neverRan() {}
+
+    @Test
+    @Tag("SKP-01")
+    void SKP01_skipped() {}
+
+    @Test
+    @Tag("NOC-01")
+    void NOC01_passesWithoutCode() {}
+
+    @Test
+    @Tag("RDY-01")
+    void RDY01_passes() {}
 }

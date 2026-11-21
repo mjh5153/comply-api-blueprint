@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -79,6 +82,131 @@ class TraceabilityRulesTest {
         } finally {
             Files.writeString(spec, original);
         }
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    @Tag("PROC-10")
+    void DECTRACE_PROC10_mappedTestOutcomesApplyToEveryVerificationKind() throws Exception {
+        Traceability.Result result = evaluate(false);
+
+        // C row whose mapped test FAILED
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("rule 6: CFG-01") && e.contains("FAILED"));
+        // P row whose mapped test never ran, although the evidence record cites it
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("rule 6: EVD-01") && e.contains("NOT RUN"));
+        // C row whose mapped test was skipped
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("rule 6: SKP-01") && e.contains("SKIPPED"));
+        // A: row that the ADR does not cite
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("rule 6: ADE-02") && e.contains("ADR-001"));
+        assertThat(result.errors()).noneMatch(e -> e.startsWith("rule 6: ADE-01"));
+        // T row with a passing test but no code location
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("rule 6: NOC-01") && e.contains("no @Implements"));
+        assertThat(result.entry("CFG-01").verified()).isFalse();
+        assertThat(result.entry("EVD-01").verified()).isFalse();
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    @Tag("PROC-10")
+    void DECTRACE_PROC10_stateIsVerifiedReadyOpenPendingByEvidenceAndStatus() throws Exception {
+        Traceability.Result result = evaluate(false);
+
+        assertThat(result.entry("PROC-03").state()).isEqualTo("verified");
+        assertThat(result.entry("ADE-01").state()).isEqualTo("verified");
+        assertThat(result.entry("RDY-01").state()).isEqualTo("ready");
+        assertThat(result.entry("OPN-01").state()).isEqualTo("open");
+        assertThat(result.entry("SEC-01").state()).isEqualTo("open");
+        assertThat(result.entry("CFG-01").state()).isEqualTo("open");
+        assertThat(result.entry("ING-01").state()).isEqualTo("pending");
+        assertThat(result.errors()).noneMatch(e -> e.startsWith("rule 6: RDY-01") || e.startsWith("rule 6: OPN-01"));
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_gateModeTreatsReadyAndOpenRowsAsFailures() throws Exception {
+        List<String> errors = evaluate(true).errors();
+
+        assertThat(errors).anyMatch(e -> e.startsWith("gate: RDY-01"));
+        assertThat(errors).anyMatch(e -> e.startsWith("gate: OPN-01"));
+        assertThat(errors).noneMatch(e -> e.startsWith("gate: PROC-03"));
+        assertThat(errors).noneMatch(e -> e.startsWith("gate: ING-01"));
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_xmlCommentFormIsRecordedWithoutTrailingDashes() throws Exception {
+        Traceability.Result result = evaluate(false);
+
+        assertThat(result.entry("CFG-01").codeLocations()).anyMatch(l -> l.endsWith("pom.xml:2"));
+        assertThat(result.errors()).noneMatch(e -> e.startsWith("rule 5: code cites unknown id CFG-01"));
+        assertThat(result.errors()).noneMatch(e -> e.contains("--"));
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_testOutcomesAreCarriedIntoEntries() throws Exception {
+        Traceability.Result result = evaluate(false);
+
+        assertThat(result.entry("SEC-01").testOutcomes())
+                .containsEntry("x.GoodTest#SEC01_rejectsOtherTenant", "PASSED")
+                .containsEntry("x.GoodTest#ARCH22_SEC01_tagsDisagreeWithName", "FAILED");
+        assertThat(result.entry("SKP-01").testOutcomes()).containsEntry("x.GoodTest#SKP01_skipped", "SKIPPED");
+        assertThat(result.entry("EVD-01").testOutcomes()).containsEntry("x.GoodTest#EVD01_neverRan", "NOT RUN");
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_reportsOlderThanTheBuildStartAreIgnored() throws Exception {
+        Path report = repo.resolve("platform/mod/target/surefire-reports/TEST-x.GoodTest.xml");
+        FileTime original = Files.getLastModifiedTime(report);
+        try {
+            Instant now = Instant.now();
+            Files.setLastModifiedTime(report, FileTime.from(now.minusSeconds(3600)));
+
+            Traceability.Result stale = Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
+                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60));
+            assertThat(stale.freshnessChecked()).isTrue();
+            assertThat(stale.entry("SEC-01").testOutcomes()).containsEntry("x.GoodTest#SEC01_rejectsOtherTenant", "NOT RUN");
+            assertThat(stale.entry("RDY-01").state()).isEqualTo("open");
+
+            Files.setLastModifiedTime(report, FileTime.from(now));
+            Traceability.Result fresh = Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
+                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60));
+            assertThat(fresh.entry("RDY-01").state()).isEqualTo("ready");
+        } finally {
+            Files.setLastModifiedTime(report, original);
+        }
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_matrixWithoutBuildStartSaysFreshnessIsUnchecked() throws Exception {
+        Path out = repo.resolve("out-unchecked");
+        MatrixWriter.write(evaluate(false), out);
+        assertThat(Files.readString(out.resolve("matrix.md"))).contains("report freshness unchecked");
+        assertThat(Files.readString(out.resolve("matrix.json"))).contains("\"freshnessChecked\": false");
+
+        Path outChecked = repo.resolve("out-checked");
+        MatrixWriter.write(Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
+                repo.resolve("docs/source/source.md"), "P1", false, Instant.now().minusSeconds(3600)), outChecked);
+        assertThat(Files.readString(outChecked.resolve("matrix.md"))).doesNotContain("report freshness unchecked");
+        assertThat(Files.readString(outChecked.resolve("matrix.json"))).contains("\"freshnessChecked\": true");
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_matrixShowsOutcomesQuotesAndErrors() throws Exception {
+        Path out = repo.resolve("out-detail");
+        MatrixWriter.write(evaluate(false), out);
+
+        String md = Files.readString(out.resolve("matrix.md"));
+        assertThat(md).contains("x.GoodTest#SEC01_rejectsOtherTenant: PASSED")
+                .contains("x.GoodTest#SKP01_skipped: SKIPPED")
+                .contains("x.GoodTest#EVD01_neverRan: NOT RUN")
+                .contains("Tenants are isolated.")
+                .contains("## Errors").contains("rule 6: CFG-01");
+        assertThat(Files.readString(out.resolve("matrix.json")))
+                .contains("{\"test\": \"x.GoodTest#CFG01_checkFails\", \"outcome\": \"FAILED\"}");
     }
 
     @Test

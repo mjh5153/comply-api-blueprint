@@ -197,8 +197,13 @@ silently disappear and later phases do not block earlier ones.
 Output per build: `platform/target/traceability/matrix.md` and `matrix.json` —
 `ID → source quote → spec § → tests (+ Surefire pass/fail) → code locations →
 status`. An ID shows **verified** only when its implementation exists and every
-mapped test ran and passed in that build. CI uploads the matrix as an artifact; it is
-the evidence attached at each phase gate.
+mapped test ran and passed in that build, and its register status is `IMPLEMENTED`.
+The same check applies to every verification kind: an `A:`/`C`/`P` row with mapped
+tests needs all of them to have passed. A row whose evidence is complete but whose
+status is still `PLANNED` shows **ready** (awaiting the status change at the phase
+gate); gate mode treats **ready** like **open**. "In that build" means Surefire/Failsafe
+reports written after the build started; older reports are ignored. CI uploads the
+matrix as an artifact; it is the evidence attached at each phase gate.
 
 ---
 

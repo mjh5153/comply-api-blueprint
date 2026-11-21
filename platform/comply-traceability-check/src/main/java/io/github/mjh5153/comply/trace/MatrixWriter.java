@@ -12,29 +12,51 @@ public final class MatrixWriter {
 
     public static void write(Traceability.Result result, Path outDir) throws IOException {
         Files.createDirectories(outDir);
-        StringBuilder md = new StringBuilder("# Traceability matrix\n\n")
-                .append("| ID | Phase | Spec § | Verification | Status | State | Tests | Code |\n")
-                .append("|---|---|---|---|---|---|---|---|\n");
-        StringBuilder json = new StringBuilder("{\n  \"errors\": ")
+        StringBuilder md = new StringBuilder("# Traceability matrix\n\n");
+        if (!result.freshnessChecked()) {
+            md.append("> report freshness unchecked: no build start was supplied, so every report counts.\n\n");
+        }
+        md.append("| ID | Phase | Source quote | Spec § | Verification | Status | State | Tests | Code |\n")
+                .append("|---|---|---|---|---|---|---|---|---|\n");
+        StringBuilder json = new StringBuilder("{\n  \"freshnessChecked\": ")
+                .append(result.freshnessChecked()).append(",\n  \"errors\": ")
                 .append(array(result.errors())).append(",\n  \"rows\": [\n");
         int i = 0;
         for (Traceability.Entry e : result.entries().values()) {
             RequirementRow r = e.row();
-            md.append("| ").append(r.id()).append(" | ").append(r.phase()).append(" | ").append(r.specSections())
-                    .append(" | ").append(r.verification()).append(" | ").append(r.status()).append(" | ")
-                    .append(e.state()).append(" | ").append(String.join("<br>", e.tests())).append(" | ")
+            String tests = e.testOutcomes().entrySet().stream()
+                    .map(t -> cell(t.getKey()) + ": " + t.getValue()).collect(Collectors.joining("<br>"));
+            md.append("| ").append(r.id()).append(" | ").append(r.phase()).append(" | ")
+                    .append(cell(truncate(r.quote()))).append(" | ").append(cell(r.specSections()))
+                    .append(" | ").append(cell(r.verification())).append(" | ").append(cell(r.status()))
+                    .append(" | ").append(e.state()).append(" | ").append(tests).append(" | ")
                     .append(String.join("<br>", e.codeLocations())).append(" |\n");
+            String testJson = e.testOutcomes().entrySet().stream()
+                    .map(t -> "{\"test\": \"" + esc(t.getKey()) + "\", \"outcome\": \"" + t.getValue() + "\"}")
+                    .collect(Collectors.joining(", ", "[", "]"));
             json.append("    {\"id\": \"").append(esc(r.id())).append("\", \"phase\": \"").append(esc(r.phase()))
                     .append("\", \"quote\": \"").append(esc(r.quote())).append("\", \"spec\": \"")
                     .append(esc(r.specSections())).append("\", \"verification\": \"").append(esc(r.verification()))
                     .append("\", \"status\": \"").append(esc(r.status())).append("\", \"state\": \"")
-                    .append(e.state()).append("\", \"tests\": ").append(array(e.tests()))
+                    .append(e.state()).append("\", \"tests\": ").append(testJson)
                     .append(", \"code\": ").append(array(e.codeLocations())).append("}")
                     .append(++i < result.entries().size() ? ",\n" : "\n");
         }
         json.append("  ]\n}\n");
+        if (!result.errors().isEmpty()) {
+            md.append("\n## Errors\n\n");
+            result.errors().forEach(err -> md.append("- ").append(err).append("\n"));
+        }
         Files.writeString(outDir.resolve("matrix.md"), md);
         Files.writeString(outDir.resolve("matrix.json"), json);
+    }
+
+    private static String truncate(String quote) {
+        return quote.length() <= 80 ? quote : quote.substring(0, 77) + "...";
+    }
+
+    private static String cell(String text) {
+        return text.replace("|", "\\|");
     }
 
     private static String array(List<String> values) {

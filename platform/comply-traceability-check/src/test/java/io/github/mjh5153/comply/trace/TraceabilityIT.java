@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.trace;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +20,11 @@ class TraceabilityIT {
         String phase = System.getProperty("comply.phase", "P1");
         boolean gate = Boolean.parseBoolean(System.getProperty("comply.gate", "false"));
 
-        Traceability.Result result = Traceability.evaluate(root, root.resolve(SPEC), root.resolve(SOURCE), phase, gate);
+        String start = System.getProperty("comply.buildStart", "");
+        Instant buildStart = start.isBlank() || start.startsWith("${") ? null : Instant.parse(start);
+
+        Traceability.Result result = Traceability.evaluate(root, root.resolve(SPEC), root.resolve(SOURCE), phase, gate,
+                buildStart);
         MatrixWriter.write(result, RepoPaths.platformRoot().resolve("target/traceability"));
 
         assertThat(result.errors()).as("traceability errors (matrix: platform/target/traceability/matrix.md)").isEmpty();

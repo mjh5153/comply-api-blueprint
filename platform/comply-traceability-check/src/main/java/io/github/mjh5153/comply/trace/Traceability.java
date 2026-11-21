@@ -13,11 +13,15 @@ import java.util.Set;
 @Implements({"DEC-TRACE", "PROC-02", "PROC-10"})
 public final class Traceability {
 
-    public record Entry(RequirementRow row, String state, List<String> tests, List<String> codeLocations,
-                        boolean verified) {
+    /** testOutcomes: class#method to PASSED, FAILED, SKIPPED or NOT RUN. verified: evidence is complete. */
+    public record Entry(RequirementRow row, String state, Map<String, String> testOutcomes,
+                        List<String> codeLocations, boolean verified) {
+        public List<String> tests() {
+            return List.copyOf(testOutcomes.keySet());
+        }
     }
 
-    public record Result(List<String> errors, Map<String, Entry> entries) {
+    public record Result(List<String> errors, Map<String, Entry> entries, boolean freshnessChecked) {
         public Entry entry(String id) {
             return entries.get(id);
         }
@@ -28,6 +32,12 @@ public final class Traceability {
 
     public static Result evaluate(Path repoRoot, Path spec, Path source, String currentPhase, boolean gate)
             throws Exception {
+        return evaluate(repoRoot, spec, source, currentPhase, gate, null);
+    }
+
+    /** buildStart null means report freshness is not checked (every report counts). */
+    public static Result evaluate(Path repoRoot, Path spec, Path source, String currentPhase, boolean gate,
+                                  java.time.Instant buildStart) throws Exception {
         SpecRegister register = SpecRegister.parse(Files.readString(spec));
         byte[] sourceBytes = Files.readAllBytes(source);
         List<String> errors = new ArrayList<>(RegisterRules.check(
@@ -70,7 +80,7 @@ public final class Traceability {
         code.keySet().stream().filter(id -> !knownIds.contains(id))
                 .forEach(id -> errors.add("rule 5: code cites unknown id " + id + " at " + code.get(id)));
 
-        Map<String, TestReports.Outcome> outcomes = Files.isDirectory(platform) ? TestReports.read(platform) : Map.of();
+        Map<String, TestReports.Outcome> outcomes = Files.isDirectory(platform) ? TestReports.read(platform, buildStart) : Map.of();
         EvidenceIndex evidence = EvidenceIndex.of(repoRoot);
 
         Map<String, Entry> entries = new LinkedHashMap<>();
@@ -84,12 +94,6 @@ public final class Traceability {
             } else if (v.equals("T")) {
                 if (mapped.isEmpty()) {
                     problems.add("no test");
-                }
-                for (TestMethod t : mapped) {
-                    TestReports.Outcome o = outcomes.get(t.key());
-                    if (o != TestReports.Outcome.PASSED) {
-                        problems.add(t.key() + " " + (o == null ? "NOT RUN" : o));
-                    }
                 }
                 if (locations.isEmpty()) {
                     problems.add("no @Implements/implements: location");
@@ -109,6 +113,14 @@ public final class Traceability {
             } else {
                 errors.add("rule 3: " + row.id() + " has unknown verification " + v);
             }
+            Map<String, String> testOutcomes = new LinkedHashMap<>();
+            for (TestMethod t : mapped) {
+                TestReports.Outcome o = outcomes.get(t.key());
+                testOutcomes.put(t.key(), o == null ? "NOT RUN" : o.name());
+                if (o != TestReports.Outcome.PASSED) {
+                    problems.add(t.key() + " " + (o == null ? "NOT RUN" : o));
+                }
+            }
             boolean due = Phase.isDue(row.phase(), currentPhase);
             boolean verified = problems.isEmpty();
             if (row.isImplemented() && !verified) {
@@ -120,10 +132,10 @@ public final class Traceability {
             if (gate && due && !row.isDeferredOrRejected() && !(row.isImplemented() && verified)) {
                 errors.add("gate: " + row.id() + " is " + row.status() + (verified ? "" : " / " + problems));
             }
-            String state = row.isDeferredOrRejected() ? "deferred" : !due ? "pending" : verified ? "verified" : "open";
-            entries.put(row.id(), new Entry(row, state, mapped.stream().map(TestMethod::key).toList(), locations,
-                    verified));
+            String state = row.isDeferredOrRejected() ? "deferred" : !due ? "pending"
+                    : !verified ? "open" : row.isImplemented() ? "verified" : "ready";
+            entries.put(row.id(), new Entry(row, state, testOutcomes, locations, verified));
         }
-        return new Result(errors, entries);
+        return new Result(errors, entries, buildStart != null);
     }
 }
