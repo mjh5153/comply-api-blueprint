@@ -521,7 +521,7 @@ Key configuration in `application.properties`:
 spring.application.name=demo
 spring.datasource.url=jdbc:mysql://localhost:3306/ems
 spring.datasource.username=deadpool
-spring.datasource.password=God.Karen0922
+spring.datasource.password=${DB_PASSWORD}
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect

@@ -1,0 +1,4 @@
+# One entry per human-reviewed, non-secret literal: path:line:sha256prefix12  # decision + date
+# Entries require an explicit human decision. Never add the exposed credential (DEC-CRED).
+src/main/resources/application.properties:13:3a55a1b23f27  # human decision 2026-11-08: not a secret (prototype, DEC-PROTO)
+.gitleaks.toml:16:6b86b273ff34  # human decision 2026-11-08: gitleaks config key, not a secret

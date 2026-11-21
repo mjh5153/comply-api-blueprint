@@ -1,0 +1,17 @@
+# implements: SEC-18, SEC-19, CUR-01, DEC-CRED, GCP-08
+title = "comply-api-blueprint gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Human decision 2026-11-08: plans and specs hold reviewed code snippets, not credentials.
+[allowlist]
+description = "Reviewed plan and spec documents (human decision 2026-11-08)"
+paths = ['''^docs/superpowers/(plans|specs)/''']
+
+[[rules]]
+id = "property-password-literal"
+description = "Password-like configuration key assigned a literal value"
+regex = '''(?i)(?:password|passwd|pwd|secret)[\w.\-]*[ \t]*[=:][ \t]*([^\s$<{"'][^\s]{3,})'''
+secretGroup = 1
+keywords = ["password", "passwd", "pwd", "secret"]

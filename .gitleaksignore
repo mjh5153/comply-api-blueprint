@@ -1,0 +1,30 @@
+# Exposed credential, rotated (DEC-CRED). History purge is a separate human decision.
+723794da8e1e00132afd1f4dc9081add3eb4b655:.github/copilot-instructions.md:property-password-literal:524
+03fa35e674f7adbf6937c5e38ec74ab19446409f:.github/copilot-instructions.md:property-password-literal:524
+
+# Readme.md credential (not the DEC-CRED one): removed from the working tree 2026-11-08; pending human rotation.
+24a3af75944bc1d63c8901db827d8ca0798bdb26:Readme.md:property-password-literal:207
+1c778386b106dd37dde667ccf0516a534090d482:Readme.md:property-password-literal:207
+85df4344435b05a886b7f6508aef639e36557eaf:Readme.md:property-password-literal:207
+823ce647333ff476f0e35e8079572c53204235ad:Readme.md:property-password-literal:176
+7a4f3a5946a2a4089bd6d487fca01926bb80e6cd:Readme.md:property-password-literal:176
+61c8fc86a2cdc121b07cd8ed6ca3782a3bbe17a6:Readme.md:property-password-literal:194
+554cc3588c50cc1ed491e0c06a29b777cdbddc4e:Readme.md:property-password-literal:194
+
+# application.properties:13: human decision 2026-11-08: not a secret (prototype, DEC-PROTO).
+0fc71f0f0a6bdfd7ab05431152fdcb46235143b9:src/main/resources/application.properties:property-password-literal:13
+7420022ea66f132ee9b3e0bdfc867312cc50160c:src/main/resources/application.properties:property-password-literal:13
+
+# application.properties:7: false positive (empty value matched across a newline); kept for scans with older configs.
+823ce647333ff476f0e35e8079572c53204235ad:src/main/resources/application.properties:property-password-literal:7
+7a4f3a5946a2a4089bd6d487fca01926bb80e6cd:src/main/resources/application.properties:property-password-literal:7
+
+# Deleted-file historical findings (ANGULAR_INTEGRATION_GUIDE.md, SPRING_INTERVIEW_QUESTIONS.md, JavaDatabaseConnections.java, bootstrap.sh).
+# The human checks these and rotates any that were live.
+723794da8e1e00132afd1f4dc9081add3eb4b655:ANGULAR_INTEGRATION_GUIDE.md:property-password-literal:490
+03fa35e674f7adbf6937c5e38ec74ab19446409f:ANGULAR_INTEGRATION_GUIDE.md:property-password-literal:490
+723794da8e1e00132afd1f4dc9081add3eb4b655:SPRING_INTERVIEW_QUESTIONS.md:property-password-literal:1433
+5fd232b1daa73c9e1e1e004ebc77ae0532d2ff34:src/main/java/com/init_spring_bean_mvn/demo/persistence/JavaDatabaseConnections.java:property-password-literal:49
+03fa35e674f7adbf6937c5e38ec74ab19446409f:SPRING_INTERVIEW_QUESTIONS.md:property-password-literal:1433
+5db1024fa8f0325d6ffba26887dd2b98ae26d2a9:src/main/java/com/init_spring_bean_mvn/demo/persistence/JavaDatabaseConnections.java:property-password-literal:49
+d1d5db73d30f8e7058752df16bb0e15eebfc2cf6:bootstrap.sh:property-password-literal:16

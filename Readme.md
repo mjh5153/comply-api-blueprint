@@ -210,7 +210,7 @@ Credentials are read from environment variables; nothing sensitive is committed.
 ```bash
 export DB_URL=jdbc:mysql://localhost:3306/ems
 export DB_USERNAME=your_user
-export DB_PASSWORD=your_password
+export DB_PASSWORD=<your-db-password>
 mvn spring-boot:run -Dspring-boot.run.profiles=mysql
 ```
 
