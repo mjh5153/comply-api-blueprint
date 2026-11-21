@@ -114,7 +114,9 @@ class TenantContextTest {
         AuthenticatedPrincipal otherRoles = new AuthenticatedPrincipal(TENANT_A, "sub-ref-a", Set.of("admin"));
         TenantContext.runAs(ALICE, () -> {
             assertThatThrownBy(() -> TenantContext.runAs(otherSubject, () -> { }))
-                    .isInstanceOf(ConflictingPrincipalBindingException.class);
+                    .isInstanceOf(ConflictingPrincipalBindingException.class)
+                    .hasMessageNotContaining("sub-ref-a").hasMessageNotContaining("sub-ref-other")
+                    .hasMessageNotContaining(TENANT_A.toString());
             assertThatThrownBy(() -> TenantContext.runAs(otherRoles, () -> { }))
                     .isInstanceOf(ConflictingPrincipalBindingException.class);
             assertThat(TenantContext.requireCurrent()).isSameAs(ALICE);
@@ -130,6 +132,10 @@ class TenantContextTest {
         assertThatThrownBy(() -> TenantContext.callAs(ALICE, null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> TenantContext.runAs(ALICE, null)).isInstanceOf(NullPointerException.class);
         assertThat(TenantContext.current()).isEmpty();
+        TenantContext.runAs(ALICE, () -> {
+            assertThatThrownBy(() -> TenantContext.callAs(null, () -> "x")).isInstanceOf(NullPointerException.class);
+            assertThat(TenantContext.requireCurrent()).isSameAs(ALICE);
+        });
     }
 
     @Test
@@ -141,8 +147,8 @@ class TenantContextTest {
     }
 
     @Test
-    @Tag("SEC-01")
-    void SEC01_principalRolesAreADefensiveImmutableCopyAndSubjectRefIsRequired() {
+    @Tag("TEST-01")
+    void TEST01_principalRolesAreADefensiveImmutableCopyAndSubjectRefIsRequired() {
         Set<String> mutable = new java.util.HashSet<>(Set.of("analyst"));
         AuthenticatedPrincipal p = new AuthenticatedPrincipal(TENANT_A, "s", mutable);
         mutable.add("admin");

@@ -1,14 +1,23 @@
 package io.github.mjh5153.comply.trace;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
@@ -108,14 +117,67 @@ class ArchitectureTest {
                 .check(classes);
     }
 
+    /**
+     * Sanctioned homes of TenantAuthenticator implementations. Sources: the plan puts
+     * DenyAllTenantAuthenticator (production) and TestTenantAuthenticator (test) in
+     * runtime.api.security (plan Task 10 file list); no package is named for the Phase 4
+     * Identity Platform adapter, so adapters.identity is chosen here.
+     */
+    static final String API_SECURITY = ROOT + ".runtime.api.security..";
+    static final String IDENTITY_ADAPTER = ADAPTERS.replace("..", "") + ".identity..";
+    static final String API = ROOT + ".runtime.api..";
+
     @Test
     @Tag("SEC-01")
     @Tag("INV-07")
-    void SEC01_INV07_onlyTenantAuthenticatorsMayConstructAnAuthenticatedPrincipal() {
-        noClasses().that().areNotAssignableTo(TenantAuthenticator.class)
+    void SEC01_INV07_onlySanctionedTenantAuthenticatorsMayConstructAnAuthenticatedPrincipal() {
+        // Limitation: reflective or MethodHandle construction is not detectable by ArchUnit and is
+        // left to code review. The request-layer rule below covers Jackson-style binding.
+        DescribedPredicate<JavaClass> sanctionedAuthenticator = assignableTo(TenantAuthenticator.class)
+                .and(resideInAnyPackage(API_SECURITY, IDENTITY_ADAPTER))
+                .as("sanctioned tenant authenticators");
+        noClasses().that(DescribedPredicate.not(sanctionedAuthenticator))
                 .should().callConstructor(AuthenticatedPrincipal.class, TenantId.class, String.class, Set.class)
                 .allowEmptyShould(true)
                 .check(classes);
+        classes().that().areAssignableTo(TenantAuthenticator.class).and().areNotInterfaces()
+                .should().resideInAnyPackage(API_SECURITY, IDENTITY_ADAPTER)
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    @Test
+    @Tag("SEC-01")
+    @Tag("INV-07")
+    void SEC01_INV07_requestLayerNeverBindsOrAcceptsPrincipalsOrTenantIds() {
+        noClasses().that().resideInAPackage("..runtime..dto..")
+                .should().dependOnClassesThat().belongToAnyOf(AuthenticatedPrincipal.class)
+                .allowEmptyShould(true)
+                .check(classes);
+        noFields().that().areDeclaredInClassesThat().resideInAPackage(API)
+                .and().areDeclaredInClassesThat().resideOutsideOfPackage(API_SECURITY)
+                .should().haveRawType(AuthenticatedPrincipal.class)
+                .allowEmptyShould(true)
+                .check(classes);
+        codeUnits().that().areDeclaredInClassesThat().resideInAPackage(API)
+                .and().areDeclaredInClassesThat().resideOutsideOfPackage(API_SECURITY)
+                .should(notTakeTenantIdentityParameters())
+                .allowEmptyShould(true)
+                .check(classes);
+    }
+
+    private static ArchCondition<JavaCodeUnit> notTakeTenantIdentityParameters() {
+        return new ArchCondition<>("not take AuthenticatedPrincipal or TenantId parameters") {
+            @Override
+            public void check(JavaCodeUnit unit, ConditionEvents events) {
+                for (JavaClass type : unit.getRawParameterTypes()) {
+                    if (type.isEquivalentTo(AuthenticatedPrincipal.class) || type.isEquivalentTo(TenantId.class)) {
+                        events.add(SimpleConditionEvent.violated(unit,
+                                unit.getFullName() + " takes a parameter of type " + type.getName()));
+                    }
+                }
+            }
+        };
     }
 
     @Test
