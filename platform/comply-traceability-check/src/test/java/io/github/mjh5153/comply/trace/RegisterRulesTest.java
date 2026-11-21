@@ -1,0 +1,60 @@
+package io.github.mjh5153.comply.trace;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+class RegisterRulesTest {
+
+    private static String fixture(String name) throws Exception {
+        try (var in = RegisterRulesTest.class.getResourceAsStream("/fixtures/register/" + name)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_validRegisterProducesNoErrorsAndNormalizesWrappedQuotes() throws Exception {
+        String source = fixture("source.md");
+        String hash = Hashing.sha256Hex(source.getBytes(StandardCharsets.UTF_8));
+        SpecRegister register = SpecRegister.parse(fixture("spec-ok.md").replace("HASH_PLACEHOLDER_REPLACED_IN_TEST", hash));
+
+        assertThat(register.rows()).extracting(RequirementRow::id)
+                .containsExactly("ING-01", "SEC-01", "DEC-X-Y", "FUT-01");
+        assertThat(register.byFlatId()).containsKey("DECXY");
+        assertThat(RegisterRules.check(register, source, hash)).isEmpty();
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_reportsHashQuoteDuplicateMalformedCollisionSectionAndReasonErrors() throws Exception {
+        String source = fixture("source.md");
+        String hash = Hashing.sha256Hex(source.getBytes(StandardCharsets.UTF_8));
+        SpecRegister register = SpecRegister.parse(fixture("spec-bad.md"));
+
+        List<String> errors = RegisterRules.check(register, source, hash);
+
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 1: source hash"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 1: ING-01 quote not found"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 2: duplicate id ING-01"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 2: malformed register line") && e.contains("SEC-0 1"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 2: ABCD-1 collides with ABC-D1"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 3: SEC-02 has no spec section"));
+        assertThat(errors).anyMatch(e -> e.startsWith("rule 3: SEC-03 DEFERRED/REJECTED without reason"));
+    }
+
+    @Test
+    @Tag("PROC-02")
+    @Tag("DEC-TRACE")
+    void PROC02_DECTRACE_phaseOrderingTreatsP1PlusAsP1() {
+        assertThat(Phase.rank("P0")).isZero();
+        assertThat(Phase.rank("P1+")).isEqualTo(1);
+        assertThat(Phase.isDue("P1+", "P1")).isTrue();
+        assertThat(Phase.isDue("P2", "P1")).isFalse();
+        assertThat(Phase.isDue("P0", "P1")).isTrue();
+        assertThat(Phase.isDue("—", "P5")).isFalse();
+    }
+}
