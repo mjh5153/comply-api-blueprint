@@ -8,7 +8,11 @@ import io.github.mjh5153.comply.tenancy.application.TenantGuard;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Routes by explicit Scope: tenant events need the tenant transaction; catalog events need a catalog role. */
+/**
+ * Routes by explicit Scope: tenant events need the tenant transaction; catalog events need a catalog role.
+ * The catalog branch deliberately has no transaction-binding check: catalog tables carry no tenant column or RLS
+ * policy, so a tenant binding is irrelevant to them, and access is governed by table grants (INV-06, SEC-07).
+ */
 @Implements({"OBS-25", "DATA-20", "INV-06", "SEC-07", "SEC-08"})
 public final class JdbcAuditLog implements AuditLog {
     private static final String COLUMNS =
@@ -27,6 +31,7 @@ public final class JdbcAuditLog implements AuditLog {
         JdbcClient.StatementSpec statement;
         if (event.scope() instanceof Scope.Tenant tenant) {
             TenantGuard.requireSameTenant(tenant.tenantId());
+            TenantScopedJdbc.requireBoundTo(tenant.tenantId());
             statement = jdbc.sql("insert into comply.tenant_audit_event (tenant_id, " + COLUMNS + ") values (:tenant, "
                             + VALUES + ") on conflict (tenant_id, audit_id) do nothing")
                     .param("tenant", tenant.tenantId().value());

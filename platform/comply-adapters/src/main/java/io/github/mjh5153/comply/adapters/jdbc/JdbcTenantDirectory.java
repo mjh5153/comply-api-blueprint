@@ -22,6 +22,8 @@ public final class JdbcTenantDirectory implements TenantDirectory {
     @Override
     public Optional<TenantStatus> statusOf(TenantId tenantId) {
         TenantGuard.requireSameTenant(tenantId);
+        // The "where tenant_id" predicate is defence in depth only: under RLS the same rows are returned without
+        // it, so it cannot be observed by a test.
         return scoped.inCurrentTenant(() -> jdbc.sql("select status from comply.tenant where tenant_id = :tenant")
                 .param("tenant", tenantId.value())
                 .query(String.class)
