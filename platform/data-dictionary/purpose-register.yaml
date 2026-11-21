@@ -41,19 +41,44 @@ logAttributes:
 
 indexes: []
 
+# Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included).
+accessPaths:
+  - name: tenant status by tenant id
+    table: tenant
+    predicate: tenant_id = ?
+    index: tenant_pkey
+    reader: JdbcTenantDirectory.statusOf
+  - name: outbox idempotent enqueue
+    table: outbox_event
+    predicate: (tenant_id, event_id) conflict check
+    index: outbox_event_pkey
+    reader: JdbcOutboxWriter.enqueue
+  - name: tenant audit idempotent append
+    table: tenant_audit_event
+    predicate: (tenant_id, audit_id) conflict check
+    index: tenant_audit_event_pkey
+    reader: JdbcAuditLog.append
+  - name: catalog audit idempotent append
+    table: catalog_audit_event
+    predicate: audit_id conflict check
+    index: catalog_audit_event_pkey
+    reader: JdbcAuditLog.append
+
 derivedCopies: []
 
 classes:
   - name: tenant
     table: comply.tenant
-    consumers: [api request admission (GET /v1/me), tenant deletion orchestration (Phase 4)]
+    consumers: [api request admission (GET /v1/me; SEC-03), tenant deletion orchestration (Phase 4; DATA-15)]
     owner: platform-team
     systemOfRecord: true
     classification: asserted
     scope: TENANT
     sensitivity: internal
     timeSemantics: current state only
-    lineage: created by tenant onboarding; tenant_id equals the Identity Platform tenant claim
+    lineage: created by tenant onboarding; tenant_id maps from the Identity Platform tenant claim (mapping owned by the Phase 2 identity adapter)
+    # No DispositionPolicyId fits a tenant directory row exactly; POL-TENANT-RESULT is the closest tenant-owned
+    # policy and is provisional until the owner supplies a tenant-record disposition policy.
     dispositionPolicyId: POL-TENANT-RESULT
     columns:
       tenant_id: {purpose: tenant identity and RLS key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
@@ -61,7 +86,7 @@ classes:
 
   - name: tenant_audit_event
     table: comply.tenant_audit_event
-    consumers: [tenant accountability review, incident investigation]
+    consumers: [tenant accountability review (OBS-25), incident investigation (DATA-20)]
     owner: platform-team
     systemOfRecord: true
     classification: operational
@@ -77,14 +102,14 @@ classes:
       action: {purpose: what was done, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       target_type: {purpose: kind of record acted on, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       target_ref: {purpose: which record was acted on (reference only), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      target_version: {purpose: version of the record acted on, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      target_version: {purpose: version of the record acted on, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
       outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       occurred_at: {purpose: ordering and investigation window, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      trace_ref: {purpose: join to traces and logs, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      trace_ref: {purpose: join to traces and logs, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
 
   - name: catalog_audit_event
     table: comply.catalog_audit_event
-    consumers: [catalog provenance review, publication accountability]
+    consumers: [catalog provenance review (OBS-25), publication accountability (SEC-07)]
     owner: platform-team
     systemOfRecord: true
     classification: operational
@@ -99,14 +124,14 @@ classes:
       action: {purpose: what was done, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       target_type: {purpose: kind of record acted on, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       target_ref: {purpose: which record was acted on (reference only), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      target_version: {purpose: version of the record acted on, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      target_version: {purpose: version of the record acted on, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
       outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       occurred_at: {purpose: ordering and investigation window, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      trace_ref: {purpose: join to traces and logs, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      trace_ref: {purpose: join to traces and logs, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
 
   - name: outbox_event
     table: comply.outbox_event
-    consumers: [outbox relay fast path and drain (Phase 4)]
+    consumers: [outbox relay fast path and drain (Phase 4; DATA-19 and REL-02)]
     owner: platform-team
     systemOfRecord: false
     classification: operational
@@ -120,6 +145,6 @@ classes:
       event_id: {purpose: stable idempotency key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       event_type: {purpose: route to the consumer, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       schema_version: {purpose: payload contract version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      payload: {purpose: "references the consumer needs (bounded, no content)", missing: reject, unknown: reject, notApplicable: empty object, stale: not applicable}
+      payload: {purpose: "references the consumer needs (bounded, no content)", missing: reject, unknown: reject, notApplicable: "reject: column is NOT NULL; an event with no references uses an empty JSON object by writer convention, not enforced by the schema", stale: not applicable}
       created_at: {purpose: drain ordering and lag metric, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      published_at: {purpose: drain bookkeeping, missing: null until published, unknown: null, notApplicable: null, stale: not applicable}
+      published_at: {purpose: drain bookkeeping, missing: store SQL NULL until published, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
