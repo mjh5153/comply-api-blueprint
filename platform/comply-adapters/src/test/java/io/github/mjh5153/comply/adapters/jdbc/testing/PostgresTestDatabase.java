@@ -41,7 +41,7 @@ public final class PostgresTestDatabase {
             JdbcClient root = JdbcClient.create(
                     new DriverManagerDataSource(CONTAINER.getJdbcUrl(), CONTAINER.getUsername(), CONTAINER.getPassword()));
             root.sql("CREATE ROLE " + MIGRATOR_LOGIN + " LOGIN CREATEROLE PASSWORD '" + migratorSecret + "'").update();
-            root.sql("GRANT CREATE ON DATABASE " + CONTAINER.getDatabaseName() + " TO " + MIGRATOR_LOGIN).update();
+            root.sql("GRANT CREATE ON DATABASE \"" + CONTAINER.getDatabaseName() + "\" TO " + MIGRATOR_LOGIN).update();
             migrator = new Login(CONTAINER.getJdbcUrl(), MIGRATOR_LOGIN, migratorSecret);
             Flyway.configure()
                     .dataSource(migrator.url(), migrator.username(), migrator.password())

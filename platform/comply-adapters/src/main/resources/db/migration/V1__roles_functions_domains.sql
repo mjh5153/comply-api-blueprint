@@ -10,7 +10,8 @@ BEGIN
         END IF;
         -- Detect, do not alter: ALTER ROLE ... NOSUPERUSER etc. needs a true superuser even when the value is unchanged.
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r
-                   AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole)) THEN
+                   AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication
+                        OR EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = pg_roles.oid))) THEN
             RAISE EXCEPTION 'comply: role % has unexpected attributes', r;
         END IF;
     END LOOP;
@@ -18,7 +19,9 @@ END
 $$;
 
 REVOKE ALL ON SCHEMA comply FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES IN SCHEMA comply REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- Applies to functions later created by the role running Flyway, in this database. If Task 16 runs migrations
+-- under a different login, this statement must be issued again for that login.
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 GRANT USAGE ON SCHEMA comply TO api_rw, worker_rw, ingestion_rw, publisher;
 
 -- Transaction-local tenant context; NULL (fail closed) when unset or reset to ''.

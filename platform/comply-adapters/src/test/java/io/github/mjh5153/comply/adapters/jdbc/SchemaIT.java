@@ -191,6 +191,27 @@ class SchemaIT {
     }
 
     @Test
+    @Tag("ARCH-23")
+    @Tag("SEC-03")
+    void ARCH23_SEC03_functionsCreatedLaterByTheMigratorAreNotExecutableByPublic() {
+        JdbcClient owner = JdbcClient.create(DB.migrator().dataSource());
+        String fn = "comply.throwaway_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        owner.sql("create function " + fn + "() returns int language sql as 'select 1'").update();
+        try {
+            boolean publicCanExecute = owner.sql("select has_function_privilege('public', '" + fn + "()', 'EXECUTE')")
+                    .query(Boolean.class).single();
+            boolean existingFunctionPublic = owner
+                    .sql("select has_function_privilege('public', 'comply.current_tenant_id()', 'EXECUTE')")
+                    .query(Boolean.class).single();
+
+            assertThat(publicCanExecute).isFalse();
+            assertThat(existingFunctionPublic).isFalse();
+        } finally {
+            owner.sql("drop function " + fn + "()").update();
+        }
+    }
+
+    @Test
     @Tag("SEC-04")
     @Tag("TEST-04")
     void SEC04_TEST04_withoutTenantContextTheApplicationRoleSeesNothingAndCannotWrite() {
