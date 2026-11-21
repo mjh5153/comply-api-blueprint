@@ -15,6 +15,8 @@ import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.tracing.Tracer;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
@@ -89,6 +91,19 @@ class ObservabilityIT {
             @GetMapping("/v1/boom/{x}")
             String boom(@PathVariable String x) {
                 throw new IllegalStateException("EXCEPTION-MESSAGE-MARKER-2d70");
+            }
+
+            @GetMapping("/v1/echo/{x}")
+            String echo(@PathVariable String x) {
+                return "ok";
+            }
+
+            /** Commits a 202 and then fails: the client has already seen the status. */
+            @GetMapping("/v1/commit-then-throw")
+            void commitThenThrow(HttpServletResponse response) throws IOException {
+                response.setStatus(202);
+                response.flushBuffer();
+                throw new IllegalStateException("COMMITTED-MESSAGE-MARKER-9b13");
             }
         }
 
@@ -241,15 +256,17 @@ class ObservabilityIT {
         awaitRequestLog(output, from, "GET", "/v1/me", 200);
         awaitRequestLog(output, from, "POST", null, 405);
         awaitRequestLog(output, from, "GET", "unmatched", 401);
-        // A path with ".." must still be logged (the actuator skip uses the normalised path) and never leak raw.
+        // A path with ".." must still be logged and never leak raw. The actuator skip needs BOTH the raw URI and the
+        // normalised path under /actuator, so each direction of disagreement is logged.
         assertThat(rawGet("/actuator/../v1/me?QUERY-MARKER-7f3a", token)).startsWith("HTTP/1.1 ");
+        assertThat(rawGet("/v1/me/../../actuator/health", token)).startsWith("HTTP/1.1 404");
         // No static resources are served, so unknown paths are "unmatched", never a "/**" resource route.
-        // Two 404 lines: the unknown path and the ".." request.
+        // Three 404 lines: the unknown path and the two ".." requests.
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jsonLinesSince(output, from).stream()
                 .filter(l -> "http_request_completed".equals(l.path("event").asText())
                         && "unmatched".equals(l.path("http_route").asText())
                         && l.path("http_status").asInt() == 404)
-                .count()).isEqualTo(2));
+                .count()).isEqualTo(3));
         awaitRequestLog(output, from, "POST", "unmatched", 400);
 
         Map<String, Object> register = new Yaml().load(
@@ -351,17 +368,38 @@ class ObservabilityIT {
     @Test
     @Tag("OBS-01")
     @Tag("OBS-03")
+    void OBS01_OBS03_anExceptionAfterTheResponseIsCommittedKeepsTheStatusTheClientSaw(CapturedOutput output)
+            throws Exception {
+        int from = output.getOut().length();
+        TenantId tenant = activeTenant();
+
+        // A raw socket: the response is chunked and then aborted, which a client library reports as an error.
+        assertThat(rawGet("/v1/commit-then-throw", TestTenantAuthenticator.tokenFor(tenant, "s")))
+                .startsWith("HTTP/1.1 202");
+        JsonNode line = awaitRequestLog(output, from, "GET", "/v1/commit-then-throw", 202);
+
+        assertThat(line.path("error_type").asText()).isEqualTo("IllegalStateException");
+        assertThat(line.toString()).doesNotContain("COMMITTED-MESSAGE-MARKER-9b13");
+    }
+
+    @Test
+    @Tag("OBS-01")
+    @Tag("OBS-03")
     void OBS01_OBS03_serverSpansCarryTheRouteTemplateAndNeverTheRawPath() throws Exception {
         TenantId tenant = activeTenant();
         String token = TestTenantAuthenticator.tokenFor(tenant, "s");
+        // Not shared with other tests: only this test's own spans are asserted.
+        ProbeConfiguration.SERVER_SPANS.clear();
 
-        http.exchange("/v1/me", HttpMethod.GET, new HttpEntity<>(headers(token)), String.class);
+        http.exchange("/v1/echo/PATH-MARKER-8e02?q=QUERY-MARKER-8e02", HttpMethod.GET,
+                new HttpEntity<>(headers(token)), String.class);
         http.exchange("/v1/PATH-MARKER-8e02/x?q=QUERY-MARKER-8e02", HttpMethod.GET,
                 new HttpEntity<>(headers(token)), String.class);
 
-        await().atMost(Duration.ofSeconds(5)).until(() -> ProbeConfiguration.SERVER_SPANS.size() >= 2);
-        assertThat(ProbeConfiguration.SERVER_SPANS).anySatisfy(
-                keys -> assertThat(keys).containsEntry("http.url", "/v1/me"));
+        // Without the ObservationFilter the matched span would carry the raw "/v1/echo/PATH-MARKER-8e02".
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(ProbeConfiguration.SERVER_SPANS)
+                .anySatisfy(keys -> assertThat(keys).containsEntry("http.url", "/v1/echo/{x}"))
+                .anySatisfy(keys -> assertThat(keys).containsEntry("http.url", "unmatched")));
         assertThat(ProbeConfiguration.SERVER_SPANS.toString()).doesNotContain("MARKER-8e02");
     }
 

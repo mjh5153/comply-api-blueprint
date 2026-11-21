@@ -33,9 +33,14 @@ public final class RequestLoggingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // The container-normalised path, never the raw request URI: "/actuator/../v1/me" must still be logged.
-        String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
-        return path.equals("/actuator") || path.startsWith("/actuator/");
+        // Skip only a genuine actuator request: both the raw URI (what Spring MVC routes on) and the container-normalised
+        // path must be under /actuator. "/actuator/../v1/me" and "/v1/me/../../actuator/health" are each logged.
+        String normalised = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
+        return isActuator(request.getRequestURI()) && isActuator(normalised);
+    }
+
+    private static boolean isActuator(String path) {
+        return path != null && (path.equals("/actuator") || path.startsWith("/actuator/"));
     }
 
     @Override
@@ -48,8 +53,9 @@ public final class RequestLoggingFilter extends OncePerRequestFilter {
         String errorType = null;
         try {
             chain.doFilter(request, response);
-        } catch (RuntimeException | IOException | ServletException e) {
-            failedStatus = 500;
+        } catch (RuntimeException | IOException | ServletException | Error e) {
+            // After commit the client already saw response.getStatus(); only an uncommitted response becomes a 500.
+            failedStatus = response.isCommitted() ? response.getStatus() : 500;
             // Spring wraps handler exceptions in a ServletException; report the wrapped type.
             Throwable reported = e instanceof ServletException && e.getCause() != null ? e.getCause() : e;
             errorType = reported.getClass().getSimpleName();

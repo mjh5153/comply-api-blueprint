@@ -71,3 +71,7 @@ logging:
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
     # "No mapping for GET <raw path>" echoes the client-controlled path.
     org.springframework.web.servlet.PageNotFound: ERROR
+    # Tomcat logs the raw request target and the rejected header line (bearer tokens included) of a malformed request
+    # at INFO, once per processor. Only WARN and above remain: those carry server-side failures, not client input.
+    org.apache.coyote.http11.Http11Processor: WARN
+    org.apache.catalina.connector.CoyoteAdapter: WARN
