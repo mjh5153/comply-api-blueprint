@@ -38,4 +38,12 @@ class GoodTest {
     @Test
     @Tag("RDY-01")
     void RDY01_passes() {}
+
+    @Test
+    @Tag("SLF-01")
+    void SLF01_evaluatesTheRepository() {}
+
+    @Test
+    @Tag("SLF-01")
+    void SLF01_otherTestPasses() {}
 }

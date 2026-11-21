@@ -38,7 +38,7 @@ class TraceabilityRulesTest {
 
     private static Traceability.Result evaluate(boolean gate) throws Exception {
         return Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
-                repo.resolve("docs/source/source.md"), "P1", gate);
+                repo.resolve("docs/source/source.md"), "P1", gate, null, null);
     }
 
     @Test
@@ -164,14 +164,14 @@ class TraceabilityRulesTest {
             Files.setLastModifiedTime(report, FileTime.from(now.minusSeconds(3600)));
 
             Traceability.Result stale = Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
-                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60));
+                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60), null);
             assertThat(stale.freshnessChecked()).isTrue();
             assertThat(stale.entry("SEC-01").testOutcomes()).containsEntry("x.GoodTest#SEC01_rejectsOtherTenant", "NOT RUN");
             assertThat(stale.entry("RDY-01").state()).isEqualTo("open");
 
             Files.setLastModifiedTime(report, FileTime.from(now));
             Traceability.Result fresh = Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
-                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60));
+                    repo.resolve("docs/source/source.md"), "P1", false, now.minusSeconds(60), null);
             assertThat(fresh.entry("RDY-01").state()).isEqualTo("ready");
         } finally {
             Files.setLastModifiedTime(report, original);
@@ -188,7 +188,7 @@ class TraceabilityRulesTest {
 
         Path outChecked = repo.resolve("out-checked");
         MatrixWriter.write(Traceability.evaluate(repo, repo.resolve("docs/superpowers/specs/spec.md"),
-                repo.resolve("docs/source/source.md"), "P1", false, Instant.now().minusSeconds(3600)), outChecked);
+                repo.resolve("docs/source/source.md"), "P1", false, Instant.now().minusSeconds(3600), null), outChecked);
         assertThat(Files.readString(outChecked.resolve("matrix.md"))).doesNotContain("report freshness unchecked");
         assertThat(Files.readString(outChecked.resolve("matrix.json"))).contains("\"freshnessChecked\": true");
     }
@@ -207,6 +207,42 @@ class TraceabilityRulesTest {
                 .contains("## Errors").contains("rule 6: CFG-01");
         assertThat(Files.readString(out.resolve("matrix.json")))
                 .contains("{\"test\": \"x.GoodTest#CFG01_checkFails\", \"outcome\": \"FAILED\"}");
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    @Tag("PROC-10")
+    void DECTRACE_PROC10_evaluatingTestIsLeftOutOfOutcomeMapping() throws Exception {
+        Path spec = repo.resolve("docs/superpowers/specs/spec.md");
+        Path source = repo.resolve("docs/source/source.md");
+
+        // Without a self key, the test with no report counts as NOT RUN.
+        Traceability.Result withoutSelf = evaluate(false);
+        assertThat(withoutSelf.entry("SLF-01").state()).isEqualTo("open");
+        assertThat(withoutSelf.entry("SLF-01").testOutcomes())
+                .containsEntry("x.GoodTest#SLF01_evaluatesTheRepository", "NOT RUN");
+
+        // With its key as self, it is not mapped and the other passing test makes the row ready.
+        Traceability.Result withSelf = Traceability.evaluate(repo, spec, source, "P1", true, null,
+                "x.GoodTest#SLF01_evaluatesTheRepository");
+        assertThat(withSelf.entry("SLF-01").state()).isEqualTo("ready");
+        assertThat(withSelf.entry("SLF-01").testOutcomes()).containsOnlyKeys("x.GoodTest#SLF01_otherTestPasses");
+        assertThat(withSelf.errors()).noneMatch(e -> e.contains("SLF01_evaluatesTheRepository"));
+        assertThat(withSelf.errors()).anyMatch(e -> e.startsWith("gate: SLF-01"));
+    }
+
+    @Test
+    @Tag("DEC-TRACE")
+    void DECTRACE_matrixEscapesPipesInTestAndCodeCells() throws Exception {
+        Traceability.Entry entry = new Traceability.Entry(
+                new RequirementRow("PIP-01", "P1", "a|b", "1", "T", "PLANNED"), "open",
+                java.util.Map.of("x.T#a|b", "PASSED"), List.of("dir|x/File.java:1"), false);
+        Path out = repo.resolve("out-pipes");
+        MatrixWriter.write(new Traceability.Result(List.of(), java.util.Map.of("PIP-01", entry), true), out);
+
+        String row = Files.readAllLines(out.resolve("matrix.md")).stream()
+                .filter(l -> l.startsWith("| PIP-01 |")).findFirst().orElseThrow();
+        assertThat(row).contains("x.T#a\\|b: PASSED").contains("dir\\|x/File.java:1").contains("a\\|b");
     }
 
     @Test

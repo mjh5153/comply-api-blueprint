@@ -30,7 +30,8 @@ public final class MatrixWriter {
                     .append(cell(truncate(r.quote()))).append(" | ").append(cell(r.specSections()))
                     .append(" | ").append(cell(r.verification())).append(" | ").append(cell(r.status()))
                     .append(" | ").append(e.state()).append(" | ").append(tests).append(" | ")
-                    .append(String.join("<br>", e.codeLocations())).append(" |\n");
+                    .append(e.codeLocations().stream().map(MatrixWriter::cell).collect(Collectors.joining("<br>")))
+                    .append(" |\n");
             String testJson = e.testOutcomes().entrySet().stream()
                     .map(t -> "{\"test\": \"" + esc(t.getKey()) + "\", \"outcome\": \"" + t.getValue() + "\"}")
                     .collect(Collectors.joining(", ", "[", "]"));

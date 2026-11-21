@@ -20,23 +20,19 @@ public final class TestReports {
     private TestReports() {
     }
 
-    public static Map<String, Outcome> read(Path platformRoot) throws Exception {
-        return read(platformRoot, null);
-    }
-
     /** Reads reports; when buildStart is given, reports older than it (second precision) are ignored. */
     public static Map<String, Outcome> read(Path platformRoot, Instant buildStart) throws Exception {
         Map<String, Outcome> outcomes = new HashMap<>();
         try (Stream<Path> files = Files.walk(platformRoot)) {
-            for (Path file : files.filter(p -> isReport(p, buildStart)).toList()) {
+            for (Path file : files.filter(p -> isReport(platformRoot, p, buildStart)).toList()) {
                 readFile(file, outcomes);
             }
         }
         return outcomes;
     }
 
-    static boolean isReport(Path file, Instant buildStart) {
-        String path = file.toString();
+    static boolean isReport(Path root, Path file, Instant buildStart) {
+        String path = "/" + root.relativize(file).toString().replace(java.io.File.separatorChar, '/');
         if (!file.getFileName().toString().matches("TEST-.*\\.xml") || path.contains("/fixtures/")
                 || !(path.contains("/target/surefire-reports/") || path.contains("/target/failsafe-reports/"))) {
             return false;

@@ -30,14 +30,13 @@ public final class Traceability {
     private Traceability() {
     }
 
-    public static Result evaluate(Path repoRoot, Path spec, Path source, String currentPhase, boolean gate)
-            throws Exception {
-        return evaluate(repoRoot, spec, source, currentPhase, gate, null);
-    }
-
-    /** buildStart null means report freshness is not checked (every report counts). */
+    /**
+     * buildStart null means report freshness is not checked (every report counts). selfTest is the key
+     * (class#method) of the test running this evaluation, or null: its own report cannot exist yet, so it
+     * is left out of test-to-row mapping and outcome checks. It is still subject to the naming rules.
+     */
     public static Result evaluate(Path repoRoot, Path spec, Path source, String currentPhase, boolean gate,
-                                  java.time.Instant buildStart) throws Exception {
+                                  java.time.Instant buildStart, String selfTest) throws Exception {
         SpecRegister register = SpecRegister.parse(Files.readString(spec));
         byte[] sourceBytes = Files.readAllBytes(source);
         List<String> errors = new ArrayList<>(RegisterRules.check(
@@ -72,6 +71,9 @@ public final class Traceability {
             }
             if (i > 0 && !prefixIds.equals(t.tags())) {
                 errors.add("rule 4: " + t.key() + " tags " + t.tags() + " differ from name prefix " + prefixIds);
+            }
+            if (t.key().equals(selfTest)) {
+                continue;
             }
             prefixIds.forEach(id -> testsById.computeIfAbsent(id, k -> new ArrayList<>()).add(t));
         }

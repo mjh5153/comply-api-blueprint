@@ -14,3 +14,4 @@
 | NOC-01 | P1 | Code must exist. | 5 | T | IMPLEMENTED |
 | RDY-01 | P1 | Ready rows wait. | 5 | T | PLANNED |
 | OPN-01 | P1 | Open rows lack evidence. | 5 | P | PLANNED |
+| SLF-01 | P1 | Self checks are skipped. | 5 | T | PLANNED |

@@ -12,4 +12,5 @@
   </testcase>
   <testcase name="NOC01_passesWithoutCode" classname="x.GoodTest"/>
   <testcase name="RDY01_passes" classname="x.GoodTest"/>
+  <testcase name="SLF01_otherTestPasses" classname="x.GoodTest"/>
 </testsuite>

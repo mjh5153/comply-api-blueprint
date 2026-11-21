@@ -33,7 +33,7 @@ public final class CodeScanner {
                 continue;
             }
             try (Stream<Path> files = Files.walk(root)) {
-                for (Path file : files.filter(Files::isRegularFile).filter(CodeScanner::eligible).sorted().toList()) {
+                for (Path file : files.filter(Files::isRegularFile).filter(f -> eligible(repoRoot, f)).sorted().toList()) {
                     scanFile(repoRoot, file, locations);
                 }
             }
@@ -41,8 +41,8 @@ public final class CodeScanner {
         return locations;
     }
 
-    private static boolean eligible(Path file) {
-        String path = file.toString();
+    private static boolean eligible(Path repoRoot, Path file) {
+        String path = "/" + repoRoot.relativize(file).toString().replace(java.io.File.separatorChar, '/');
         if (path.contains("/target/") || path.contains("/.terraform/") || path.contains("/fixtures/")) {
             return false;
         }
