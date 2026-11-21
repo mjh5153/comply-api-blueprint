@@ -15,35 +15,38 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
  * Everything is built from the one injected DataSource. The JdbcClient and the transaction manager are kept private
  * (not beans) so they cannot clash with a transaction manager Boot auto-configures; transaction resources are keyed
  * by DataSource, so this private manager and any other manager on the same DataSource share one transaction.
+ * The private manager does not receive Boot's TransactionManagerCustomizers.
  */
 @Configuration(proxyBeanMethods = false)
 @Implements({"ARCH-02"})
 public class JdbcAdapters {
+    private final DataSource dataSource;
     private final JdbcClient jdbc;
     private final DataSourceTransactionManager transactionManager;
 
     JdbcAdapters(DataSource dataSource) {
+        this.dataSource = dataSource;
         this.jdbc = JdbcClient.create(dataSource);
         this.transactionManager = new DataSourceTransactionManager(dataSource);
     }
 
     @Bean
     TenantScopedJdbc tenantScopedJdbc() {
-        return new TenantScopedJdbc(jdbc, transactionManager);
+        return new TenantScopedJdbc(dataSource, jdbc, transactionManager);
     }
 
     @Bean
     OutboxWriter outboxWriter() {
-        return new JdbcOutboxWriter(jdbc);
+        return new JdbcOutboxWriter(dataSource, jdbc);
     }
 
     @Bean
     AuditLog auditLog() {
-        return new JdbcAuditLog(jdbc);
+        return new JdbcAuditLog(dataSource, jdbc);
     }
 
     @Bean
     TenantDirectory tenantDirectory(TenantScopedJdbc scoped) {
-        return new JdbcTenantDirectory(scoped, jdbc);
+        return new JdbcTenantDirectory(scoped, dataSource, jdbc);
     }
 }

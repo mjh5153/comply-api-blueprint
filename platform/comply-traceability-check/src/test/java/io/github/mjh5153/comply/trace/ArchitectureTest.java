@@ -7,6 +7,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.codeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -22,13 +23,15 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "TEST-11", "AC-13", "CUR-02"})
+@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02"})
 class ArchitectureTest {
 
     static final String ROOT = "io.github.mjh5153.comply";
@@ -193,6 +196,28 @@ class ArchitectureTest {
                 }
             }
         };
+    }
+
+    @Test
+    @Tag("SEC-04")
+    void SEC04_noTransactionalAnnotationsInCoreOrAdapterPackages() {
+        // The tenant transaction boundary is TenantScopedJdbc.inCurrentTenant only; a declarative transaction would
+        // open a connection without app.tenant_id (or be rejected at run time).
+        String[] transactional = {
+            "org.springframework.transaction.annotation.Transactional", "jakarta.transaction.Transactional"
+        };
+        String[] scope = Stream.concat(Arrays.stream(CORE_PACKAGES), Stream.of(ADAPTERS))
+                .toArray(String[]::new);
+        noClasses().that().resideInAnyPackage(scope)
+                .should().beAnnotatedWith(transactional[0])
+                .orShould().beAnnotatedWith(transactional[1])
+                .allowEmptyShould(true)
+                .check(classes);
+        noMethods().that().areDeclaredInClassesThat().resideInAnyPackage(scope)
+                .should().beAnnotatedWith(transactional[0])
+                .orShould().beAnnotatedWith(transactional[1])
+                .allowEmptyShould(true)
+                .check(classes);
     }
 
     @Test

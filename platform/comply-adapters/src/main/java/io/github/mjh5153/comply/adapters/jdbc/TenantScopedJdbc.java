@@ -5,25 +5,46 @@ import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
 import io.github.mjh5153.comply.tenancy.domain.CrossTenantAccessException;
 import java.util.function.Supplier;
+import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Opens a transaction and binds app.tenant_id transaction-locally from TenantContext (SEC-04). The tenant is also
- * recorded as a transaction resource, so a transaction is only ever joined when it was opened by this class for the
- * same tenant: an outer transaction that was not opened here is rejected, because set_config would otherwise
- * overwrite (and leave behind) the tenant of whatever the outer transaction already did.
+ * Opens a transaction and binds app.tenant_id transaction-locally from TenantContext (SEC-04).
+ *
+ * <p>The tenant is also recorded as an immutable binding of (DataSource, connection holder, tenant) taken from the
+ * transaction this class opened. {@link #requireBoundTo} accepts a call only when the DataSource is the bound one and
+ * the connection holder currently bound to that DataSource is the very holder the tenant was set on, so a write on
+ * another connection (a suspended-and-replaced REQUIRES_NEW transaction, or another DataSource) is rejected before any
+ * SQL instead of silently running without set_config.
+ *
+ * <p>Transaction contract:
+ * <ul>
+ * <li>{@code inCurrentTenant} is the only tenant transaction boundary. A transaction is joined only when this class
+ * opened it for the same tenant; an outer transaction opened elsewhere is rejected, because set_config would
+ * otherwise overwrite (and leave behind) the tenant of whatever the outer transaction already did.</li>
+ * <li>No {@code @Transactional}, REQUIRES_NEW or NESTED around or inside tenant work (annotations are forbidden by
+ * ArchitectureTest; programmatic REQUIRES_NEW is rejected at run time by the binding check).</li>
+ * <li>No tenant writes from transaction synchronizations or after-commit hooks: the binding is removed before
+ * commit, so such writes fail closed. Run a fresh {@code inCurrentTenant} after it returns.</li>
+ * <li>The private transaction manager built by {@link JdbcAdapters} does not receive Spring Boot's
+ * TransactionManagerCustomizers.</li>
+ * </ul>
  */
 @Implements({"SEC-04", "SEC-03"})
 public final class TenantScopedJdbc {
     private static final Object TENANT_KEY = new Object();
 
+    private record Binding(DataSource dataSource, Object holder, TenantId tenant) {}
+
+    private final DataSource dataSource;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
 
-    public TenantScopedJdbc(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+    public TenantScopedJdbc(DataSource dataSource, JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+        this.dataSource = dataSource;
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
@@ -33,12 +54,16 @@ public final class TenantScopedJdbc {
         TenantId tenant = TenantContext.requireCurrent().tenantId();
         return transactions.execute(status -> {
             if (!status.isNewTransaction()) {
-                // Joined an existing transaction: allowed only if this class opened it for the same tenant.
-                // Rejected before any SQL; set_config is not repeated (it is already in force).
-                requireBoundTo(tenant);
+                // Joined an existing transaction: allowed only if this class opened it, on this connection, for the
+                // same tenant. Rejected before any SQL; set_config is not repeated (it is already in force).
+                requireBoundTo(dataSource, tenant);
                 return work.get();
             }
-            TransactionSynchronizationManager.bindResource(TENANT_KEY, tenant);
+            Object holder = TransactionSynchronizationManager.getResource(dataSource);
+            if (holder == null) {
+                throw new IllegalStateException("transaction manager is not bound to the tenant DataSource");
+            }
+            TransactionSynchronizationManager.bindResource(TENANT_KEY, new Binding(dataSource, holder, tenant));
             try {
                 jdbc.sql("select set_config('app.tenant_id', :tenant, true)")
                         .param("tenant", tenant.value().toString())
@@ -52,18 +77,21 @@ public final class TenantScopedJdbc {
     }
 
     /**
-     * Fails closed unless the current transaction was opened by {@link #inCurrentTenant} for the given tenant.
-     * No transaction, or a transaction this class did not open: IllegalStateException (a programming error, the
-     * database tenant binding cannot be trusted). Bound to another tenant: CrossTenantAccessException.
+     * Fails closed unless the current transaction, on the given DataSource, is the one {@link #inCurrentTenant}
+     * opened. No binding, another DataSource, or another connection holder (for example after REQUIRES_NEW):
+     * IllegalStateException (a programming error, the database tenant binding cannot be trusted). Bound to another
+     * tenant: CrossTenantAccessException.
      */
-    static void requireBoundTo(TenantId tenant) {
-        Object bound = TransactionSynchronizationManager.isActualTransactionActive()
+    static void requireBoundTo(DataSource caller, TenantId tenant) {
+        Object resource = TransactionSynchronizationManager.isActualTransactionActive()
                 ? TransactionSynchronizationManager.getResource(TENANT_KEY)
                 : null;
-        if (bound == null) {
+        if (!(resource instanceof Binding binding)
+                || binding.dataSource() != caller
+                || TransactionSynchronizationManager.getResource(binding.dataSource()) != binding.holder()) {
             throw new IllegalStateException("tenant-bound writes must run inside a tenant transaction");
         }
-        if (!bound.equals(tenant)) {
+        if (!binding.tenant().equals(tenant)) {
             throw new CrossTenantAccessException();
         }
     }

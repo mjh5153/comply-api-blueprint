@@ -5,20 +5,23 @@ import io.github.mjh5153.comply.shared.application.port.OutboxWriter;
 import io.github.mjh5153.comply.shared.domain.OutboxEvent;
 import io.github.mjh5153.comply.tenancy.application.TenantGuard;
 import java.time.ZoneOffset;
+import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @Implements({"REL-02", "DATA-19", "SEC-03", "SEC-08"})
 public final class JdbcOutboxWriter implements OutboxWriter {
+    private final DataSource dataSource;
     private final JdbcClient jdbc;
 
-    public JdbcOutboxWriter(JdbcClient jdbc) {
+    public JdbcOutboxWriter(DataSource dataSource, JdbcClient jdbc) {
+        this.dataSource = dataSource;
         this.jdbc = jdbc;
     }
 
     @Override
     public boolean enqueue(OutboxEvent event) {
         TenantGuard.requireSameTenant(event.tenantId());
-        TenantScopedJdbc.requireBoundTo(event.tenantId());
+        TenantScopedJdbc.requireBoundTo(dataSource, event.tenantId());
         int rows = jdbc.sql("""
                 insert into comply.outbox_event (tenant_id, event_id, event_type, schema_version, payload, created_at)
                 values (:tenant, :event, :type, :version, cast(:payload as jsonb), :created)

@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.audit.domain.AuditEvent;
 import io.github.mjh5153.comply.shared.domain.Scope;
 import io.github.mjh5153.comply.tenancy.application.TenantGuard;
 import java.time.ZoneOffset;
+import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -20,9 +21,11 @@ public final class JdbcAuditLog implements AuditLog {
     private static final String VALUES =
             ":audit, :actor, :action, :targetType, :targetRef, :targetVersion, :outcome, :occurred, :trace";
 
+    private final DataSource dataSource;
     private final JdbcClient jdbc;
 
-    public JdbcAuditLog(JdbcClient jdbc) {
+    public JdbcAuditLog(DataSource dataSource, JdbcClient jdbc) {
+        this.dataSource = dataSource;
         this.jdbc = jdbc;
     }
 
@@ -31,7 +34,7 @@ public final class JdbcAuditLog implements AuditLog {
         JdbcClient.StatementSpec statement;
         if (event.scope() instanceof Scope.Tenant tenant) {
             TenantGuard.requireSameTenant(tenant.tenantId());
-            TenantScopedJdbc.requireBoundTo(tenant.tenantId());
+            TenantScopedJdbc.requireBoundTo(dataSource, tenant.tenantId());
             statement = jdbc.sql("insert into comply.tenant_audit_event (tenant_id, " + COLUMNS + ") values (:tenant, "
                             + VALUES + ") on conflict (tenant_id, audit_id) do nothing")
                     .param("tenant", tenant.tenantId().value());
