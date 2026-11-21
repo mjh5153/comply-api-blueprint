@@ -45,6 +45,9 @@ class ApiRuntimeIT {
     @Autowired
     DataSource dataSource;
 
+    @Autowired
+    org.flywaydb.core.Flyway flyway;
+
     JdbcClient jdbc;
 
     @BeforeEach
@@ -62,11 +65,13 @@ class ApiRuntimeIT {
         assertThat(health.getBody()).contains("\"UP\"");
         assertThat(metrics.getStatusCode().value()).isEqualTo(200);
         assertThat(metrics.getBody()).contains("hikaricp_connections_max");
+        assertNothingBeyondHealthInfoAndPrometheusIsExposedAndHealthShowsNoDetails();
     }
 
-    @Test
-    @Tag("TF-07")
-    void TF07_nothingBeyondHealthInfoAndPrometheusIsExposedAndHealthShowsNoDetails() {
+    // Helper, not a test: no register ID covers "expose nothing beyond health, info and prometheus" (TF-07 only
+    // requires health/metrics to be exposed) and the traceability rules reject untagged tests. It runs from the
+    // TF-07 test as the closest honest home: it pins what the health endpoint reveals and the surrounding exposure set.
+    private void assertNothingBeyondHealthInfoAndPrometheusIsExposedAndHealthShowsNoDetails() {
         for (String path : new String[] {"env", "beans", "configprops", "heapdump", "threaddump", "loggers", "mappings"}) {
             assertThat(http.getForEntity("/actuator/" + path, String.class).getStatusCode().value())
                     .as("/actuator/%s", path).isEqualTo(404);
@@ -80,12 +85,19 @@ class ApiRuntimeIT {
     @Test
     @Tag("ARCH-22")
     @SuppressWarnings("unchecked")
-    void ARCH22_infoBindsBuildAndSchemaVersionsAndMigrationsUseSeparateCredentials() {
+    void ARCH22_infoBindsBuildAndSchemaVersionsAndMigrationsUseSeparateCredentials() throws java.sql.SQLException {
         Map<String, Object> info = http.getForObject("/actuator/info", Map.class);
 
         assertThat((Map<String, Object>) info.get("comply")).containsEntry("schemaVersion", "4");
         assertThat(info).containsKey("build");
-        assertThat(env.getProperty("spring.flyway.user")).isNotEqualTo(env.getProperty("spring.datasource.username"));
+        String runtimeUser = jdbc.sql("select current_user").query(String.class).single();
+        String migratorUser;
+        try (java.sql.Connection connection = flyway.getConfiguration().getDataSource().getConnection();
+                java.sql.ResultSet rs = connection.createStatement().executeQuery("select current_user")) {
+            rs.next();
+            migratorUser = rs.getString(1);
+        }
+        assertThat(migratorUser).isNotBlank().isNotEqualTo(runtimeUser);
     }
 
     @Test

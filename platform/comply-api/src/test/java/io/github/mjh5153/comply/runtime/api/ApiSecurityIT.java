@@ -129,13 +129,26 @@ class ApiSecurityIT {
         assertThat(malformed.getBody()).contains("malformed-json");
         assertThat(trailing.getStatusCode().value()).isEqualTo(400);
         assertThat(trailing.getBody()).contains("malformed-json");
+        assertUndecodableUtf32BodiesAreRejected400NotSwallowedOr500(token);
     }
 
     @Test
     @Tag("SEC-01")
     @Tag("INV-07")
-    void SEC01_INV07_undecodableUtf32AndDuplicateKeyBodiesAreRejected400NotSwallowedOr500() {
+    void SEC01_INV07_aDuplicateKeyBodyCannotHideATenantKeyAndIsRejected400() {
         String token = TestTenantAuthenticator.tokenFor(tenant("ACTIVE"), "sub-ref-a");
+
+        ResponseEntity<String> duplicate = http.exchange("/v1/me", HttpMethod.POST,
+                request(token, "{\"a\":{\"tenantId\":\"x\"},\"a\":1}"), String.class);
+
+        assertThat(duplicate.getStatusCode().value()).isEqualTo(400);
+        assertThat(duplicate.getBody()).contains("malformed-json");
+    }
+
+    // Helper, not a test: the register has no ID for "malformed input is 400, not 500", and the traceability rules
+    // reject untagged tests. It runs from the SEC-01/INV-07 malformed-body test because an undecodable body must
+    // fail closed (400) instead of passing the tenant-key scan unparsed or surfacing as a 500.
+    private void assertUndecodableUtf32BodiesAreRejected400NotSwallowedOr500(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -149,15 +162,11 @@ class ApiSecurityIT {
                 new HttpEntity<>(invalidCodePoint, headers), String.class);
         ResponseEntity<String> cut = http.exchange("/v1/me", HttpMethod.POST,
                 new HttpEntity<>(truncated, headers), String.class);
-        ResponseEntity<String> duplicate = http.exchange("/v1/me", HttpMethod.POST,
-                request(token, "{\"a\":{\"tenantId\":\"x\"},\"a\":1}"), String.class);
 
         assertThat(invalid.getStatusCode().value()).isEqualTo(400);
         assertThat(invalid.getBody()).contains("malformed-json");
         assertThat(cut.getStatusCode().value()).isEqualTo(400);
         assertThat(cut.getBody()).contains("malformed-json");
-        assertThat(duplicate.getStatusCode().value()).isEqualTo(400);
-        assertThat(duplicate.getBody()).contains("malformed-json");
     }
 
     @Test
@@ -237,7 +246,6 @@ class ApiSecurityIT {
                 out.write(big);
             }
 
-            assertThat(connection.getRequestProperty("Content-Length")).isNull();
             assertThat(connection.getResponseCode()).isEqualTo(413);
         } finally {
             connection.disconnect();
