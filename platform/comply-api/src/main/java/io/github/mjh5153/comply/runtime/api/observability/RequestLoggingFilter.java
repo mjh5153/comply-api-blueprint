@@ -33,24 +33,40 @@ public final class RequestLoggingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().startsWith("/actuator");
+        // The container-normalised path, never the raw request URI: "/actuator/../v1/me" must still be logged.
+        String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
+        return path.equals("/actuator") || path.startsWith("/actuator/");
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         long start = System.nanoTime();
+        // Unhandled exceptions: the 500 is set later by the container, so response.getStatus() would still say 200.
+        // Only the exception's simple class name is logged, never its message or stack trace; it is rethrown.
+        int failedStatus = 0;
+        String errorType = null;
         try {
             chain.doFilter(request, response);
+        } catch (RuntimeException | IOException | ServletException e) {
+            failedStatus = 500;
+            // Spring wraps handler exceptions in a ServletException; report the wrapped type.
+            Throwable reported = e instanceof ServletException && e.getCause() != null ? e.getCause() : e;
+            errorType = reported.getClass().getSimpleName();
+            throw e;
         } finally {
             Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             List<Object> fields = new ArrayList<>(List.of(
                     kv("event", "http_request_completed"),
                     kv("http_method", request.getMethod()),
                     kv("http_route", pattern == null ? "unmatched" : pattern.toString()),
-                    kv("http_status", response.getStatus()),
+                    kv("http_status", failedStatus != 0 ? failedStatus : response.getStatus()),
                     kv("duration_ms", (System.nanoTime() - start) / 1_000_000)));
+            if (errorType != null) {
+                fields.add(kv("error_type", errorType));
+            }
             // Read after the chain returns: the authentication filter sets the attribute inside it.
+            // A request rejected by the body guard has no tenant_ref by design: the guard runs before authentication.
             Object tenant = request.getAttribute(BearerAuthenticationFilter.TENANT_ATTRIBUTE);
             if (tenant instanceof TenantId) {
                 fields.add(kv("tenant_ref", hasher.refFor((TenantId) tenant)));

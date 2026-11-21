@@ -11,7 +11,14 @@ import io.github.mjh5153.comply.runtime.api.config.RuntimeConfiguration;
 import io.github.mjh5153.comply.runtime.api.observability.RequestLoggingFilter;
 import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.shared.domain.TenantId;
+import io.micrometer.common.KeyValue;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
 import io.micrometer.tracing.Tracer;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,10 +40,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.server.observation.ServerRequestObservationContext;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -62,6 +76,58 @@ class ObservabilityIT {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         ApiTestDatabase.register(registry);
+    }
+
+    /** Test-only: an authenticated /v1 endpoint that throws, and a handler that records finished server spans. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ProbeConfiguration {
+        static final List<Map<String, String>> SERVER_SPANS = new CopyOnWriteArrayList<>();
+
+        // A member class of a @TestConfiguration is registered with it, so only this test context has the endpoint.
+        @RestController
+        static class Boom {
+            @GetMapping("/v1/boom/{x}")
+            String boom(@PathVariable String x) {
+                throw new IllegalStateException("EXCEPTION-MESSAGE-MARKER-2d70");
+            }
+        }
+
+        @Bean
+        ObservationHandler<Observation.Context> serverSpanRecorder() {
+            return new ObservationHandler<>() {
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                    return context instanceof ServerRequestObservationContext;
+                }
+
+                @Override
+                public void onStop(Observation.Context context) {
+                    Map<String, String> keys = new LinkedHashMap<>();
+                    for (KeyValue kv : context.getLowCardinalityKeyValues()) {
+                        keys.put(kv.getKey(), kv.getValue());
+                    }
+                    for (KeyValue kv : context.getHighCardinalityKeyValues()) {
+                        keys.put(kv.getKey(), kv.getValue());
+                    }
+                    SERVER_SPANS.add(keys);
+                }
+            };
+        }
+    }
+
+    @LocalServerPort
+    int port;
+
+    /** A raw socket request, so the client cannot normalise the request target. Returns the status line. */
+    String rawGet(String target, String token) throws Exception {
+        try (Socket socket = new Socket("localhost", port)) {
+            OutputStream out = socket.getOutputStream();
+            out.write(("GET " + target + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + token
+                    + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            InputStream in = socket.getInputStream();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().findFirst().orElse("");
+        }
     }
 
     @Autowired
@@ -175,7 +241,15 @@ class ObservabilityIT {
         awaitRequestLog(output, from, "GET", "/v1/me", 200);
         awaitRequestLog(output, from, "POST", null, 405);
         awaitRequestLog(output, from, "GET", "unmatched", 401);
-        awaitRequestLog(output, from, "GET", "/**", 404); // the static-resource fallback template, never the raw path
+        // A path with ".." must still be logged (the actuator skip uses the normalised path) and never leak raw.
+        assertThat(rawGet("/actuator/../v1/me?QUERY-MARKER-7f3a", token)).startsWith("HTTP/1.1 ");
+        // No static resources are served, so unknown paths are "unmatched", never a "/**" resource route.
+        // Two 404 lines: the unknown path and the ".." request.
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jsonLinesSince(output, from).stream()
+                .filter(l -> "http_request_completed".equals(l.path("event").asText())
+                        && "unmatched".equals(l.path("http_route").asText())
+                        && l.path("http_status").asInt() == 404)
+                .count()).isEqualTo(2));
         awaitRequestLog(output, from, "POST", "unmatched", 400);
 
         Map<String, Object> register = new Yaml().load(
@@ -193,7 +267,7 @@ class ObservabilityIT {
         assertThat(output.getOut().substring(from)).doesNotContain(
                 rawTenant, rawTenant.replace("-", ""), tenant.value().toString().toUpperCase(),
                 token, "subject-marker-55d1", "bad-token-marker-0c44", "Bearer",
-                "QUERY-MARKER-7f3a", "probe=", "BODY-MARKER-91c2", "HEADER-MARKER-4e18", "PATH-MARKER-3b9e",
+                "QUERY-MARKER-7f3a", "probe=", "actuator/..", "../", "BODY-MARKER-91c2", "HEADER-MARKER-4e18", "PATH-MARKER-3b9e",
                 ApiTestDatabase.TENANT_REF_KEY);
     }
 
@@ -251,6 +325,44 @@ class ObservabilityIT {
                 .isGreaterThan(Ordered.HIGHEST_PRECEDENCE + 1)
                 .isLessThan(RuntimeConfiguration.BODY_GUARD_ORDER)
                 .isLessThan(RuntimeConfiguration.AUTHENTICATION_ORDER);
+    }
+
+    @Test
+    @Tag("OBS-01")
+    @Tag("OBS-03")
+    void OBS01_OBS03_anUnhandledExceptionIsLoggedAs500WithOnlyItsTypeAndNoRawInput(CapturedOutput output)
+            throws Exception {
+        int from = output.getOut().length();
+        TenantId tenant = activeTenant();
+
+        var response = http.exchange("/v1/boom/PATH-MARKER-6a1c?q=QUERY-MARKER-6a1c", HttpMethod.GET,
+                new HttpEntity<>(headers(TestTenantAuthenticator.tokenFor(tenant, "s"))), String.class);
+        JsonNode line = awaitRequestLog(output, from, "GET", "/v1/boom/{x}", 500);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(500);
+        assertThat(line.path("error_type").asText()).isEqualTo("IllegalStateException");
+        assertThat(line.path("tenant_ref").asText()).isEqualTo(expectedRef(tenant));
+        assertThat(line.toString()).doesNotContain("EXCEPTION-MESSAGE-MARKER-2d70", "stack");
+        assertThat(jsonLinesSince(output, from).stream()
+                .filter(l -> "http_request_completed".equals(l.path("event").asText())).count()).isEqualTo(1);
+        assertThat(output.getOut().substring(from)).doesNotContain("PATH-MARKER-6a1c", "QUERY-MARKER-6a1c");
+    }
+
+    @Test
+    @Tag("OBS-01")
+    @Tag("OBS-03")
+    void OBS01_OBS03_serverSpansCarryTheRouteTemplateAndNeverTheRawPath() throws Exception {
+        TenantId tenant = activeTenant();
+        String token = TestTenantAuthenticator.tokenFor(tenant, "s");
+
+        http.exchange("/v1/me", HttpMethod.GET, new HttpEntity<>(headers(token)), String.class);
+        http.exchange("/v1/PATH-MARKER-8e02/x?q=QUERY-MARKER-8e02", HttpMethod.GET,
+                new HttpEntity<>(headers(token)), String.class);
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> ProbeConfiguration.SERVER_SPANS.size() >= 2);
+        assertThat(ProbeConfiguration.SERVER_SPANS).anySatisfy(
+                keys -> assertThat(keys).containsEntry("http.url", "/v1/me"));
+        assertThat(ProbeConfiguration.SERVER_SPANS.toString()).doesNotContain("MARKER-8e02");
     }
 
     /**

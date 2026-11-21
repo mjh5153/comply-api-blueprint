@@ -23,6 +23,10 @@ spring:
     schemas: comply
     user: ${COMPLY_MIGRATOR_USER}
     password: ${COMPLY_MIGRATOR_PASSWORD}
+  web:
+    resources:
+      # This API serves no static resources; the resource handler would log raw paths and report a "/**" route.
+      add-mappings: false
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -60,3 +64,10 @@ management:
   tracing:
     sampling:
       probability: 1.0
+
+logging:
+  level:
+    # 4xx resolution messages can echo request content (for example a body parse error).
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # "No mapping for GET <raw path>" echoes the client-controlled path.
+    org.springframework.web.servlet.PageNotFound: ERROR
