@@ -23,4 +23,41 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <!-- implements: ARCH-01, ARCH-06, TEST-11, AC-13 -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>core-dependency-rule</id>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>org.springframework*:*</exclude>
+                                        <exclude>jakarta.persistence*:*</exclude>
+                                        <exclude>org.hibernate*:*</exclude>
+                                        <exclude>com.google*:*</exclude>
+                                        <exclude>io.opentelemetry*:*</exclude>
+                                        <exclude>io.micrometer*:*</exclude>
+                                        <exclude>com.fasterxml*:*</exclude>
+                                        <exclude>io.github.mjh5153.comply:comply-adapters</exclude>
+                                        <exclude>io.github.mjh5153.comply:comply-api</exclude>
+                                        <exclude>io.github.mjh5153.comply:comply-ingestion</exclude>
+                                        <exclude>io.github.mjh5153.comply:comply-scan-worker</exclude>
+                                    </excludes>
+                                    <message>comply-core must stay framework-free (ARCH-01, ARCH-06)</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
