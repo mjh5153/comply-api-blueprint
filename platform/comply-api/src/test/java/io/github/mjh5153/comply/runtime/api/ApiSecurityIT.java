@@ -8,6 +8,10 @@ import io.github.mjh5153.comply.runtime.api.security.DenyAllTenantAuthenticator;
 import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
@@ -16,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.HttpEntity;
@@ -38,6 +43,9 @@ class ApiSecurityIT {
 
     @Autowired
     TestRestTemplate http;
+
+    @LocalServerPort
+    int port;
 
     static HttpEntity<String> request(String token, String json) {
         HttpHeaders headers = new HttpHeaders();
@@ -124,6 +132,35 @@ class ApiSecurityIT {
     }
 
     @Test
+    @Tag("SEC-01")
+    @Tag("INV-07")
+    void SEC01_INV07_undecodableUtf32AndDuplicateKeyBodiesAreRejected400NotSwallowedOr500() {
+        String token = TestTenantAuthenticator.tokenFor(tenant("ACTIVE"), "sub-ref-a");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        // Jackson auto-detects UTF-32BE from the leading 00 00 00 7B; the second code point is above U+10FFFF.
+        byte[] invalidCodePoint = {0, 0, 0, 0x7B, 0, 0, 0, 0x22, 0x7F, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF,
+                0, 0, 0, 0x22, 0, 0, 0, 0x7D};
+        // "{" then three bytes of a four-byte character: EOF in the middle of a UTF-32 character.
+        byte[] truncated = {0, 0, 0, 0x7B, 0, 0, 0};
+
+        ResponseEntity<String> invalid = http.exchange("/v1/me", HttpMethod.POST,
+                new HttpEntity<>(invalidCodePoint, headers), String.class);
+        ResponseEntity<String> cut = http.exchange("/v1/me", HttpMethod.POST,
+                new HttpEntity<>(truncated, headers), String.class);
+        ResponseEntity<String> duplicate = http.exchange("/v1/me", HttpMethod.POST,
+                request(token, "{\"a\":{\"tenantId\":\"x\"},\"a\":1}"), String.class);
+
+        assertThat(invalid.getStatusCode().value()).isEqualTo(400);
+        assertThat(invalid.getBody()).contains("malformed-json");
+        assertThat(cut.getStatusCode().value()).isEqualTo(400);
+        assertThat(cut.getBody()).contains("malformed-json");
+        assertThat(duplicate.getStatusCode().value()).isEqualTo(400);
+        assertThat(duplicate.getBody()).contains("malformed-json");
+    }
+
+    @Test
     @Tag("SEC-08")
     @Tag("INV-07")
     void SEC08_INV07_aTokenForOneTenantNeverReachesAnotherTenantsData() {
@@ -132,7 +169,8 @@ class ApiSecurityIT {
         TenantId unprovisionedA = new TenantId(UUID.randomUUID());
         String tokenA = TestTenantAuthenticator.tokenFor(a, "sub-ref-a");
 
-        // A names B through the query string: the response is still A's, never B's.
+        // Regression guard only, NOT evidence: no endpoint reads the query string today, so no break can make this leg
+        // fail. It starts to matter the day a controller reads a query parameter. A names B: the response is still A's.
         ResponseEntity<Map> queryAttack = http.exchange("/v1/me?tenantId=" + b.value() + "&tenant_id=" + b.value(),
                 HttpMethod.GET, request(tokenA, null), Map.class);
         // A names B in the body: rejected before routing.
@@ -179,6 +217,31 @@ class ApiSecurityIT {
                 request(TestTenantAuthenticator.tokenFor(a, "s"), big), String.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(413);
+    }
+
+    @Test
+    @Tag("ARCH-21")
+    @Tag("NFR-08")
+    void ARCH21_NFR08_oversizedChunkedBodiesWithoutContentLengthAreRejectedWith413() throws IOException {
+        TenantId a = tenant("ACTIVE");
+        byte[] big = ("{\"note\":\"" + "x".repeat(66_000) + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        HttpURLConnection connection = (HttpURLConnection) URI.create("http://localhost:" + port + "/v1/me")
+                .toURL().openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setChunkedStreamingMode(1024);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("Authorization", "Bearer " + TestTenantAuthenticator.tokenFor(a, "s"));
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(big);
+            }
+
+            assertThat(connection.getRequestProperty("Content-Length")).isNull();
+            assertThat(connection.getResponseCode()).isEqualTo(413);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     @Test

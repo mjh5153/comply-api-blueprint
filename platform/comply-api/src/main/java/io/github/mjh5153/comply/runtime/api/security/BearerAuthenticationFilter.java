@@ -11,7 +11,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Optional;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -44,14 +43,22 @@ public final class BearerAuthenticationFilter extends OncePerRequestFilter {
             TenantContext.runAs(principal.get(), () -> {
                 try {
                     chain.doFilter(request, response);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                } catch (ServletException e) {
-                    throw new IllegalStateException(e);
+                } catch (IOException | ServletException e) {
+                    throw new CheckedTunnel(e);
                 }
             });
-        } catch (UncheckedIOException e) {
-            throw e.getCause();
+        } catch (CheckedTunnel tunnel) {
+            // Rethrow the original checked exception so outer filters and error mapping see the real type.
+            if (tunnel.getCause() instanceof IOException io) {
+                throw io;
+            }
+            throw (ServletException) tunnel.getCause();
+        }
+    }
+
+    private static final class CheckedTunnel extends RuntimeException {
+        CheckedTunnel(Exception cause) {
+            super(cause);
         }
     }
 }

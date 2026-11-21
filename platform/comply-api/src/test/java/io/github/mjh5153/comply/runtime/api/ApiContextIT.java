@@ -79,7 +79,8 @@ class ApiContextIT {
 
         assertThatThrownBy(() -> TenantContext.callAs(principal, () -> scoped.inCurrentTenant(
                 () -> requiresNew.execute(status -> directory.statusOf(principal.tenantId())))))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("tenant-bound writes must run inside a tenant transaction");
     }
 
     @Test

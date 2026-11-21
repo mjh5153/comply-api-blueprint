@@ -1,6 +1,6 @@
 package io.github.mjh5153.comply.runtime.api.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,8 +13,12 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
@@ -24,13 +28,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Implements({"SEC-01", "INV-07", "ARCH-21", "NFR-08"})
 public final class JsonBodyGuardFilter extends OncePerRequestFilter {
     private final ObjectMapper mapper;
-    /** Rejects trailing tokens so "{}{\"tenantId\":...}" cannot smuggle a second document past the guard. */
+    /**
+     * Rejects trailing tokens so "{}{\"tenantId\":...}" cannot smuggle a second document past the guard, and duplicate
+     * keys so the guard and the later binder can never see different values for the same key.
+     */
     private final ObjectReader reader;
     private final int maxBodyBytes;
 
     public JsonBodyGuardFilter(ObjectMapper mapper, int maxBodyBytes) {
         this.mapper = mapper;
-        this.reader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        this.reader = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .with(StreamReadFeature.STRICT_DUPLICATE_DETECTION);
         this.maxBodyBytes = maxBodyBytes;
     }
 
@@ -50,7 +58,8 @@ public final class JsonBodyGuardFilter extends OncePerRequestFilter {
             JsonNode json;
             try {
                 json = reader.readTree(body);
-            } catch (JsonProcessingException e) {
+            } catch (IOException e) {
+                // In-memory bytes: any IOException (including CharConversionException for bad UTF-32) is a parse failure.
                 Problems.write(response, mapper, 400, "malformed-json", "Request body is not valid JSON");
                 return;
             }
@@ -114,7 +123,26 @@ public final class JsonBodyGuardFilter extends OncePerRequestFilter {
                 public int read() {
                     return in.read();
                 }
+
+                @Override
+                public int read(byte[] target, int off, int len) {
+                    return in.read(target, off, len);
+                }
             };
+        }
+
+        @Override
+        public BufferedReader getReader() {
+            String name = getCharacterEncoding();
+            Charset charset = StandardCharsets.UTF_8;
+            if (name != null) {
+                try {
+                    charset = Charset.forName(name);
+                } catch (IllegalArgumentException e) {
+                    charset = StandardCharsets.UTF_8;
+                }
+            }
+            return new BufferedReader(new InputStreamReader(getInputStream(), charset));
         }
     }
 }
