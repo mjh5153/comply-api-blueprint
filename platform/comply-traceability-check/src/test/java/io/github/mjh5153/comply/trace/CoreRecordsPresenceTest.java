@@ -43,8 +43,7 @@ class CoreRecordsPresenceTest {
 
     @Test
     @Tag("TF-04")
-    @Tag("ARCH-02")
-    void TF04_ARCH02_backingServicesAreReachedOnlyThroughCorePortInterfaces() throws Exception {
+    void TF04_backingServicesAreReachedOnlyThroughCorePortInterfaces() throws Exception {
         for (String port : List.of(
                 "io.github.mjh5153.comply.ingestion.application.port.RawArtifactStore",
                 "io.github.mjh5153.comply.scan.application.port.CommandPublisher",

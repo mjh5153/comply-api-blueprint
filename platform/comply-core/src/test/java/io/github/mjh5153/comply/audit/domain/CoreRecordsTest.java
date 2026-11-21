@@ -62,7 +62,7 @@ class CoreRecordsTest {
 
     @Test
     @Tag("DATA-19")
-    void DATA19_outboxPayloadIsBoundedAndCarriesReferencesOnly() {
+    void DATA19_outboxPayloadIsByteBoundedAndTypeChecked() {
         OutboxEvent ok = new OutboxEvent(TENANT, UUID.randomUUID(), "scan.requested", 1,
                 "{\"scan_id\":\"0b6d1c1e-8c1e-4f43-9d55-1f0d0a7f3c21\"}", Instant.EPOCH);
 
@@ -86,6 +86,30 @@ class CoreRecordsTest {
                 Instant.EPOCH)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("2048");
         assertThatThrownBy(() -> new OutboxEvent(TENANT, UUID.randomUUID(), "scan.requested", 0, "{}",
                 Instant.EPOCH)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("schemaVersion");
+    }
+
+    @Test
+    @Tag("DATA-19")
+    void DATA19_outboxEventTypeIsCappedAtSixtyFourCharacters() {
+        String max = "a." + "b".repeat(62);
+        assertThat(new OutboxEvent(TENANT, UUID.randomUUID(), max, 1, "{}", Instant.EPOCH).eventType()).hasSize(64);
+        String over = "a." + "b".repeat(63);
+        assertThatThrownBy(() -> new OutboxEvent(TENANT, UUID.randomUUID(), over, 1, "{}", Instant.EPOCH))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("eventType");
+    }
+
+    @Test
+    @Tag("NFR-08")
+    void NFR08_modelResponseRejectsNegativeTokenCounts() {
+        assertThat(new ModelResponse("{}", 0, 0).inputTokens()).isZero();
+        assertThatThrownBy(() -> new ModelResponse("{}", -1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ModelResponse("{}", 0, -1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("DATA-24")
+    void DATA24_registryRejectsNullCopy() {
+        assertThatThrownBy(() -> new DerivedCopyRegistry().register(null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test

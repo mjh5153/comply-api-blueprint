@@ -18,8 +18,8 @@ public record OutboxEvent(TenantId tenantId, UUID eventId, String eventType, int
         Objects.requireNonNull(tenantId, "tenantId");
         Objects.requireNonNull(eventId, "eventId");
         Objects.requireNonNull(createdAt, "createdAt");
-        if (eventType == null || !TYPE.matcher(eventType).matches()) {
-            throw new IllegalArgumentException("eventType must be dotted lower-case");
+        if (eventType == null || eventType.length() > 64 || !TYPE.matcher(eventType).matches()) {
+            throw new IllegalArgumentException("eventType must be dotted lower-case, at most 64 characters");
         }
         if (schemaVersion < 1) {
             throw new IllegalArgumentException("schemaVersion must be >= 1");
