@@ -1,4 +1,4 @@
-# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-21, DATA-24, DATA-27, DATA-30, DATA-41, DATA-44, DOM-05, NG-11
+# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-27, DATA-30, DATA-41, DATA-44, DOM-05, NG-11, SEC-07
 # Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
 # with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
 version: 1
@@ -41,26 +41,31 @@ logAttributes:
 
 indexes: []
 
-# Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included).
+# Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
+# `columns` (the predicate columns, in order) must be the leading key columns of that index.
 accessPaths:
   - name: tenant status by tenant id
     table: tenant
     predicate: tenant_id = ?
+    columns: [tenant_id]
     index: tenant_pkey
     reader: JdbcTenantDirectory.statusOf
   - name: outbox idempotent enqueue
     table: outbox_event
     predicate: (tenant_id, event_id) conflict check
+    columns: [tenant_id, event_id]
     index: outbox_event_pkey
     reader: JdbcOutboxWriter.enqueue
   - name: tenant audit idempotent append
     table: tenant_audit_event
     predicate: (tenant_id, audit_id) conflict check
+    columns: [tenant_id, audit_id]
     index: tenant_audit_event_pkey
     reader: JdbcAuditLog.append
   - name: catalog audit idempotent append
     table: catalog_audit_event
     predicate: audit_id conflict check
+    columns: [audit_id]
     index: catalog_audit_event_pkey
     reader: JdbcAuditLog.append
 

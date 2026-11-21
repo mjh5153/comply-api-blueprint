@@ -54,6 +54,7 @@ class PurposeRegisterIT {
     @Tag("DATA-03")
     void DATA01_DATA02_DATA03_everyMigratedColumnHasARegisteredPurposeAndEveryClassHasAConsumer() {
         Set<String> registered = new TreeSet<>();
+        Map<String, Boolean> nullable = nullableColumns();
         Set<String> tables = new TreeSet<>();
         for (Map<String, Object> c : classes()) {
             assertThat(tables.add((String) c.get("table"))).as("duplicate class table " + c.get("table")).isTrue();
@@ -70,11 +71,33 @@ class PurposeRegisterIT {
                     assertThat(meta.get(key)).as(table + "." + column + "." + key).isInstanceOf(String.class);
                     assertThat((String) meta.get(key)).as(table + "." + column + "." + key).isNotBlank();
                 }
+                String missing = meta.get("missing");
+                if (Boolean.TRUE.equals(nullable.get(table + "." + column))) {
+                    assertThat(missing).as(table + "." + column + " is nullable, so missing must say so")
+                            .contains("store SQL NULL");
+                } else {
+                    assertThat(missing).as(table + "." + column + " is NOT NULL, so missing must reject")
+                            .startsWith("reject");
+                }
                 registered.add(table + "." + column);
             });
         }
         assertThat(registered).isEqualTo(databaseColumns());
         assertDerivedClassesAreNeverSystemsOfRecord();
+        assertClassificationVocabulary();
+        assertLogAttributesWithinAllowList();
+    }
+
+    static Map<String, Boolean> nullableColumns() {
+        Map<String, Boolean> result = new java.util.HashMap<>();
+        DB.admin().sql("""
+                select table_name || '.' || column_name || '=' || is_nullable from information_schema.columns
+                where table_schema = 'comply' and table_name <> 'flyway_schema_history'""")
+                .query(String.class).list().forEach(e -> {
+                    int cut = e.lastIndexOf('=');
+                    result.put(e.substring(0, cut), "YES".equals(e.substring(cut + 1)));
+                });
+        return result;
     }
 
     @Test
@@ -102,7 +125,7 @@ class PurposeRegisterIT {
     @Tag("NG-11")
     void DATA30_DATA44_DOM05_NG11_analystLocationIsDeliberatelyNotCollected() {
         List<Map<String, Object>> decisions = (List<Map<String, Object>>) register.get("nonCollection");
-        String locationLike = "(?i).*(\\blocation\\b|(analyst|client|device|ip)[_ -]?(\\w+[_ -])?"
+        String locationLike = "(?i).*(\\blocation\\b|\\b(analyst|client|device|ip)[_ -]?(\\w+[_ -])?"
                 + "(location|region|jurisdiction|geo\\w*)\\b|\\bgeo\\w*|\\blatitude\\b|\\blongitude\\b|\\bclient_ip\\b"
                 + "|\\bip_addr\\w*).*";
 
@@ -116,28 +139,33 @@ class PurposeRegisterIT {
         assertThat((List<String>) register.get("logAttributes")).noneMatch(a -> a.matches(locationLike));
     }
 
+    private record IndexInfo(String table, boolean constraintBacked, List<String> keyColumns) {}
+
     @Test
     @Tag("DATA-41")
     void DATA41_everyIndexBeyondKeysAndEveryRegisteredAccessPathIsBackedByARealIndex() {
-        List<String> extraIndexes = DB.admin().sql("""
-                select i.relname from pg_index x
-                join pg_class i on i.oid = x.indexrelid
-                join pg_class t on t.oid = x.indrelid
-                join pg_namespace n on n.oid = i.relnamespace
-                where n.nspname = 'comply'
-                  and t.relname <> 'flyway_schema_history'
-                  and not exists (select 1 from pg_constraint c where c.conindid = x.indexrelid)""")
-                .query(String.class).list();
-        Map<String, String> allIndexes = new java.util.HashMap<>();
+        Map<String, IndexInfo> indexes = new java.util.HashMap<>();
         DB.admin().sql("""
-                select i.relname || '=' || t.relname from pg_index x
+                select i.relname as index_name, t.relname as table_name,
+                       exists (select 1 from pg_constraint c where c.conindid = x.indexrelid) as constraint_backed,
+                       (select string_agg(a.attname, ',' order by k.ord)
+                          from unnest(x.indkey::int2[]) with ordinality as k(attnum, ord)
+                          join pg_attribute a on a.attrelid = x.indrelid and a.attnum = k.attnum
+                         where k.ord <= x.indnkeyatts) as key_columns
+                from pg_index x
                 join pg_class i on i.oid = x.indexrelid
                 join pg_class t on t.oid = x.indrelid
                 join pg_namespace n on n.oid = i.relnamespace
                 where n.nspname = 'comply' and t.relname <> 'flyway_schema_history'""")
-                .query(String.class).list().forEach(e -> allIndexes.put(e.split("=")[0], e.split("=")[1]));
+                .query((rs, n) -> {
+                    indexes.put(rs.getString("index_name"), new IndexInfo(rs.getString("table_name"),
+                            rs.getBoolean("constraint_backed"), List.of(rs.getString("key_columns").split(","))));
+                    return rs.getString("index_name");
+                }).list();
+        Set<String> extraIndexes = indexes.entrySet().stream().filter(e -> !e.getValue().constraintBacked())
+                .map(Map.Entry::getKey).collect(Collectors.toCollection(TreeSet::new));
         List<Map<String, String>> registered = (List<Map<String, String>>) register.get("indexes");
-        List<Map<String, String>> accessPaths = (List<Map<String, String>>) register.get("accessPaths");
+        List<Map<String, Object>> accessPaths = (List<Map<String, Object>>) register.get("accessPaths");
 
         assertThat(extraIndexes).allSatisfy(ix -> assertThat(registered)
                 .anySatisfy(r -> {
@@ -151,10 +179,16 @@ class PurposeRegisterIT {
         assertThat(accessPaths).isNotEmpty();
         assertThat(accessPaths).anySatisfy(a -> assertThat(a.get("index")).isEqualTo("tenant_pkey"));
         assertThat(accessPaths).allSatisfy(a -> {
-            assertThat(a.keySet()).containsExactlyInAnyOrder("name", "table", "predicate", "index", "reader");
-            assertThat(a.get("predicate")).isNotBlank();
-            assertThat(allIndexes).as("access path " + a.get("name")).containsKey(a.get("index"));
-            assertThat(allIndexes.get(a.get("index"))).as("table of " + a.get("index")).isEqualTo(a.get("table"));
+            assertThat(a.keySet()).containsExactlyInAnyOrder("name", "table", "predicate", "columns", "index",
+                    "reader");
+            assertThat((String) a.get("predicate")).isNotBlank();
+            assertThat(indexes).as("access path " + a.get("name")).containsKey((String) a.get("index"));
+            IndexInfo info = indexes.get((String) a.get("index"));
+            assertThat(info.table()).as("table of " + a.get("index")).isEqualTo(a.get("table"));
+            List<String> columns = (List<String>) a.get("columns");
+            assertThat(columns).as("predicate columns of " + a.get("name")).isNotEmpty();
+            assertThat(info.keyColumns()).as("predicate columns must lead index " + a.get("index"))
+                    .startsWith(columns.toArray(new String[0]));
         });
     }
 
@@ -178,14 +212,26 @@ class PurposeRegisterIT {
 
     @Test
     @Tag("SEC-07")
-    void SEC07_registerScopeMatchesTenantColumnAndLogAttributesStayWithinTheLogAllowList() {
+    void SEC07_registerScopeMatchesTenantColumn() {
         Set<String> columns = databaseColumns();
         assertThat(classes()).allSatisfy(c -> {
             String table = ((String) c.get("table")).replace("comply.", "");
             boolean hasTenant = columns.contains(table + ".tenant_id");
             assertThat(c.get("scope")).as(table).isEqualTo(hasTenant ? "TENANT" : "SHARED_CATALOG");
-            assertThat(c.get("classification")).isIn("source", "asserted", "derived", "operational");
         });
+    }
+
+    /** Untagged helper, called from the DATA-01..03 test. */
+    private static void assertClassificationVocabulary() {
+        assertThat(classes()).allSatisfy(c -> assertThat(c.get("classification")).as((String) c.get("name"))
+                .isIn("source", "asserted", "derived", "operational"));
+    }
+
+    /**
+     * Untagged helper. The allow-list below is a test-local copy of the logging allow-list; Task 13 verifies the
+     * real log output against it.
+     */
+    private static void assertLogAttributesWithinAllowList() {
         Set<String> allowed = new TreeSet<>(Set.of("@timestamp", "level", "logger_name", "message", "stack_trace",
                 "service", "span_id", "http_method", "http_route", "http_status", "duration_ms", "error_type",
                 "event"));
