@@ -1,0 +1,2 @@
+@Implements({"SEC-01", "ZZZ-01"})
+class Impl {}

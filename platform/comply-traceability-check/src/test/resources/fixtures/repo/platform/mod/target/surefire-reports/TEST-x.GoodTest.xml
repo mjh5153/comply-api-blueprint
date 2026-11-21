@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="x.GoodTest" tests="2" failures="1">
+  <testcase name="SEC01_rejectsOtherTenant" classname="x.GoodTest"/>
+  <testcase name="ARCH22_SEC01_tagsDisagreeWithName(String)[1]" classname="x.GoodTest">
+    <failure message="boom"/>
+  </testcase>
+</testsuite>

@@ -1,0 +1,21 @@
+package x;
+
+class GoodTest {
+    @Test
+    @Tag("SEC-01")
+    void SEC01_rejectsOtherTenant() {}
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a"})
+    @Tag("ARCH-22")
+    void ARCH22_SEC01_tagsDisagreeWithName(String s) {}
+
+    @Test
+    void noIdPrefix() {}
+
+    @Test
+    @Tag("NOPE-99")
+    void NOPE99_unknownId() {}
+
+    void helperIsNotATest() {}
+}
