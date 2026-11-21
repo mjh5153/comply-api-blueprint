@@ -115,12 +115,18 @@ class SchemaIT {
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 where n.nspname = 'comply' and c.relkind = 'r' and c.relrowsecurity and c.relforcerowsecurity""")
                 .query(String.class).list();
-        List<PolicyRow> policies = DB.admin().sql("""
-                select tablename, policyname, permissive, cmd, qual, with_check
-                from pg_policies where schemaname = 'comply'""")
-                .query((rs, i) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getString(6)))
-                .list();
+        // Pin the search_path in the same transaction so the deparsed text is schema-qualified and exact.
+        DataSource adminDs = DB.superuser().dataSource();
+        JdbcClient adminJdbc = JdbcClient.create(adminDs);
+        List<PolicyRow> policies = new TransactionTemplate(new DataSourceTransactionManager(adminDs)).execute(status -> {
+            adminJdbc.sql("select set_config('search_path', 'pg_catalog', true)").query(String.class).single();
+            return adminJdbc.sql("""
+                    select tablename, policyname, permissive, cmd, qual, with_check
+                    from pg_policies where schemaname = 'comply'""")
+                    .query((rs, i) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3),
+                            rs.getString(4), rs.getString(5), rs.getString(6)))
+                    .list();
+        });
 
         assertThat(tenantTables).isNotEmpty();
         assertThat(rlsForced).containsAll(tenantTables);
@@ -158,6 +164,30 @@ class SchemaIT {
         assertThat(existingGroupRoles).isEqualTo(GROUP_ROLES.size());
         assertThat(privilegedRoles).isEmpty();
         assertThat(ownedByRuntimeRole).isEmpty();
+    }
+
+    @Test
+    @Tag("ARCH-23")
+    @Tag("SEC-03")
+    void ARCH23_SEC03_tablesAreOwnedByANonSuperuserNonBypassRoleThatForcedRlsStillFilters() {
+        TenantId tenant = new TenantId(UUID.randomUUID());
+        DB.seedTenant(tenant, "ACTIVE");
+        DB.seedTenantAudit(tenant);
+        List<String> ownerAttributes = DB.admin().sql("""
+                select distinct r.rolname || ' super=' || r.rolsuper || ' bypass=' || r.rolbypassrls
+                from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                join pg_roles r on r.oid = c.relowner
+                where n.nspname = 'comply' and c.relkind = 'r'""").query(String.class).list();
+        Login owner = DB.migrator();
+
+        long ownerWithoutContext = JdbcClient.create(owner.dataSource())
+                .sql("select count(*) from comply.tenant_audit_event").query(Long.class).single();
+        long ownerWithContext = inTenant(owner, tenant, jdbc -> jdbc
+                .sql("select count(*) from comply.tenant_audit_event").query(Long.class).single());
+
+        assertThat(ownerAttributes).containsExactly(owner.username() + " super=false bypass=false");
+        assertThat(ownerWithContext).isEqualTo(1);
+        assertThat(ownerWithoutContext).isZero();
     }
 
     @Test

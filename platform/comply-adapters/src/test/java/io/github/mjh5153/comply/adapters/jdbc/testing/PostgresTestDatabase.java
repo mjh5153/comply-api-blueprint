@@ -19,7 +19,9 @@ public final class PostgresTestDatabase {
     private static final Set<String> GROUP_ROLES = Set.of("api_rw", "worker_rw", "ingestion_rw", "publisher");
     private static final PostgreSQLContainer<?> CONTAINER =
             new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
+    private static final String MIGRATOR_LOGIN = "comply_migrator_login";
     private static PostgresTestDatabase instance;
+    private static Login migrator;
 
     public record Login(String url, String username, String password) {
         public DataSource dataSource() {
@@ -33,8 +35,16 @@ public final class PostgresTestDatabase {
     public static synchronized PostgresTestDatabase get() {
         if (instance == null) {
             CONTAINER.start();
+            // Migrate as a non-superuser (LOGIN CREATEROLE), as in production: tables are then owned by a role
+            // that is neither superuser nor BYPASSRLS.
+            String migratorSecret = UUID.randomUUID().toString();
+            JdbcClient root = JdbcClient.create(
+                    new DriverManagerDataSource(CONTAINER.getJdbcUrl(), CONTAINER.getUsername(), CONTAINER.getPassword()));
+            root.sql("CREATE ROLE " + MIGRATOR_LOGIN + " LOGIN CREATEROLE PASSWORD '" + migratorSecret + "'").update();
+            root.sql("GRANT CREATE ON DATABASE " + CONTAINER.getDatabaseName() + " TO " + MIGRATOR_LOGIN).update();
+            migrator = new Login(CONTAINER.getJdbcUrl(), MIGRATOR_LOGIN, migratorSecret);
             Flyway.configure()
-                    .dataSource(CONTAINER.getJdbcUrl(), CONTAINER.getUsername(), CONTAINER.getPassword())
+                    .dataSource(migrator.url(), migrator.username(), migrator.password())
                     .schemas("comply")
                     .locations("classpath:db/migration")
                     .load()
@@ -42,6 +52,11 @@ public final class PostgresTestDatabase {
             instance = new PostgresTestDatabase();
         }
         return instance;
+    }
+
+    /** The non-superuser role that ran the migrations and therefore owns the tables. */
+    public Login migrator() {
+        return migrator;
     }
 
     public Login superuser() {
