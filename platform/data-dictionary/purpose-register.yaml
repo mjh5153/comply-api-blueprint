@@ -1,0 +1,125 @@
+# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-21, DATA-24, DATA-27, DATA-30, DATA-41, DATA-44, DOM-05, NG-11
+# Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
+# with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
+version: 1
+
+nonCollection:
+  - datum: analyst_location
+    covers: [analyst location, inferred region, device location, IP-derived jurisdiction]
+    decision: Not collected. Applicability comes only from the operating context and assessment scope the
+      tenant asserts; nothing is inferred from where the analyst is.
+    requirements: [DATA-30, DATA-44, DOM-05, NG-11]
+
+logAttributes:
+  - "@timestamp"
+  - level
+  - logger_name
+  - message
+  - stack_trace
+  - service
+  - event
+  - trace_id
+  - span_id
+  - tenant_ref
+  - scan_id
+  - source_id
+  - retrieval_id
+  - artifact_hash
+  - catalog_version
+  - ruleset_version
+  - context_version
+  - scope_version
+  - parser_version
+  - engine_version
+  - prompt_version
+  - model_id
+  - http_method
+  - http_route
+  - http_status
+  - duration_ms
+  - error_type
+
+indexes: []
+
+derivedCopies: []
+
+classes:
+  - name: tenant
+    table: comply.tenant
+    consumers: [api request admission (GET /v1/me), tenant deletion orchestration (Phase 4)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: current state only
+    lineage: created by tenant onboarding; tenant_id equals the Identity Platform tenant claim
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant identity and RLS key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: admit or refuse tenant requests, missing: reject, unknown: reject, notApplicable: reject, stale: re-read per request}
+
+  - name: tenant_audit_event
+    table: comply.tenant_audit_event
+    consumers: [tenant accountability review, incident investigation]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: occurred_at is event time recorded by the system clock
+    lineage: appended by AuditLog for tenant-scoped actions; never updated or deleted
+    dispositionPolicyId: POL-AUDIT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      audit_id: {purpose: idempotent append key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      actor_ref: {purpose: who acted (opaque reference), missing: reject, unknown: system actor reference, notApplicable: reject, stale: not applicable}
+      action: {purpose: what was done, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_type: {purpose: kind of record acted on, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_ref: {purpose: which record was acted on (reference only), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_version: {purpose: version of the record acted on, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      occurred_at: {purpose: ordering and investigation window, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      trace_ref: {purpose: join to traces and logs, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+
+  - name: catalog_audit_event
+    table: comply.catalog_audit_event
+    consumers: [catalog provenance review, publication accountability]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: occurred_at is event time recorded by the system clock
+    lineage: appended by AuditLog for shared-catalog actions; never updated or deleted
+    dispositionPolicyId: POL-AUDIT
+    columns:
+      audit_id: {purpose: idempotent append key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      actor_ref: {purpose: who acted (opaque reference), missing: reject, unknown: system actor reference, notApplicable: reject, stale: not applicable}
+      action: {purpose: what was done, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_type: {purpose: kind of record acted on, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_ref: {purpose: which record was acted on (reference only), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      target_version: {purpose: version of the record acted on, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+      outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      occurred_at: {purpose: ordering and investigation window, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      trace_ref: {purpose: join to traces and logs, missing: null, unknown: null, notApplicable: null, stale: not applicable}
+
+  - name: outbox_event
+    table: comply.outbox_event
+    consumers: [outbox relay fast path and drain (Phase 4)]
+    owner: platform-team
+    systemOfRecord: false
+    classification: operational
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: created_at and published_at are system-recorded times
+    lineage: written in the same transaction as the business change; delivery mechanism, not the business record
+    dispositionPolicyId: POL-OUTBOX
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      event_id: {purpose: stable idempotency key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      event_type: {purpose: route to the consumer, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      schema_version: {purpose: payload contract version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      payload: {purpose: "references the consumer needs (bounded, no content)", missing: reject, unknown: reject, notApplicable: empty object, stale: not applicable}
+      created_at: {purpose: drain ordering and lag metric, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      published_at: {purpose: drain bookkeeping, missing: null until published, unknown: null, notApplicable: null, stale: not applicable}
