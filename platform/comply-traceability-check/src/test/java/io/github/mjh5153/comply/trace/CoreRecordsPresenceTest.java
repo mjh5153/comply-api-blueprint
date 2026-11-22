@@ -17,7 +17,7 @@ class CoreRecordsPresenceTest {
             "Tenant", new String[] {"P1", "io.github.mjh5153.comply.shared.domain.TenantId"},
             "OutboxEvent", new String[] {"P1", "io.github.mjh5153.comply.shared.domain.OutboxEvent"},
             "AuditEvent", new String[] {"P1", "io.github.mjh5153.comply.audit.domain.AuditEvent"},
-            "SourceDefinition", new String[] {"P2", "io.github.mjh5153.comply.ingestion.domain.SourceDefinition"},
+            "SourceDefinition", new String[] {"P2a", "io.github.mjh5153.comply.ingestion.domain.SourceDefinition"},
             "Scan", new String[] {"P4", "io.github.mjh5153.comply.scan.domain.Scan"});
 
     @Test

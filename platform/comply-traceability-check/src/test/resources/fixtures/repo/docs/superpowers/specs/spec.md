@@ -5,7 +5,7 @@
 | SEC-01 | P1 | Tenants are isolated. | 10.1 | T | IMPLEMENTED |
 | ARCH-22 | P1 | Use Flyway. | 5 | T | IMPLEMENTED |
 | PROC-03 | P1 | Record decisions. | 16 | P | IMPLEMENTED |
-| ING-01 | P2 | Tenants are isolated. | 8 | T | PLANNED |
+| ING-01 | P2a | Tenants are isolated. | 8 | T | PLANNED |
 | CFG-01 | P1 | Config is checked. | 5 | C | IMPLEMENTED |
 | EVD-01 | P1 | Evidence is kept. | 5 | P | IMPLEMENTED |
 | SKP-01 | P1 | Skips are visible. | 5 | C | IMPLEMENTED |

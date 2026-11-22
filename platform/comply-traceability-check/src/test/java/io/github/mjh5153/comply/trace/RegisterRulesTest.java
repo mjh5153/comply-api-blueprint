@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.trace;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -53,8 +54,24 @@ class RegisterRulesTest {
         assertThat(Phase.rank("P0")).isZero();
         assertThat(Phase.rank("P1+")).isEqualTo(1);
         assertThat(Phase.isDue("P1+", "P1")).isTrue();
-        assertThat(Phase.isDue("P2", "P1")).isFalse();
+        assertThat(Phase.isDue("P2a", "P1")).isFalse();
         assertThat(Phase.isDue("P0", "P1")).isTrue();
         assertThat(Phase.isDue("—", "P5")).isFalse();
+    }
+
+    @Test
+    @Tag("DEC-P2-SPLIT")
+    @Tag("PROC-02")
+    void DECP2SPLIT_PROC02_phaseTwoSlicesOrderBetweenP1AndP3() {
+        assertThat(Phase.rank("P1")).isLessThan(Phase.rank("P2a"));
+        assertThat(Phase.rank("P2a")).isLessThan(Phase.rank("P2b"));
+        assertThat(Phase.rank("P2b")).isLessThan(Phase.rank("P3"));
+        assertThat(Phase.isDue("P2a", "P2a")).isTrue();
+        assertThat(Phase.isDue("P2b", "P2a")).isFalse();
+        assertThat(Phase.isDue("P2a", "P1")).isFalse();
+        assertThat(Phase.isDue("P2b", "P3")).isTrue();
+        assertThatThrownBy(() -> Phase.rank("P2")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P2c")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P2a+")).isInstanceOf(IllegalArgumentException.class);
     }
 }

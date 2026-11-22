@@ -1,22 +1,23 @@
 package io.github.mjh5153.comply.trace;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.List;
 
 public final class Phase {
     /** Used by DEFERRED/REJECTED rows that belong to no phase (spec Appendix A). */
     public static final String NONE = "—";
-    private static final Pattern PHASE = Pattern.compile("^P([0-5])\\+?$");
+    /** Delivery order; P1+ ranks as P1 and Phase 2 is split into P2a then P2b (DEC-P2-SPLIT). */
+    private static final List<String> ORDER = List.of("P0", "P1", "P2a", "P2b", "P3", "P4", "P5");
 
     private Phase() {
     }
 
     public static int rank(String phase) {
-        Matcher m = PHASE.matcher(phase.strip());
-        if (!m.matches()) {
+        String p = phase.strip();
+        int rank = ORDER.indexOf(p.equals("P1+") ? "P1" : p);
+        if (rank < 0) {
             throw new IllegalArgumentException("invalid phase: " + phase);
         }
-        return Integer.parseInt(m.group(1));
+        return rank;
     }
 
     public static boolean isDue(String rowPhase, String currentPhase) {
