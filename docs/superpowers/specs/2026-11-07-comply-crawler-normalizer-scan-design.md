@@ -996,14 +996,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DOM-02 | P4 | The organization supplies verified operating-context facts and selects assessment scope. | 10.2 | T | PLANNED |
 | DOM-03 | P4 | The deterministic rules engine joins those records. | 6.4 | T | PLANNED |
 | DOM-04 | P3 | AI may propose extraction and explain completed results, but cannot publish rules or decide applicability autonomously. | 9.4, 9.5 | T | PLANNED |
-| DOM-05 | P1+ | No analyst-location requirement exists. | 7.5 | T | PLANNED |
+| DOM-05 | P1+ | No analyst-location requirement exists. | 7.5 | T | IMPLEMENTED |
 
 ### A.2 Current-state findings (source §2)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| CUR-01 | P1 | Treat it as compromised until verified; rotate if real and remove it from current files and history. | 2, 16 | T | PLANNED |
-| CUR-02 | P1 | the caller-controlled outbound URL endpoint is an SSRF hazard and must not be reused as a crawler. | 2, 8.3 | T | PLANNED |
+| CUR-01 | P1 | Treat it as compromised until verified; rotate if real and remove it from current files and history. | 2, 16 | T | IMPLEMENTED |
+| CUR-02 | P1 | the caller-controlled outbound URL endpoint is an SSRF hazard and must not be reused as a crawler. | 2, 8.3 | T | IMPLEMENTED |
 | CUR-03 | — | The async batch path contains a Spring self-invocation problem. | 2 | — | DEFERRED(DEC-PROTO: prototype untouched) |
 | CUR-04 | — | reconciliation uses the JVM common pool rather than the configured executor. | 2 | — | DEFERRED(DEC-PROTO: prototype untouched) |
 
@@ -1022,7 +1022,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | FR-09 | P4 | Create asynchronous, idempotent scans with a durable `scanId`. | 11.3 | T | PLANNED |
 | FR-10 | P4 | Pin each scan to immutable context, scope, catalog, ruleset, classifier, prompt, and model versions. | 6.5 | T | PLANNED |
 | FR-11 | P4 | Evaluate applicability deterministically and preserve matched facts, missing facts, evidence, and rule traces. | 6.4, 11.5 | T | PLANNED |
-| FR-12 | P1+ | Isolate tenants in every persistence, storage, authorization, logging, quota, and cache path. | 10.1 | T | PLANNED |
+| FR-12 | P1+ | Isolate tenants in every persistence, storage, authorization, logging, quota, and cache path. | 10.1 | T | IMPLEMENTED |
 | FR-13 | P3 | Expose status, result, cancellation, and administrative publication APIs. | 9.2, 11.1 | T | PLANNED |
 | FR-14 | P5 | Measure latency, failures, retries, freshness, model usage, and estimated cost per scan. | 14 | T | PLANNED |
 
@@ -1037,7 +1037,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | NFR-05 | P4 | No accepted scan is lost after the API returns `202 Accepted`. | 11.2, 11.3 | T | PLANNED |
 | NFR-06 | P4 | Historical results remain reproducible from pinned versions. | 6.5 | T | PLANNED |
 | NFR-07 | P4 | No sensitive company content in shared regulatory retrieval indexes. | 7.1 | T | PLANNED |
-| NFR-08 | P1+ | Bounded CPU, memory, HTTP concurrency, model tokens, and database connections. | 13 | T | PLANNED |
+| NFR-08 | P1+ | Bounded CPU, memory, HTTP concurrency, model tokens, and database connections. | 13 | T | IMPLEMENTED |
 | NFR-09 | P5 | approximately 10,000 scans/month, 25 concurrent scans, daily source checks | 14 | T | PLANNED |
 
 ### A.5 Explicit non-goals (source §3)
@@ -1049,22 +1049,22 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | NG-03 | P4 | Crawling regulatory sources during a company scan. | 5.3 | T | PLANNED |
 | NG-04 | P2 | ISO, CIS, CSA, or other license-sensitive corpora. | 8.1 | C | PLANNED |
 | NG-05 | P3 | Autonomous publication of AI-generated rules or crosswalks. | 9.4 | T | PLANNED |
-| NG-06 | P1 | A generic agent swarm. | 16 | A:ADR-009 | PLANNED |
-| NG-07 | P1 | GKE/Kubernetes. | 16 | A:ADR-007 | PLANNED |
-| NG-08 | P1 | Multi-region active-active operation. | 15.1 | A:ADR-007 | PLANNED |
-| NG-09 | P1 | A dedicated vector database or managed RAG product before retrieval quality requires it. | 16 | A:ADR-007 | PLANNED |
+| NG-06 | P1 | A generic agent swarm. | 16 | A:ADR-009 | IMPLEMENTED |
+| NG-07 | P1 | GKE/Kubernetes. | 16 | A:ADR-007 | IMPLEMENTED |
+| NG-08 | P1 | Multi-region active-active operation. | 15.1 | A:ADR-007 | IMPLEMENTED |
+| NG-09 | P1 | A dedicated vector database or managed RAG product before retrieval quality requires it. | 16 | A:ADR-007 | IMPLEMENTED |
 | NG-10 | P4 | Inferring organization facts from authority documents. | 10.2 | T | PLANNED |
-| NG-11 | P1+ | Inferring applicability from the analyst | 7.5 | T | PLANNED |
+| NG-11 | P1+ | Inferring applicability from the analyst | 7.5 | T | IMPLEMENTED |
 
 ### A.6 Data purpose, lifecycle, minimization (source §5 + prompt data gate)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| DATA-01 | P1+ | purpose before persistence | 7.1 | T | PLANNED |
-| DATA-02 | P1+ | Every schema change must answer these questions | 7.1 | T | PLANNED |
-| DATA-03 | P1+ | If no concrete consumer and purpose exists, do not store the field. | 7.1 | T | PLANNED |
-| DATA-04 | P1+ | If a datum is rebuildable and has no audit or latency requirement, derive it on demand. | 7.3 | P | PLANNED |
-| DATA-05 | P1 | do not repeat a dozen governance columns on every row. | 7.1 | T | PLANNED |
+| DATA-01 | P1+ | purpose before persistence | 7.1 | T | IMPLEMENTED |
+| DATA-02 | P1+ | Every schema change must answer these questions | 7.1 | T | IMPLEMENTED |
+| DATA-03 | P1+ | If no concrete consumer and purpose exists, do not store the field. | 7.1 | T | IMPLEMENTED |
+| DATA-04 | P1+ | If a datum is rebuildable and has no audit or latency requirement, derive it on demand. | 7.3 | P | IMPLEMENTED |
+| DATA-05 | P1 | do not repeat a dozen governance columns on every row. | 7.1 | T | IMPLEMENTED |
 | DATA-06 | P2 | Do not maintain an independently editable database duplicate. | 8.1 | T | PLANNED |
 | DATA-07 | P2 | no raw response body or secret headers. | 8.2 | T | PLANNED |
 | DATA-08 | P2 | object metadata must not become a second mutable record. | 8.2 | T | PLANNED |
@@ -1078,46 +1078,46 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-16 | P3 | Do not store hidden reasoning. | 9.4 | T | PLANNED |
 | DATA-17 | P3 | do not create parallel copies of model-call or human-review data. | 6.2 | T | PLANNED |
 | DATA-18 | P3 | One general review record | 6.2 | T | PLANNED |
-| DATA-19 | P1 | Delivery mechanism, not the business record. | 11.4 | T | PLANNED |
-| DATA-20 | P1 | Minimize payloads; retain actor/action/target/version/outcome and references, not copied source or tenant content. | 7.2 | T | PLANNED |
-| DATA-21 | P1+ | Never become a shadow compliance database. | 7.1, 14 | T | PLANNED |
+| DATA-19 | P1 | Delivery mechanism, not the business record. | 11.4 | T | IMPLEMENTED |
+| DATA-20 | P1 | Minimize payloads; retain actor/action/target/version/outcome and references, not copied source or tenant content. | 7.2 | T | IMPLEMENTED |
+| DATA-21 | P1+ | Never become a shadow compliance database. | 7.1, 14 | T | IMPLEMENTED |
 | DATA-22 | P4 | Do not treat a cache as evidence. | 7.3 | T | PLANNED |
 | DATA-23 | P2 | Record lineage at transitions, not a full duplicate at every stage. | 7.2 | T | PLANNED |
-| DATA-24 | P1+ | Keep authoritative state separate from derived indexes | 7.2, 7.3 | T | PLANNED |
+| DATA-24 | P1+ | Keep authoritative state separate from derived indexes | 7.2, 7.3 | T | IMPLEMENTED |
 | DATA-25 | P4 | Maintain a derived-copy inventory | 7.3 | T | PLANNED |
 | DATA-26 | P4 | Backup expiry is part of deletion completion semantics. | 7.4 | T | PLANNED |
-| DATA-27 | P1 | Use a policy identifier and disposition outcome | 7.4 | T | PLANNED |
+| DATA-27 | P1 | Use a policy identifier and disposition outcome | 7.4 | T | IMPLEMENTED |
 | DATA-28 | P4 | Deletion events may retain a minimal tombstone/audit reference | 7.4 | T | PLANNED |
 | DATA-29 | P4 | Public regulatory source evidence and tenant-owned organization evidence are | 7.4 | T | PLANNED |
-| DATA-30 | P1+ | analyst location, inferred region, device location, or IP-derived jurisdiction; | 7.5 | T | PLANNED |
+| DATA-30 | P1+ | analyst location, inferred region, device location, or IP-derived jurisdiction; | 7.5 | T | IMPLEMENTED |
 | DATA-31 | P4 | arbitrary organization documents or entire data lakes; | 7.5 | T | PLANNED |
 | DATA-32 | P1+ | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | PLANNED |
-| DATA-33 | P1 | embeddings/vector indexes until a measured retrieval requirement exists; | 7.5 | A:ADR-007 | PLANNED |
+| DATA-33 | P1 | embeddings/vector indexes until a measured retrieval requirement exists; | 7.5 | A:ADR-007 | IMPLEMENTED |
 | DATA-34 | P3 | speculative organization facts, generic confidence scores with no calibrated | 7.5 | T | PLANNED |
-| DATA-35 | P1 | analytics/warehouse copies until a named metric cannot be served safely from | 7.5 | A:ADR-007 | PLANNED |
-| DATA-36 | P1+ | Cloud SQL published versions and content-addressed GCS artifacts are | 7.2 | T | PLANNED |
+| DATA-35 | P1 | analytics/warehouse copies until a named metric cannot be served safely from | 7.5 | A:ADR-007 | IMPLEMENTED |
+| DATA-36 | P1+ | Cloud SQL published versions and content-addressed GCS artifacts are | 7.2 | T | IMPLEMENTED |
 | DATA-37 | P4 | Prefer one transactional write plus an outbox over dual writes. | 11.3, 11.4 | T | PLANNED |
 | DATA-38 | P4 | Version event/schema contracts and test backward/forward compatibility before | 11.6 | T | PLANNED |
-| DATA-39 | P1+ | Never infer legal effect from fetch time. | 6.1 | T | PLANNED |
+| DATA-39 | P1+ | Never infer legal effect from fetch time. | 6.1 | T | IMPLEMENTED |
 | DATA-40 | P2 | Reprocessing is keyed by immutable input hash plus parser/schema/engine version; | 6.5 | T | PLANNED |
-| DATA-41 | P1+ | Partition and index for observed access paths | 10.1 | T | PLANNED |
+| DATA-41 | P1+ | Partition and index for observed access paths | 10.1 | T | IMPLEMENTED |
 | DATA-42 | P5 | Verify derived state against its authoritative inputs and expose freshness, | 7.3 | T | PLANNED |
 | DATA-43 | P5 | Define recovery objectives, failure assumptions, and restore/replay tests | 13 | T | PLANNED |
-| DATA-44 | P1 | Record a deliberate non-collection decision for analyst location | 7.5 | P | PLANNED |
+| DATA-44 | P1 | Record a deliberate non-collection decision for analyst location | 7.5 | P | IMPLEMENTED |
 
 ### A.7 Architecture (source §6 + prompt architectural constraints)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| ARCH-01 | P1+ | rules stay independent of Spring, JPA, Vertex AI, Pub/Sub, GCS, HTTP, and GCP. | 5.2, 5.3 | T | PLANNED |
-| ARCH-02 | P1+ | Use cases define ports; adapters implement them; runtime composition roots choose | 5.2 | T | PLANNED |
-| ARCH-03 | P1 | Use the smallest Maven structure that enforces deployable and dependency | 5.1 | A:ADR-002 | PLANNED |
-| ARCH-04 | P1 | Organize `comply-core` by use case/bounded context | 5.2 | T | PLANNED |
-| ARCH-05 | P1+ | Keep persistence models and framework | 5.3 | T | PLANNED |
-| ARCH-06 | P1 | Enforce the dependency rule with ArchUnit and Maven | 5.3 | T | PLANNED |
-| ARCH-07 | P1 | Split `comply-adapters` only when a measured dependency, | 5.1 | A:ADR-002 | PLANNED |
-| ARCH-08 | P1+ | Prefer the smallest design that fully satisfies the vertical slice. | 16 | P | PLANNED |
-| ARCH-09 | P1 | Do not add GKE, Kubernetes, Redis, a vector database | 16 | A:ADR-007 | PLANNED |
+| ARCH-01 | P1+ | rules stay independent of Spring, JPA, Vertex AI, Pub/Sub, GCS, HTTP, and GCP. | 5.2, 5.3 | T | IMPLEMENTED |
+| ARCH-02 | P1+ | Use cases define ports; adapters implement them; runtime composition roots choose | 5.2 | T | IMPLEMENTED |
+| ARCH-03 | P1 | Use the smallest Maven structure that enforces deployable and dependency | 5.1 | A:ADR-002 | IMPLEMENTED |
+| ARCH-04 | P1 | Organize `comply-core` by use case/bounded context | 5.2 | T | IMPLEMENTED |
+| ARCH-05 | P1+ | Keep persistence models and framework | 5.3 | T | IMPLEMENTED |
+| ARCH-06 | P1 | Enforce the dependency rule with ArchUnit and Maven | 5.3 | T | IMPLEMENTED |
+| ARCH-07 | P1 | Split `comply-adapters` only when a measured dependency, | 5.1 | A:ADR-002 | IMPLEMENTED |
+| ARCH-08 | P1+ | Prefer the smallest design that fully satisfies the vertical slice. | 16 | P | IMPLEMENTED |
+| ARCH-09 | P1 | Do not add GKE, Kubernetes, Redis, a vector database | 16 | A:ADR-007 | IMPLEMENTED |
 | ARCH-10 | P2 | Use source-specific adapters, not one universal legal parser. | 8.4 | T | PLANNED |
 | ARCH-11 | P2 | Prefer official APIs/structured artifacts to HTML crawling. | 8.1 | C | PLANNED |
 | ARCH-12 | P2 | Treat Scheduler and Pub/Sub as at-least-once; use idempotency | 13 | T | PLANNED |
@@ -1129,30 +1129,30 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ARCH-18 | P3 | Agent writes are staged proposals only. | 9.4 | T | PLANNED |
 | ARCH-19 | P4 | Persist the scan and transactional outbox event before returning HTTP 202. | 11.3 | T | PLANNED |
 | ARCH-20 | P4 | Never put company schemas, operating context, prompts, or results into a shared regulatory index. | 7.1 | T | PLANNED |
-| ARCH-21 | P1+ | Make all I/O, collections, concurrency, response sizes, redirects, retries, database connections, and model tokens bounded. | 8.3, 13 | T | PLANNED |
-| ARCH-22 | P1 | Use Flyway; disable Hibernate schema mutation outside tests. | 15.4 | T | PLANNED |
-| ARCH-23 | P1 | Use PostgreSQL row-level security plus application-layer tenant enforcement. | 10.1 | T | PLANNED |
-| ARCH-24 | P1+ | Use constructor injection and immutable DTOs. | 5.3 | T | PLANNED |
-| ARCH-25 | P1 | Use Java 17-compatible language features | 5.1 | C | PLANNED |
-| ARCH-26 | P1 | Do not create separate persistence, AI, observability, or agent-workflow Maven | 5.1 | T | PLANNED |
+| ARCH-21 | P1+ | Make all I/O, collections, concurrency, response sizes, redirects, retries, database connections, and model tokens bounded. | 8.3, 13 | T | IMPLEMENTED |
+| ARCH-22 | P1 | Use Flyway; disable Hibernate schema mutation outside tests. | 15.4 | T | IMPLEMENTED |
+| ARCH-23 | P1 | Use PostgreSQL row-level security plus application-layer tenant enforcement. | 10.1 | T | IMPLEMENTED |
+| ARCH-24 | P1+ | Use constructor injection and immutable DTOs. | 5.3 | T | IMPLEMENTED |
+| ARCH-25 | P1 | Use Java 17-compatible language features | 5.1 | C | IMPLEMENTED |
+| ARCH-26 | P1 | Do not create separate persistence, AI, observability, or agent-workflow Maven | 5.1 | T | IMPLEMENTED |
 
 ### A.8 GCP service selection (source §7)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| GCP-01 | P1 | Managed container, bounded scaling, scale-to-zero capability | 4.3, 15.1 | C | PLANNED |
+| GCP-01 | P1 | Managed container, bounded scaling, scale-to-zero capability | 4.3, 15.1 | C | IMPLEMENTED |
 | GCP-02 | P2 | Direct scheduled execution; job retries and checkpointing | 15.1 | C | PLANNED |
 | GCP-03 | P4 | Durable decoupling and autoscaling; assume at-least-once delivery | 11.4 | C | PLANNED |
 | GCP-04 | P4 | Isolates permanent failures for replay/debugging | 11.4 | C | PLANNED |
-| GCP-05 | P1 | Transactions, constraints, JSONB, audit/query support | 15.1 | C | PLANNED |
+| GCP-05 | P1 | Transactions, constraints, JSONB, audit/query support | 15.1 | C | IMPLEMENTED |
 | GCP-06 | P2 | Immutable content-addressed objects and lifecycle control | 15.1 | C | PLANNED |
 | GCP-07 | P3 | Structured extraction proposals and bounded explanations | 9.4 | C | PLANNED |
-| GCP-08 | P1 | No committed credentials | 15.1 | C | PLANNED |
-| GCP-09 | P1 | Immutable deployable images | 15.1 | C | PLANNED |
-| GCP-10 | P1 | Reproducible projects, IAM, services, queues, jobs, alerts | 15.1 | C | PLANNED |
-| GCP-11 | P1 | Avoid long-lived service-account keys | 15.1 | C | PLANNED |
+| GCP-08 | P1 | No committed credentials | 15.1 | C | IMPLEMENTED |
+| GCP-09 | P1 | Immutable deployable images | 15.1 | C | IMPLEMENTED |
+| GCP-10 | P1 | Reproducible projects, IAM, services, queues, jobs, alerts | 15.1 | C | IMPLEMENTED |
+| GCP-11 | P1 | Avoid long-lived service-account keys | 15.1 | C | IMPLEMENTED |
 | GCP-12 | P1 | Correlated metrics, logs, and traces | 14 | T | PLANNED |
-| GCP-13 | P1 | Do not enable Cloud SQL Enterprise Plus managed pooling for the MVP solely for pooling. | 13 | A:ADR-011 | PLANNED |
+| GCP-13 | P1 | Do not enable Cloud SQL Enterprise Plus managed pooling for the MVP solely for pooling. | 13 | A:ADR-011 | IMPLEMENTED |
 
 ### A.9 Regulatory ingestion (source §8)
 
@@ -1180,7 +1180,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ING-20 | P4 | Reuse citations and retrieval payloads | 7.3, 13 | T | PLANNED |
 | ING-21 | P4 | tenant + context hash + scope hash + options + catalog/ruleset versions | 11.3 | T | PLANNED |
 | ING-22 | P4 | Reuse only when every input/version matches | 9.5, 13 | T | PLANNED |
-| ING-23 | P1 | Do not add Redis initially. | 13 | A:ADR-007 | PLANNED |
+| ING-23 | P1 | Do not add Redis initially. | 13 | A:ADR-007 | IMPLEMENTED |
 
 ### A.10 Normalization, publication, AI boundary (source §9)
 
@@ -1287,14 +1287,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| SEC-01 | P1+ | Derive `tenantId` from validated identity, never request JSON. | 10.1 | T | PLANNED |
-| SEC-02 | P1+ | Include `tenant_id` in all tenant-owned primary/unique/foreign keys. | 10.1 | T | PLANNED |
-| SEC-03 | P1+ | Enable PostgreSQL row-level security and also enforce tenant filters in repositories. | 10.1 | T | PLANNED |
-| SEC-04 | P1 | Use transaction-local tenant context; fail closed when it is absent. | 10.1 | T | PLANNED |
+| SEC-01 | P1+ | Derive `tenantId` from validated identity, never request JSON. | 10.1 | T | IMPLEMENTED |
+| SEC-02 | P1+ | Include `tenant_id` in all tenant-owned primary/unique/foreign keys. | 10.1 | T | IMPLEMENTED |
+| SEC-03 | P1+ | Enable PostgreSQL row-level security and also enforce tenant filters in repositories. | 10.1 | T | IMPLEMENTED |
+| SEC-04 | P1 | Use transaction-local tenant context; fail closed when it is absent. | 10.1 | T | IMPLEMENTED |
 | SEC-05 | P4 | Prefix tenant artifacts with opaque tenant IDs and enforce storage IAM. | 10.1 | T | PLANNED |
 | SEC-06 | P4 | Apply tenant-aware idempotency, concurrency, rate, token, and monthly cost limits. | 11.3 | T | PLANNED |
-| SEC-07 | P1+ | Keep regulatory catalog data shared and company inputs/results tenant-owned. | 10.1 | T | PLANNED |
-| SEC-08 | P1+ | Test cross-tenant access attempts at repository, service, and API layers. | 10.1 | T | PLANNED |
+| SEC-07 | P1+ | Keep regulatory catalog data shared and company inputs/results tenant-owned. | 10.1 | T | IMPLEMENTED |
+| SEC-08 | P1+ | Test cross-tenant access attempts at repository, service, and API layers. | 10.1 | T | IMPLEMENTED |
 | SEC-09 | P2 | No API accepts an arbitrary crawl URL. | 8.3 | T | PLANNED |
 | SEC-10 | P2 | Source URIs require administrative code/config review. | 8.1 | C | PLANNED |
 | SEC-11 | P2 | Allow-list scheme, host, port, and path. | 8.3 | T | PLANNED |
@@ -1304,10 +1304,10 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SEC-15 | P2 | Apply response byte, decompression, MIME, redirect, and timeout limits. | 8.3 | T | PLANNED |
 | SEC-16 | P2 | Never render or execute downloaded HTML/JavaScript. | 8.3 | T | PLANNED |
 | SEC-17 | P2 | Harden XML parsers against XXE and entity expansion. | 8.4 | T | PLANNED |
-| SEC-18 | P1 | Remove and rotate the exposed credential candidate before implementation. | 2, 16 | T | PLANNED |
-| SEC-19 | P1 | Add secret scanning and dependency scanning to CI. | 15.3 | C | PLANNED |
-| SEC-20 | P1 | Use Workload Identity Federation for GitHub Actions. | 15.1 | C | PLANNED |
-| SEC-21 | P1 | Use separate least-privilege service accounts for API, ingestion, scan, deployment, and publication. | 15.1 | C | PLANNED |
+| SEC-18 | P1 | Remove and rotate the exposed credential candidate before implementation. | 2, 16 | T | IMPLEMENTED |
+| SEC-19 | P1 | Add secret scanning and dependency scanning to CI. | 15.3 | C | IMPLEMENTED |
+| SEC-20 | P1 | Use Workload Identity Federation for GitHub Actions. | 15.1 | C | IMPLEMENTED |
+| SEC-21 | P1 | Use separate least-privilege service accounts for API, ingestion, scan, deployment, and publication. | 15.1 | C | IMPLEMENTED |
 | SEC-22 | P5 | Produce an SBOM and sign/tag immutable container images. | 12, 15.3 | C | PLANNED |
 
 ### A.15 Reliability and concurrency (source §13)
@@ -1315,14 +1315,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
 | REL-01 | P2 | Treat Cloud Scheduler and Pub/Sub as at-least-once. | 13 | T | PLANNED |
-| REL-02 | P1+ | Make every handler idempotent using database constraints and stable operation keys. | 13 | T | PLANNED |
+| REL-02 | P1+ | Make every handler idempotent using database constraints and stable operation keys. | 13 | T | IMPLEMENTED |
 | REL-03 | P2 | Use exponential backoff with full jitter for transient HTTP, GCP, and Vertex failures. | 8.3, 13 | T | PLANNED |
 | REL-04 | P2 | Respect upstream `Retry-After`. | 8.3 | T | PLANNED |
 | REL-05 | P2 | Retry only classified transient failures. | 8.3, 13 | T | PLANNED |
 | REL-06 | P4 | Send poison scan commands to a dead-letter topic and expose a controlled replay command. | 11.4 | T | PLANNED |
 | REL-07 | P2 | Checkpoint ingestion by source/content hash/parser version. | 8.2 | T | PLANNED |
 | REL-08 | P2 | Preserve raw input and write outputs separately. | 8.2 | T | PLANNED |
-| REL-09 | P1 | Limit scan-worker Cloud Run instances so maximum Hikari connections remain below Cloud SQL capacity. | 13 | C | PLANNED |
+| REL-09 | P1 | Limit scan-worker Cloud Run instances so maximum Hikari connections remain below Cloud SQL capacity. | 13 | C | IMPLEMENTED |
 | REL-10 | P4 | Start with one scan per worker request and bounded internal parallelism. | 11.5 | T | PLANNED |
 | REL-11 | P4 | Enforce default tenant active-scan limit 2 and global active-scan limit 25 through database admission control. | 11.3 | T | PLANNED |
 | REL-12 | — | Use weighted fairness only when measurements show starvation | 13 | — | DEFERRED(no measured starvation) |
@@ -1332,9 +1332,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| OBS-01 | P1 | Use OpenTelemetry and structured JSON logs. | 14 | T | PLANNED |
-| OBS-02 | P1 | trace_id, tenant_ref, scan_id, source_id, retrieval_id, artifact_hash, | 14 | T | PLANNED |
-| OBS-03 | P1+ | Do not log raw company context, source documents, credentials, prompts, or model responses by default. | 14 | T | PLANNED |
+| OBS-01 | P1 | Use OpenTelemetry and structured JSON logs. | 14 | T | IMPLEMENTED |
+| OBS-02 | P1 | trace_id, tenant_ref, scan_id, source_id, retrieval_id, artifact_hash, | 14 | T | IMPLEMENTED |
+| OBS-03 | P1+ | Do not log raw company context, source documents, credentials, prompts, or model responses by default. | 14 | T | IMPLEMENTED |
 | OBS-04 | P2 | source check success/failure/no-change counts; | 14 | T | PLANNED |
 | OBS-05 | P2 | source freshness and time since last successful check; | 14 | T | PLANNED |
 | OBS-06 | P2 | fetch bytes, latency, retry and rate-limit counts; | 14 | T | PLANNED |
@@ -1346,7 +1346,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-12 | P4 | Pub/Sub oldest unacked age, retries, and DLQ count; | 14 | C | PLANNED |
 | OBS-13 | P4 | rule counts, result distributions, missing-fact rate, drift; | 14 | T | PLANNED |
 | OBS-14 | P3 | Vertex tokens, latency, structured-output failures, and cost; | 14 | T | PLANNED |
-| OBS-15 | P1 | database pool saturation, CPU, memory, restarts; | 14 | C | PLANNED |
+| OBS-15 | P1 | database pool saturation, CPU, memory, restarts; | 14 | C | IMPLEMENTED |
 | OBS-16 | P5 | estimated cost per scan. | 14 | T | PLANNED |
 | OBS-17 | P2 | enabled Tier-1 source exceeds freshness policy; | 14 | C | PLANNED |
 | OBS-18 | P2 | ingestion fails twice consecutively; | 14 | C | PLANNED |
@@ -1356,7 +1356,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-22 | P5 | database pool exceeds 80%; | 14 | C | PLANNED |
 | OBS-23 | P5 | model throttling persists five minutes; | 14 | C | PLANNED |
 | OBS-24 | P5 | estimated scan cost exceeds budget. | 14 | C | PLANNED |
-| OBS-25 | P1+ | Audit events must be append-only for source changes, rule proposals, validation, approval, publication, scan acceptance, cancellation, and result publication. | 7.2, 12 | T | PLANNED |
+| OBS-25 | P1+ | Audit events must be append-only for source changes, rule proposals, validation, approval, publication, scan acceptance, cancellation, and result publication. | 7.2, 12 | T | IMPLEMENTED |
 | OBS-26 | P3 | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | PLANNED |
 | OBS-27 | P3 | Log every agent trust boundary without logging secrets | 14 | T | PLANNED |
 
@@ -1364,17 +1364,17 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| TEST-01 | P1+ | Unit tests for canonicalization, hashing, predicate evaluation, state transitions, and tenant guards. | 15.2 | T | PLANNED |
+| TEST-01 | P1+ | Unit tests for canonicalization, hashing, predicate evaluation, state transitions, and tenant guards. | 15.2 | T | IMPLEMENTED |
 | TEST-02 | P2 | Golden-file parser tests using pinned NIST/eCFR fixtures. | 8.4, 15.2 | T | PLANNED |
 | TEST-03 | P4 | Property tests for predicate AST evaluation and canonical scan fingerprint stability. | 6.4, 15.2 | T | PLANNED |
-| TEST-04 | P1+ | Integration tests with PostgreSQL/Testcontainers, GCS/Pub/Sub emulators or interfaces, and WireMock upstreams. | 15.2 | T | PLANNED |
+| TEST-04 | P1+ | Integration tests with PostgreSQL/Testcontainers, GCS/Pub/Sub emulators or interfaces, and WireMock upstreams. | 15.2 | T | IMPLEMENTED |
 | TEST-05 | P2 | Contract tests for source adapters and REST/OpenAPI. | 15.2 | T | PLANNED |
 | TEST-06 | P2 | Security tests for SSRF redirects, private IPs, decompression bombs, XXE, oversized inputs, and cross-tenant access. | 12, 15.2 | T | PLANNED |
 | TEST-07 | P4 | Idempotency tests for repeated Scheduler, Pub/Sub, publication, and scan requests. | 13, 15.2 | T | PLANNED |
 | TEST-08 | P4 | Failure-injection tests for timeouts, 429/5xx, database interruption, duplicate messages, and model invalid JSON. | 15.2 | T | PLANNED |
 | TEST-09 | P4 | One full vertical-slice E2E test | 15.2 | T | PLANNED |
 | TEST-10 | P5 | Load tests at 1, 10, and 25 concurrent scans with small, normal, and large contexts. | 15.2 | T | PLANNED |
-| TEST-11 | P1 | ArchUnit/Maven tests proving core has no Spring, JPA, GCP, Vertex, HTTP-client, or adapter dependency. | 5.3 | T | PLANNED |
+| TEST-11 | P1 | ArchUnit/Maven tests proving core has no Spring, JPA, GCP, Vertex, HTTP-client, or adapter dependency. | 5.3 | T | IMPLEMENTED |
 | TEST-12 | P4 | Schema/event compatibility tests plus mixed-version producer/consumer rollout tests. | 11.6 | T | PLANNED |
 | TEST-13 | P4 | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | PLANNED |
 | TEST-14 | P4 | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | PLANNED |
@@ -1405,17 +1405,17 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| TF-01 | P1 | One repository; explicit independently deployable modules | 5.1 | A:ADR-010 | PLANNED |
-| TF-02 | P1 | Maven lock/version management; no host assumptions | 5.1 | C | PLANNED |
-| TF-03 | P1 | Environment/config files; no secrets; source registry reviewed | 8.1, 15.1 | C | PLANNED |
-| TF-04 | P1 | Cloud SQL, GCS, Pub/Sub, Vertex exposed through ports | 5.2 | T | PLANNED |
-| TF-05 | P1 | Immutable image; release binds schema, parser, rule, prompt versions | 15.4 | C | PLANNED |
-| TF-06 | P1 | Stateless API/workers; durable state in backing services | 4.3 | A:ADR-010 | PLANNED |
-| TF-07 | P1 | Cloud Run services expose HTTP health/metrics endpoints | 4.3 | T | PLANNED |
-| TF-08 | P1 | Horizontal scaling plus bounded executors and database connections | 13 | C | PLANNED |
+| TF-01 | P1 | One repository; explicit independently deployable modules | 5.1 | A:ADR-010 | IMPLEMENTED |
+| TF-02 | P1 | Maven lock/version management; no host assumptions | 5.1 | C | IMPLEMENTED |
+| TF-03 | P1 | Environment/config files; no secrets; source registry reviewed | 8.1, 15.1 | C | IMPLEMENTED |
+| TF-04 | P1 | Cloud SQL, GCS, Pub/Sub, Vertex exposed through ports | 5.2 | T | IMPLEMENTED |
+| TF-05 | P1 | Immutable image; release binds schema, parser, rule, prompt versions | 15.4 | C | IMPLEMENTED |
+| TF-06 | P1 | Stateless API/workers; durable state in backing services | 4.3 | A:ADR-010 | IMPLEMENTED |
+| TF-07 | P1 | Cloud Run services expose HTTP health/metrics endpoints | 4.3 | T | IMPLEMENTED |
+| TF-08 | P1 | Horizontal scaling plus bounded executors and database connections | 13 | C | IMPLEMENTED |
 | TF-09 | P4 | Fast startup, graceful termination, safe message redelivery | 11.5 | T | PLANNED |
-| TF-10 | P1 | PostgreSQL locally via Testcontainers; equivalent service contracts | 15.2 | T | PLANNED |
-| TF-11 | P1 | Structured event streams, no local-file dependence | 14 | T | PLANNED |
+| TF-10 | P1 | PostgreSQL locally via Testcontainers; equivalent service contracts | 15.2 | T | IMPLEMENTED |
+| TF-11 | P1 | Structured event streams, no local-file dependence | 14 | T | IMPLEMENTED |
 | TF-12 | P3 | Migrations, publication, replay, and backfill as audited one-off commands | 15.5 | T | PLANNED |
 
 ### A.20 Acceptance criteria (source §18)
@@ -1434,7 +1434,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-10 | P4 | the explanation cannot alter applicability results. | 9.5 | T | PLANNED |
 | AC-11 | P4 | every result is reproducible from pinned versions. | 6.5 | T | PLANNED |
 | AC-12 | P4 | authoritative and derived data are distinguished; every cache/materialized view | 7.2, 7.3 | T | PLANNED |
-| AC-13 | P1 | `comply-core` passes automated dependency-rule tests | 5.3 | T | PLANNED |
+| AC-13 | P1 | `comply-core` passes automated dependency-rule tests | 5.3 | T | IMPLEMENTED |
 | AC-14 | P5 | event/schema compatibility, mixed-version rollout, restore/replay, and | 11.6, 13 | T | PLANNED |
 | AC-15 | P4 | cross-tenant access, SSRF, XXE, oversized-content, and duplicate-delivery tests pass. | 12 | T | PLANNED |
 | AC-16 | P5 | the E2E test and 25-concurrent-scan load test meet the agreed envelope. | 14 | T | PLANNED |
@@ -1449,9 +1449,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | INV-02 | P4 | A production scan can reference only published catalog/ruleset versions. | 11.3 | T | PLANNED |
 | INV-03 | P3 | Publication atomically creates versions and advances the current pointer. | 9.3 | T | PLANNED |
 | INV-04 | P4 | Every scan pins context, scope, catalog, ruleset, parser/engine, prompt, and model versions as applicable. | 6.5 | T | PLANNED |
-| INV-05 | P1+ | Every tenant-owned row and artifact is tenant-scoped. | 10.1 | T | PLANNED |
-| INV-06 | P1 | Shared-catalog versus tenant scope is an explicit type, never inferred from a nullable tenant field. | 6.1 | T | PLANNED |
-| INV-07 | P1+ | The tenant comes from authenticated identity, never request JSON. | 10.1 | T | PLANNED |
+| INV-05 | P1+ | Every tenant-owned row and artifact is tenant-scoped. | 10.1 | T | IMPLEMENTED |
+| INV-06 | P1 | Shared-catalog versus tenant scope is an explicit type, never inferred from a nullable tenant field. | 6.1 | T | IMPLEMENTED |
+| INV-07 | P1+ | The tenant comes from authenticated identity, never request JSON. | 10.1 | T | IMPLEMENTED |
 | INV-08 | P4 | Every applicability result contains a deterministic evaluation trace and evidence locators. | 6.4, 11.5 | T | PLANNED |
 | INV-09 | P4 | Missing facts yield REQUIRES_MORE_INFORMATION or POTENTIALLY_APPLICABLE, never an invented answer. | 6.4 | T | PLANNED |
 | INV-10 | P4 | An AI explanation cannot modify the deterministic result. | 9.5 | T | PLANNED |
@@ -1470,23 +1470,23 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| REC-01 | P1+ | REQUIRED CORE RECORDS | 6.2 | T | PLANNED |
+| REC-01 | P1+ | REQUIRED CORE RECORDS | 6.2 | T | IMPLEMENTED |
 | PRE-01 | P0 | It appears to contain a plaintext database credential. Do not print the value. | 2 | P | IMPLEMENTED |
 | PRE-02 | P0 | Identify all arbitrary outbound URL inputs. | 2 | P | IMPLEMENTED |
 | PRE-03 | P0 | Read repository `AGENTS.md`, README/Readme, build files, tests, CI, Dockerfile, configuration, and current Git status. | 2 | P | IMPLEMENTED |
-| PRE-04 | P1+ | Preserve unrelated user changes. Never use destructive Git commands. | 2 | P | PLANNED |
-| PRE-05 | P1+ | Do not provision cloud resources or run Terraform apply without explicit approval. | 15.1 | P | PLANNED |
+| PRE-04 | P1+ | Preserve unrelated user changes. Never use destructive Git commands. | 2 | P | IMPLEMENTED |
+| PRE-05 | P1+ | Do not provision cloud resources or run Terraform apply without explicit approval. | 15.1 | P | IMPLEMENTED |
 | PRE-06 | P2 | Do not crawl live authorities during tests. Use checked-in license-safe fixtures and WireMock. | 15.2 | T | PLANNED |
-| PROC-01 | P1+ | The approved spec is the product source of truth; the approved plan is the execution source of truth. | 3 | P | PLANNED |
-| PROC-02 | P1+ | Maintain bidirectional traceability: requirement -> plan task -> failing test -> implementation -> verification evidence. | 3.5 | T | PLANNED |
-| PROC-03 | P1+ | Maintain a task checklist and decision log. | 16 | P | PLANNED |
-| PROC-04 | P1+ | Never weaken a test to make a build pass. | 3 | P | PLANNED |
-| PROC-05 | P1+ | Do not claim latency, cost, durability, security, or correctness without measured evidence. | 14 | P | PLANNED |
-| PROC-06 | P1+ | If a dependency or GCP feature is not verified, check official documentation and cite it in the ADR. | 16 | P | PLANNED |
-| PROC-07 | P1+ | Make small reviewable commits only when explicitly asked | 16 | P | PLANNED |
-| PROC-08 | P0 | Stop after every human-approval gate. Never treat silence as approval. | 15.6 | P | PLANNED |
+| PROC-01 | P1+ | The approved spec is the product source of truth; the approved plan is the execution source of truth. | 3 | P | IMPLEMENTED |
+| PROC-02 | P1+ | Maintain bidirectional traceability: requirement -> plan task -> failing test -> implementation -> verification evidence. | 3.5 | T | IMPLEMENTED |
+| PROC-03 | P1+ | Maintain a task checklist and decision log. | 16 | P | IMPLEMENTED |
+| PROC-04 | P1+ | Never weaken a test to make a build pass. | 3 | P | IMPLEMENTED |
+| PROC-05 | P1+ | Do not claim latency, cost, durability, security, or correctness without measured evidence. | 14 | P | IMPLEMENTED |
+| PROC-06 | P1+ | If a dependency or GCP feature is not verified, check official documentation and cite it in the ADR. | 16 | P | IMPLEMENTED |
+| PROC-07 | P1+ | Make small reviewable commits only when explicitly asked | 16 | P | IMPLEMENTED |
+| PROC-08 | P0 | Stop after every human-approval gate. Never treat silence as approval. | 15.6 | P | IMPLEMENTED |
 | PROC-09 | P5 | Do not self-declare production readiness. | 15.6 | P | PLANNED |
-| PROC-10 | P1+ | Mark it done only after its specified test failed for the expected reason | 3.5 | P | PLANNED |
+| PROC-10 | P1+ | Mark it done only after its specified test failed for the expected reason | 3.5 | P | IMPLEMENTED |
 
 ### A.23 Session decisions and future capabilities
 
@@ -1496,22 +1496,22 @@ originate in this session, not the source document, so their "source quote" is
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| DEC-CRED | P1 | (session decision) | 16 | T | PLANNED |
+| DEC-CRED | P1 | (session decision) | 16 | T | IMPLEMENTED |
 | DEC-SPEC | P0 | (session decision) | 16 | P | IMPLEMENTED |
-| DEC-PROTO | P1+ | (session decision) | 5.1, 16 | T | PLANNED |
+| DEC-PROTO | P1+ | (session decision) | 5.1, 16 | T | IMPLEMENTED |
 | DEC-SSRF-RISK | P0 | (session decision) | 12, 16 | P | IMPLEMENTED |
-| DEC-IDP | P1 | (session decision) | 10.1 | A:ADR-004 | PLANNED |
+| DEC-IDP | P1 | (session decision) | 10.1 | A:ADR-004 | IMPLEMENTED |
 | DEC-AST | P4 | (session decision) | 6.4 | T | PLANNED |
-| DEC-TRACE | P1 | (session decision) | 3 | T | PLANNED |
+| DEC-TRACE | P1 | (session decision) | 3 | T | IMPLEMENTED |
 | DEC-ACK | P2 | (session decision) | 11.2 | T | PLANNED |
 | DEC-TIME | P2 | (session decision) | 6.1, 10.2 | T | PLANNED |
 | DEC-RELAY | P4 | (session decision) | 11.4 | T | PLANNED |
 | DEC-RESCAN | — | (session decision) | 17 | — | DEFERRED(FUT-01) |
 | DEC-REGISTRY | P2 | (session decision) | 8.1 | T | PLANNED |
 | DEC-LOCALE | P4 | (session decision) | 7.3, 13 | T | PLANNED |
-| DEC-COMMIT | P0 | (session decision) | 16 | P | PLANNED |
+| DEC-COMMIT | P0 | (session decision) | 16 | P | IMPLEMENTED |
 | DEC-CRAWL-SCOPE | P2 | (session decision) | 8.3, 16, 17 | T | PLANNED |
-| DEC-PLAN-FIXES | P1 | (session decision) | 3.4, 3.5, 5.1, 5.2, 6.1, 14, 15.6, 16 | P | PLANNED |
+| DEC-PLAN-FIXES | P1 | (session decision) | 3.4, 3.5, 5.1, 5.2, 6.1, 14, 15.6, 16 | P | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
