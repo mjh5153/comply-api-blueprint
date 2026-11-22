@@ -1,0 +1,168 @@
+# implements: GCP-10, REL-09, TF-08, SEC-21
+terraform {
+  required_providers {
+    google = { source = "hashicorp/google" }
+  }
+}
+
+variable "project_id" {
+  type = string
+}
+
+variable "region" {
+  type = string
+}
+
+variable "github_repository" {
+  type = string
+}
+
+variable "api_image" {
+  type = string
+}
+
+variable "scan_worker_image" {
+  type = string
+}
+
+variable "sql_tier" {
+  type = string
+}
+
+variable "sql_availability_type" {
+  type = string
+}
+
+variable "max_connections" {
+  type = number
+}
+
+variable "api_max_instances" {
+  type = number
+}
+
+variable "scan_worker_max_instances" {
+  type = number
+}
+
+variable "notification_channels" {
+  type    = list(string)
+  default = []
+}
+
+module "services" {
+  source     = "../project-services"
+  project_id = var.project_id
+}
+
+module "iam" {
+  source     = "../iam"
+  project_id = var.project_id
+  depends_on = [module.services]
+}
+
+module "wif" {
+  source              = "../wif-github"
+  project_id          = var.project_id
+  github_repository   = var.github_repository
+  deploy_account_name = module.iam.deploy_account_name
+}
+
+module "registry" {
+  source     = "../artifact-registry"
+  project_id = var.project_id
+  region     = var.region
+  depends_on = [module.services]
+}
+
+module "secrets" {
+  source                 = "../secrets"
+  project_id             = var.project_id
+  service_account_emails = module.iam.emails
+  accessors = {
+    "comply-db-api-password"       = ["api"]
+    "comply-db-migrator-password"  = ["api"]
+    "comply-db-worker-password"    = ["scan"]
+    "comply-db-ingestion-password" = ["ingestion"]
+    "comply-tenant-ref-key"        = ["api"]
+  }
+  depends_on = [module.services]
+}
+
+module "network" {
+  source     = "../network"
+  project_id = var.project_id
+  region     = var.region
+  depends_on = [module.services]
+}
+
+module "cloudsql" {
+  source            = "../cloudsql"
+  project_id        = var.project_id
+  region            = var.region
+  network_id        = module.network.network_id
+  tier              = var.sql_tier
+  availability_type = var.sql_availability_type
+  max_connections   = var.max_connections
+  depends_on        = [module.network]
+}
+
+# Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and this baseline binds no invoker
+# role (no allUsers), so callers need roles/run.invoker granted at deploy time. The app authenticates tenants itself.
+# /actuator/prometheus and /actuator/info are unauthenticated in the app on the serving port; not redesigned here.
+module "api" {
+  source                = "../cloudrun-service"
+  project_id            = var.project_id
+  region                = var.region
+  name                  = "comply-api"
+  image                 = var.api_image
+  service_account_email = module.iam.emails["api"]
+  subnetwork_id         = module.network.subnetwork_id
+  max_instances         = var.api_max_instances
+  max_concurrency       = 20
+  env = {
+    SPRING_PROFILES_ACTIVE = "prod"
+    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply"
+    COMPLY_DB_USER         = "comply_api"
+    COMPLY_MIGRATOR_USER   = "comply_migrator"
+  }
+  # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
+  # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
+  # TRACK (Task 12): a request-serving runtime holding migrator credentials is a known smell; separating migration
+  # into a one-off Cloud Run job is deferred and is not redesigned here.
+  env_from_sm = {
+    "COMPLY_DB_PASSWORD"       = module.secrets.ids["comply-db-api-password"]
+    "COMPLY_MIGRATOR_PASSWORD" = module.secrets.ids["comply-db-migrator-password"]
+    COMPLY_TENANT_REF_KEY      = module.secrets.ids["comply-tenant-ref-key"]
+  }
+}
+
+# Worker: INGRESS_TRAFFIC_INTERNAL_ONLY, and no invoker IAM binding is created here either.
+module "scan_worker" {
+  source                = "../cloudrun-service"
+  project_id            = var.project_id
+  region                = var.region
+  name                  = "comply-scan-worker"
+  image                 = var.scan_worker_image
+  service_account_email = module.iam.emails["scan"]
+  subnetwork_id         = module.network.subnetwork_id
+  max_instances         = var.scan_worker_max_instances
+  max_concurrency       = 8
+  ingress               = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  env = {
+    SPRING_PROFILES_ACTIVE = "prod"
+    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply"
+    COMPLY_DB_USER         = "comply_worker"
+  }
+  env_from_sm = {
+    "COMPLY_DB_PASSWORD" = module.secrets.ids["comply-db-worker-password"]
+  }
+}
+
+module "monitoring" {
+  source                = "../monitoring"
+  project_id            = var.project_id
+  max_connections       = var.max_connections
+  notification_channels = var.notification_channels
+  depends_on            = [module.services]
+}

@@ -1,0 +1,54 @@
+# implements: SEC-21, GCP-10, GCP-11
+# One service account per workload; predefined least-privilege roles only; no keys are ever created.
+terraform {
+  required_providers {
+    google = { source = "hashicorp/google" }
+  }
+}
+
+variable "project_id" {
+  type = string
+}
+
+locals {
+  roles = {
+    api       = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    ingestion = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    scan      = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    publisher = ["roles/cloudsql.client", "roles/logging.logWriter"]
+    deploy    = ["roles/run.developer", "roles/artifactregistry.writer"]
+  }
+  bindings = flatten([
+    for account, roles in local.roles : [for role in roles : { account = account, role = role }]
+  ])
+}
+
+resource "google_service_account" "this" {
+  for_each     = local.roles
+  project      = var.project_id
+  account_id   = "comply-${each.key}"
+  display_name = "comply ${each.key} workload"
+}
+
+resource "google_project_iam_member" "this" {
+  for_each = { for b in local.bindings : "${b.account}/${b.role}" => b }
+  project  = var.project_id
+  role     = each.value.role
+  member   = "serviceAccount:${google_service_account.this[each.value.account].email}"
+}
+
+# The deploy identity may deploy revisions that run as the runtime accounts, and nothing else.
+resource "google_service_account_iam_member" "deploy_acts_as_runtime" {
+  for_each           = toset(["api", "ingestion", "scan"])
+  service_account_id = google_service_account.this[each.key].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.this["deploy"].email}"
+}
+
+output "emails" {
+  value = { for k, sa in google_service_account.this : k => sa.email }
+}
+
+output "deploy_account_name" {
+  value = google_service_account.this["deploy"].name
+}
