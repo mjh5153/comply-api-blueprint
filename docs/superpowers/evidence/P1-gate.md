@@ -136,3 +136,6 @@ None. DATA-32 and GCP-12 had no mapped test (Task 13 retagged its tests honestly
 - CI scans more refs than a local clone does.
 - `.gitleaksignore` fingerprints include the commit SHA and break on rebase or squash.
 - The spec still words the tenant source as "the `firebase.tenant` claim" (spec line 594, section 10.1). The official documentation shows a token field, not a named claim (ADR-004). The wording was not edited.
+
+## PROC-08 — Phase 1 approval
+The human approved Phase 1 on 2026-11-22 at commit `e3c5261` ("Okay approve and continue to phase 2"), after the final whole-branch review (verdict Needs fixes, no Critical findings). Still open and carried into Phase 2: the three deviations marked PENDING above, the per-finding gitleaks ignores and the SEC-19 scan record, and the final review's ArchUnit non-vacuity finding and minor documentation fixes.
