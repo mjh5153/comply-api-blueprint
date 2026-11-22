@@ -15,3 +15,12 @@ description = "Password-like configuration key assigned a literal value"
 regex = '''(?i)(?:password|passwd|pwd|secret)[\w.\-]*[ \t]*[=:][ \t]*([^\s$<{"'][^\s]{3,})'''
 secretGroup = 1
 keywords = ["password", "passwd", "pwd", "secret"]
+
+# Human decision 2026-11-22: unquoted Terraform references in .tf files are not literals.
+# Mirrors RepositoryHygieneTest TERRAFORM_REFERENCE. Quoted literals and non-.tf files stay flagged.
+[[rules.allowlists]]
+description = "Unquoted Terraform references in .tf files (human decision 2026-11-22)"
+condition = "AND"
+paths = ['''\.tf$''']
+regexTarget = "secret"
+regexes = ['''^(?:(?:var|local|each|module|data)\.\S+|google_[a-z0-9_]+\.\S+)$''']

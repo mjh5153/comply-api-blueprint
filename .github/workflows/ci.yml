@@ -52,14 +52,18 @@ jobs:
           cache: maven
 
       - name: Secret scan (full history)
-        run: docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --exit-code 1
+        run: |
+          # A worktree or shallow checkout would scan 0 commits and pass vacuously.
+          test -d .git
+          test "$(git rev-list --all --count)" -gt 0
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --exit-code 1
 
       - name: Build, test and traceability
         run: ./platform/mvnw -B -f platform/pom.xml verify -Dcomply.phase=P1 -Dcomply.prototype.base-ref=origin/main
 
       - name: Dependency scan (OWASP dependency-check)
         if: ${{ env.NVD_API_KEY != '' }}
-        run: ./platform/mvnw -B -f platform/pom.xml org.owasp:dependency-check-maven:13.0.0:aggregate -DnvdApiKey="$NVD_API_KEY" -DfailBuildOnCVSS=7 -DskipTestScope=true
+        run: ./platform/mvnw -B -f platform/pom.xml org.owasp:dependency-check-maven:13.0.0:aggregate -DnvdApiKeyEnvironmentVariable=NVD_API_KEY -DfailBuildOnCVSS=7 -DskipTestScope=true
 
       - name: Dependency scan skipped
         if: ${{ env.NVD_API_KEY == '' }}

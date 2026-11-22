@@ -13,6 +13,8 @@ Both real credentials remain in git history and on GitHub. Their historical fing
 
 Secret scanning: `RepositoryHygieneTest` (SEC-18) and `.gitleaks.toml`. The full-history scan of 92 commits was clean after these changes (run by the human on 2026-11-08).
 
+Correction (2026-11-22, Task 17 review): the Task 2 history scan predates commit 49a79e6, the commit that introduced these changes, so it did not cover that commit or later ones. Later CI scans run on a fresh full-history checkout. Scans run from a worktree read 0 commits, because its `.git` file points outside the mounted directory.
+
 ## PRE-02 — arbitrary outbound URL inputs
 The prototype accepts a caller-supplied URL and fetches it server-side (spec §2, §12). The read-only grep in Task 3 found these places:
 - `src/main/java/.../controller/ComplyController.java:53-55`: `@RequestParam String apiEndpoint` on `/external-api/concurrent`, the only caller-controlled outbound URL.

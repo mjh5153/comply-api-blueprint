@@ -32,7 +32,7 @@ class CiWorkflowTest {
     @Test
     @Tag("SEC-19")
     @Tag("TF-02")
-    void SEC19_TF02_platformJobScansSecretsAndDependenciesAndBuildsWithTheWrapperAndEmitsAnSbom() throws Exception {
+    void SEC19_TF02_platformJobScansSecretsAndDependenciesAndBuildsWithTheWrapper() throws Exception {
         String platform = job(Files.readString(RepoPaths.repoRoot().resolve(CI)), "platform");
 
         assertThat(platform).isNotEmpty().contains(
@@ -40,27 +40,48 @@ class CiWorkflowTest {
                 "ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --exit-code 1",
                 "org.owasp:dependency-check-maven:",
                 "-DfailBuildOnCVSS=7",
-                "org.cyclonedx:cyclonedx-maven-plugin:",
-                "./platform/mvnw -B -f platform/pom.xml verify -Dcomply.phase=P1");
+                "-DnvdApiKeyEnvironmentVariable=NVD_API_KEY",
+                "./platform/mvnw -B -f platform/pom.xml verify -Dcomply.phase=P1")
+                .doesNotContain("-DnvdApiKey=");
+        // The secret scan must not pass vacuously on a checkout without history.
+        assertThat(platform).contains("test -d .git", "git rev-list --all --count");
     }
 
+    /** SBOM generation covers only part of SEC-22 (P5 supply-chain scope), hence its own test. */
+    @Test
+    @Tag("SEC-22")
+    void SEC22_platformJobGeneratesAndUploadsAnSbom() throws Exception {
+        String platform = job(Files.readString(RepoPaths.repoRoot().resolve(CI)), "platform");
+
+        assertThat(platform).contains(
+                "org.cyclonedx:cyclonedx-maven-plugin:",
+                "makeAggregateBom",
+                "platform/target/bom.*");
+    }
+
+    /**
+     * Guards branches and pull requests: the prototype part of the workflow (everything the base already had) must be
+     * an exact prefix of the current file, so lines are only appended. On a push to main the merge-base is HEAD, so
+     * this test is vacuous there.
+     */
     @Test
     @Tag("DEC-PROTO")
-    void DECPROTO_prototypeBuildJobIsUnchangedFromTheBranchBase() throws Exception {
+    void DECPROTO_prototypeWorkflowIsAnExactPrefixOfTheCurrentFile() throws Exception {
         Path root = RepoPaths.repoRoot();
         String baseRef = System.getProperty("comply.prototype.base-ref", "origin/main");
         String base = Git.run(root, "merge-base", "HEAD", baseRef).strip();
         String baseWorkflow = Git.run(root, "show", base + ":" + CI);
         String current = Files.readString(root.resolve(CI));
 
-        // The blank separator line before the appended job is not part of the build job.
+        assertThat(current).startsWith(baseWorkflow);
+        // Readable second assertion; the blank separator line before the appended job is not part of the build job.
         assertThat(job(current, "build").stripTrailing()).isNotEmpty()
                 .isEqualTo(job(baseWorkflow, "build").stripTrailing());
     }
 
     @Test
     @Tag("PRE-05")
-    void PRE05_noWorkflowRunsTerraformPlanApplyOrImportAndPlatformOnlyValidatesWithoutBackend() throws Exception {
+    void PRE05_noWorkflowRunsTerraformPlanApplyImportOrDestroy() throws Exception {
         Path root = RepoPaths.repoRoot();
         try (Stream<Path> workflows = Files.list(root.resolve(".github/workflows"))) {
             for (Path workflow : workflows.toList()) {
@@ -68,9 +89,16 @@ class CiWorkflowTest {
                         .doesNotContainPattern("terraform\\s+(-chdir=\\S+\\s+)?(plan|apply|import|destroy)\\b");
             }
         }
-        String platform = job(Files.readString(root.resolve(CI)), "platform");
+    }
+
+    @Test
+    @Tag("GCP-10")
+    void GCP10_platformJobChecksTerraformFormatAndValidatesWithoutBackend() throws Exception {
+        String platform = job(Files.readString(RepoPaths.repoRoot().resolve(CI)), "platform");
+
         assertThat(platform).contains(
                 "hashicorp/setup-terraform@v3",
+                "fmt -check -recursive",
                 "init -backend=false -input=false",
                 "env/$env validate");
     }
