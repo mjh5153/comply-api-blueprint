@@ -128,26 +128,27 @@ The only outbound HTTP path in the platform (umbrella §8.3).
 
 - `source_check` is global platform data. It has no `tenant_id` and no RLS. `ingestion_rw`
   may insert and select; `api_rw` and `worker_rw` get no grant.
-- Columns: `id`, `source_id`, `scheduled_date`, `request_uri`, `outcome`
+- Columns: `id`, `source_id`, `request_key`, `scheduled_date`, `request_uri`, `outcome`
   (`UNCHANGED | CHANGED_STORED | FAILED`), `failure_class`, `failure_detail` (bounded, no
   body bytes), `sha256`, `bytes`, `http_status`, `etag`, `last_modified`, `attempts`,
   `registry_hash`, `retrieved_at`, `source_stated_at` (nullable), `started_at`,
   `finished_at`.
-- A unique constraint on `(source_id, scheduled_date)` allows one finished outcome per
-  source per day. Rows are insert-only.
+- A unique constraint on `(source_id, request_key, scheduled_date)` allows one finished
+  outcome per request per UTC date (eCFR has one request per part). Rows are insert-only.
 - `source_stated_at` comes from the source (the eCFR amendment date or the OSCAL
   `last-modified`). When the source states no date it stays `NULL` and is never filled
   from `retrieved_at` (DEC-TIME).
 
 ### 3.5 Ingestion job (`comply-ingestion` runtime)
 
-Cloud Scheduler starts the Cloud Run Job daily (GCP-02). The job fixes `scheduledDate`
+Cloud Scheduler starts the Cloud Run Job every 8 hours (GCP-02); runs after the first on a
+UTC date only pick up requests that are still due. The job fixes `scheduledDate`
 (UTC) and, for each enabled source, runs the flow in §4.
 
 ## 4. Data flow
 
 1. **Due?** The source is enabled and has no `source_check` row for `(sourceId,
-   scheduledDate)` (ING-04).
+   requestKey, scheduledDate)` (ING-04).
 2. **Lock.** `pg_try_advisory_lock(key(sourceId, scheduledDate))` on a dedicated
    connection held for that source's work. If the lock is held elsewhere, skip the source
    and record nothing. The unique constraint backs the lock up (ING-05, REL-01, ARCH-12).
@@ -195,7 +196,8 @@ retries the job, at most 3 times, which is safe because of steps 1 and 2.
   - OBS-18: an entry with `consecutive_failures >= 2`.
   - OBS-17: an entry with `stale = true`, meaning the last non-failed check is older than
     `freshnessPolicy`.
-  - A third alert fires when the run-completed entry is absent for 26 hours, covering a
+  - A third alert fires when the run-completed entry is absent for 23.5 hours (`84600s`,
+    the Cloud Monitoring maximum), covering a
     job that never ran.
 - No response bodies, headers or credentials in logs or metrics.
 
@@ -246,8 +248,8 @@ retries the job, at most 3 times, which is safe because of steps 1 and 2.
 ## 8. Infrastructure and operations
 
 - New Terraform modules: `gcs-raw` (bucket), `cloudrun-job` (the `comply-ingestion` job: 1
-  task, 3 retries, 30 min timeout, parallelism 1, `sa-comply-ingestion`) and `scheduler`
-  (daily, invoking the job with its own service account). Wired through `comply-stack` for
+  task, 3 retries, 30 min timeout, parallelism 1, service account `comply-ingestion`) and `scheduler`
+  (every 8 hours, invoking the job with its own service account). Wired through `comply-stack` for
   dev and prod. No plan or apply (PRE-05).
 - Egress: the job reaches only the public internet hosts in the registry; the allow-list is
   enforced in the application (§3.2), and Terraform adds no broader egress.
