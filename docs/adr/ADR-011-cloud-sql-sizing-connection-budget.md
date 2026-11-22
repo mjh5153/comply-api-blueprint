@@ -21,9 +21,11 @@ Pool sizes are the values in each runtime's `application.yaml`. Maximum instance
 | comply-api | 3 | 5 | 15 |
 | comply-scan-worker | 2 | 5 | 10 |
 | comply-ingestion (job, parallelism 1) | 1 | 2 | 2 |
-| Flyway migrator (one per API instance at startup, not pooled) | 3 | 1 | 3 |
+| Flyway migrator (per API instance at startup, not pooled; the default transactional lock adds a second connection) | 3 | 2 | 6 |
 | Reserved for Cloud SQL maintenance and an operator session | — | — | 3 |
-| **Total** | | | **33 ≤ 50** |
+| **Total** | | | **36 ≤ 50** |
+
+The machine tier is chosen in Terraform (Task 16). This ADR fixes only the connection contract: whatever tier is chosen, `max_connections` is set explicitly to 50 rather than left to the memory-dependent default.
 
 `InfraPolicyTest.REL09_TF08_connectionBudgetStaysBelowCloudSqlMaxConnections` (to be added in Task 16) recomputes this table from the Terraform environment files and the runtime `application.yaml` files on every build. Until then the pool bounds are pinned by `ApiRuntimeIT`, `ScanWorkerIT` and `IngestionJobIT`.
 
