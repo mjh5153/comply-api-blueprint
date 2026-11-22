@@ -25,7 +25,7 @@ public record AllowRule(String host, int port, String pathPrefix, List<String> a
             throw new IllegalArgumentException("allow port must be 443");
         }
         if (pathPrefix == null || !pathPrefix.startsWith("/") || !pathPrefix.endsWith("/")
-                || hasDotSegmentOrEncodedSeparator(pathPrefix)) {
+                || hasUnsafePathSyntax(pathPrefix)) {
             throw new IllegalArgumentException("allow pathPrefix must start and end with / and be normalized");
         }
         allowedQueries = List.copyOf(Objects.requireNonNull(allowedQueries, "allowedQueries"));
@@ -50,15 +50,18 @@ public record AllowRule(String host, int port, String pathPrefix, List<String> a
             return false;
         }
         String rawPath = uri.getRawPath();
-        if (rawPath == null || hasDotSegmentOrEncodedSeparator(rawPath) || !rawPath.startsWith(pathPrefix)) {
+        if (rawPath == null || hasUnsafePathSyntax(rawPath) || !rawPath.startsWith(pathPrefix)) {
             return false;
         }
         String query = uri.getRawQuery();
         return allowedQueries.isEmpty() ? query == null : query != null && allowedQueries.contains(query);
     }
 
-    private static boolean hasDotSegmentOrEncodedSeparator(String rawPath) {
+    private static boolean hasUnsafePathSyntax(String rawPath) {
         String lower = rawPath.toLowerCase(Locale.ROOT);
+        if (rawPath.indexOf(';') >= 0) {
+            return true; // path parameters such as "..;" are stripped by some servers and defeat the prefix
+        }
         if (lower.contains("%2e") || lower.contains("%2f") || lower.contains("%5c") || lower.contains("\\")) {
             return true;
         }

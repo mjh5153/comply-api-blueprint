@@ -45,7 +45,9 @@ class AllowRuleTest {
                 "https://www.ecfr.gov/api/versioner/v1/a%2Fb?part=160",
                 "https://user:pw@www.ecfr.gov/api/versioner/v1/x?part=160",
                 "https://www.ecfr.gov/api/versioner/v1/x?part=160#frag",
-                "https:///api/versioner/v1/x")) {
+                "https:///api/versioner/v1/x",
+                "https://www.ecfr.gov/api/versioner/v1/..;/..;/search/v1/results?part=164",
+                "https://www.ecfr.gov/api/versioner/v1/x;y?part=164")) {
             assertThat(ECFR.permits(URI.create(uri))).as(uri).isFalse();
         }
     }
@@ -76,6 +78,8 @@ class AllowRuleTest {
         assertThatThrownBy(() -> new AllowRule("www.ecfr.gov", 443, "/api", List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AllowRule("WWW.ECFR.GOV", 443, "/api/", List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new AllowRule("www.ecfr.gov", 443, "/api;x/", List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

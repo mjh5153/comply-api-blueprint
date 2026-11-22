@@ -56,7 +56,7 @@ public final class SourceRegistryLoader {
             Map<String, String> files = new LinkedHashMap<>();
             for (Resource resource : resources) {
                 try (InputStream in = resource.getInputStream()) {
-                    files.put(resource.getFilename(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                    addUnique(files, resource.getFilename(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
                 }
             }
             if (files.isEmpty()) {
@@ -66,6 +66,13 @@ public final class SourceRegistryLoader {
         } catch (IOException e) {
             throw new IllegalStateException("cannot read source registry", e);
         }
+    }
+
+    static void addUnique(Map<String, String> files, String name, String content) {
+        if (files.containsKey(name)) {
+            throw new IllegalStateException("duplicate source file " + name);
+        }
+        files.put(name, content);
     }
 
     public static SourceRegistry fromYaml(Map<String, String> yamlByFileName) {

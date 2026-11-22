@@ -105,4 +105,14 @@ class SourceRegistryLoaderTest {
                 .as("the adapters module packages no sources; an empty registry must fail, not run with nothing")
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    @Tag("SEC-10")
+    void SEC10_aSourceFileNameFoundTwiceOnTheClasspathFailsInsteadOfOverwriting() {
+        Map<String, String> files = new LinkedHashMap<>();
+        SourceRegistryLoader.addUnique(files, "a.yaml", "one");
+        assertThatThrownBy(() -> SourceRegistryLoader.addUnique(files, "a.yaml", "two"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("duplicate source file a.yaml");
+        assertThat(files).containsEntry("a.yaml", "one");
+    }
 }
