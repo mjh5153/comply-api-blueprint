@@ -110,11 +110,12 @@ resource "google_cloud_run_v2_service" "this" {
 
       dynamic "env" {
         for_each = var.env_from_sm
+        iterator = each
         content {
-          name = env.key
+          name = each.key
           value_source {
             secret_key_ref {
-              secret  = env.value
+              secret  = each.value
               version = "latest"
             }
           }

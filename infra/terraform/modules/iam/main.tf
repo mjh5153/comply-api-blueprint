@@ -12,11 +12,11 @@ variable "project_id" {
 
 locals {
   roles = {
-    api       = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
-    ingestion = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
-    scan      = ["roles/cloudsql.client", "roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
-    publisher = ["roles/cloudsql.client", "roles/logging.logWriter"]
-    deploy    = ["roles/run.developer", "roles/artifactregistry.writer"]
+    api       = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    ingestion = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    scan      = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
+    publisher = ["roles/logging.logWriter"]
+    deploy    = ["roles/run.developer"]
   }
   bindings = flatten([
     for account, roles in local.roles : [for role in roles : { account = account, role = role }]
@@ -43,6 +43,10 @@ resource "google_service_account_iam_member" "deploy_acts_as_runtime" {
   service_account_id = google_service_account.this[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.this["deploy"].email}"
+}
+
+output "deploy_account_email" {
+  value = google_service_account.this["deploy"].email
 }
 
 output "emails" {

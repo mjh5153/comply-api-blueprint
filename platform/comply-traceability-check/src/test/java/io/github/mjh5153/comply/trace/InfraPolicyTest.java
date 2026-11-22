@@ -39,16 +39,51 @@ class InfraPolicyTest {
         }
     }
 
-    static int intSetting(String text, String key) {
-        Matcher m = Pattern.compile("(?m)^\\s*" + Pattern.quote(key) + "\\s*=\\s*(\\d+)\\s*$").matcher(text);
-        assertThat(m.find()).as("literal numeric setting %s", key).isTrue();
-        return Integer.parseInt(m.group(1));
+    /** The text between the braces of the single block starting with {@code header} (braces are balanced here). */
+    static String block(String text, String header) {
+        int start = text.indexOf(header);
+        assertThat(start).as("block %s", header).isGreaterThanOrEqualTo(0);
+        assertThat(text.indexOf(header, start + 1)).as("block %s occurs once", header).isNegative();
+        int open = text.indexOf('{', start);
+        int depth = 0;
+        for (int i = open; i < text.length(); i++) {
+            if (text.charAt(i) == '{') {
+                depth++;
+            } else if (text.charAt(i) == '}' && --depth == 0) {
+                return text.substring(open + 1, i);
+            }
+        }
+        throw new AssertionError("unterminated block " + header);
+    }
+
+    /** A literal numeric setting, read only inside the env's single module "stack" block, exactly once. */
+    static int intSetting(String envText, String key) {
+        String stack = block(envText, "module \"stack\"");
+        Matcher m = Pattern.compile("(?m)^\\s*" + Pattern.quote(key) + "\\s*=\\s*(\\d+)\\s*$").matcher(stack);
+        assertThat(m.find()).as("literal numeric setting %s in module stack", key).isTrue();
+        int value = Integer.parseInt(m.group(1));
+        assertThat(m.find()).as("setting %s appears exactly once in module stack", key).isFalse();
+        return value;
+    }
+
+    static int connectionBudget(String envName) throws IOException {
+        String env = env(envName);
+        int apiInstances = intSetting(env, "api_max_instances");
+        return apiInstances * poolSize("comply-api")
+                + intSetting(env, "scan_worker_max_instances") * poolSize("comply-scan-worker")
+                + INGESTION_PARALLELISM * poolSize("comply-ingestion")
+                + FLYWAY_CONNECTIONS_PER_API_INSTANCE * apiInstances
+                + RESERVED_CONNECTIONS;
+    }
+
+    static void assertWired(String stackBlock, String key, String variable) {
+        assertThat(stackBlock).containsPattern("(?m)^\\s*" + key + "\\s*=\\s*var\\." + variable + "\\s*$");
     }
 
     static int poolSize(String runtime) throws IOException {
         String yaml = Files.readString(RepoPaths.platformRoot()
                 .resolve(runtime).resolve("src/main/resources/application.yaml"));
-        Matcher m = Pattern.compile("maximum-pool-size:\\s*(\\d+)").matcher(yaml);
+        Matcher m = Pattern.compile("(?m)^\\s*maximum-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
         assertThat(m.find()).as("%s maximum-pool-size", runtime).isTrue();
         return Integer.parseInt(m.group(1));
     }
@@ -86,7 +121,8 @@ class InfraPolicyTest {
         assertThat(all).doesNotContainPattern("(?m)^\\s*(secret_data|password|private_key)\\s*=");
         assertThat(wif).contains("issuer_uri = \"https://token.actions.githubusercontent.com\"")
                 .contains("attribute_condition")
-                .contains("assertion.repository ==");
+                .contains("assertion.repository ==")
+                .contains("assertion.ref == \\\"refs/heads/main\\\"");
     }
 
     @Test
@@ -110,19 +146,20 @@ class InfraPolicyTest {
     @Tag("REL-09")
     @Tag("TF-08")
     void REL09_TF08_connectionBudgetStaysBelowCloudSqlMaxConnections() throws IOException {
-        int apiPool = poolSize("comply-api");
-        int workerPool = poolSize("comply-scan-worker");
-        int ingestionPool = poolSize("comply-ingestion");
-
         assertThat(module("cloudrun-service")).contains("var.max_instances >= 1 && var.max_instances <= 10");
+        // the env literals must actually reach the resources: the instance caps and the max_connections flag
+        String stack = module("comply-stack");
+        assertWired(block(stack, "module \"api\""), "max_instances", "api_max_instances");
+        assertWired(block(stack, "module \"scan_worker\""), "max_instances", "scan_worker_max_instances");
+        assertWired(block(stack, "module \"cloudsql\""), "max_connections", "max_connections");
+        assertWired(block(stack, "module \"monitoring\""), "max_connections", "max_connections");
+        assertThat(module("cloudsql"))
+                .containsPattern("(?m)^\\s*value\\s*=\\s*tostring\\(var\\.max_connections\\)\\s*$");
         for (String name : List.of("dev", "prod")) {
             String env = env(name);
             int apiInstances = intSetting(env, "api_max_instances");
-            int workerInstances = intSetting(env, "scan_worker_max_instances");
             int maxConnections = intSetting(env, "max_connections");
-            int budget = apiInstances * apiPool + workerInstances * workerPool
-                    + INGESTION_PARALLELISM * ingestionPool + FLYWAY_CONNECTIONS_PER_API_INSTANCE * apiInstances
-                    + RESERVED_CONNECTIONS;
+            int budget = connectionBudget(name);
 
             assertThat(apiInstances).as("%s api instances stay within the cloudrun-service cap", name)
                     .isBetween(1, 10);
@@ -141,5 +178,9 @@ class InfraPolicyTest {
                 "run.googleapis.com/container/memory/utilizations",
                 "logging.googleapis.com/user/comply_container_failures");
         assertThat(monitoring.split("resource \"google_monitoring_alert_policy\"", -1)).hasSize(5);
+        // ADR-011: the alert must be able to fire inside the budget (prod peak 36 of 50), so 60%, not 80%
+        assertThat(monitoring).contains("threshold_value = floor(var.max_connections * 0.6)");
+        assertThat((int) Math.floor(intSetting(env("prod"), "max_connections") * 0.6))
+                .as("alert threshold is below the prod budgeted peak").isLessThan(connectionBudget("prod"));
     }
 }

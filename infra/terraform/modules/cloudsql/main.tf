@@ -1,12 +1,15 @@
 # implements: GCP-05, GCP-13, REL-09, TF-08
-# TRACK (deploy-time gap, ADR-003): a deploy-time grant step is required (TRACK).
+# TRACK (deploy-time gap, ADR-003): a deploy-time step is required, in this order.
 #   This module creates no database users and no role memberships. google_sql_user can create a LOGIN user but
-#   cannot GRANT role membership, and nothing else in this repository does it. Before the first deployment an
-#   operator must (out of band, with passwords taken from Secret Manager, never from Terraform state):
-#     CREATE ROLE comply_api LOGIN;       GRANT api_rw       TO comply_api;
-#     CREATE ROLE comply_worker LOGIN;    GRANT worker_rw    TO comply_worker;
-#     CREATE ROLE comply_ingestion LOGIN; GRANT ingestion_rw TO comply_ingestion;
-#     CREATE ROLE comply_migrator LOGIN;  (migrator, a distinct login that is not a runtime login)
+#   cannot GRANT role membership, and nothing else in this repository does it. Out of band, with passwords taken
+#   from Secret Manager (never from Terraform state):
+#   1. Before Flyway V1: the comply_migrator login exists with CREATEROLE, so V1 can create the NOLOGIN group roles
+#      (api_rw, worker_rw, ingestion_rw, publisher, migrator):
+#        CREATE ROLE comply_migrator LOGIN CREATEROLE;   (distinct from every runtime login)
+#   2. After Flyway V1 has created those group roles (the grants fail before then):
+#        CREATE ROLE comply_api LOGIN;       GRANT api_rw       TO comply_api;
+#        CREATE ROLE comply_worker LOGIN;    GRANT worker_rw    TO comply_worker;
+#        CREATE ROLE comply_ingestion LOGIN; GRANT ingestion_rw TO comply_ingestion;
 #   No provider or SQL execution mechanism is invented here.
 terraform {
   required_providers {
@@ -38,6 +41,11 @@ variable "availability_type" {
   }
 }
 
+variable "deletion_protection_enabled" {
+  type        = bool
+  description = "Cloud SQL deletion protection on the instance settings; true in prod, false in dev"
+}
+
 variable "max_connections" {
   type        = number
   description = "Explicit cap; ADR-011 budget is checked against it by InfraPolicyTest"
@@ -54,6 +62,8 @@ resource "google_sql_database_instance" "main" {
     edition           = "ENTERPRISE"
     tier              = var.tier
     availability_type = var.availability_type
+
+    deletion_protection_enabled = var.deletion_protection_enabled
 
     backup_configuration {
       enabled                        = true

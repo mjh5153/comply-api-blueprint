@@ -51,6 +51,7 @@ module "stack" {
   scan_worker_image         = var.scan_worker_image
   sql_tier                  = "db-custom-2-7680"
   sql_availability_type     = "REGIONAL"
+  sql_deletion_protection   = true
   max_connections           = 50
   api_max_instances         = 3
   scan_worker_max_instances = 2

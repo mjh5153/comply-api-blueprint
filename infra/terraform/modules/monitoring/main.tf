@@ -30,15 +30,17 @@ resource "google_logging_metric" "container_failures" {
 
 resource "google_monitoring_alert_policy" "db_connection_saturation" {
   project               = var.project_id
-  display_name          = "comply: Cloud SQL connections above 80% of max_connections"
+  display_name          = "comply: Cloud SQL connections above 60% of max_connections"
   combiner              = "OR"
   notification_channels = var.notification_channels
   conditions {
     display_name = "num_backends high"
     condition_threshold {
-      filter          = "resource.type = \"cloudsql_database\" AND metric.type = \"cloudsql.googleapis.com/database/postgresql/num_backends\""
-      comparison      = "COMPARISON_GT"
-      threshold_value = floor(var.max_connections * 0.8)
+      filter     = "resource.type = \"cloudsql_database\" AND metric.type = \"cloudsql.googleapis.com/database/postgresql/num_backends\""
+      comparison = "COMPARISON_GT"
+      # ADR-011: the budgeted peak is 36 connections at max_connections 50, so an 80% threshold (40) could never
+      # fire inside the budget. 60% (30) is below that peak and warns before saturation.
+      threshold_value = floor(var.max_connections * 0.6)
       duration        = "300s"
       aggregations {
         alignment_period   = "60s"

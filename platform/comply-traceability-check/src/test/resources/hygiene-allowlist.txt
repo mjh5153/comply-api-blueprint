@@ -2,6 +2,3 @@
 # Entries require an explicit human decision. Never add the exposed credential (DEC-CRED).
 src/main/resources/application.properties:13:3a55a1b23f27  # human decision 2026-11-08: not a secret (prototype, DEC-PROTO)
 .gitleaks.toml:16:6b86b273ff34  # human decision 2026-11-08: gitleaks config key, not a secret
-infra/terraform/modules/cloudrun-service/main.tf:117:3f491443926e  # PENDING human decision (Task 16): Terraform schema attribute `secret = env.value`, a Secret Manager id reference, not a secret
-infra/terraform/modules/secrets/main.tf:31:11223f677d23  # PENDING human decision (Task 16): Terraform schema attribute `secret_id = each.key`, a secret NAME, not a value
-infra/terraform/modules/secrets/main.tf:40:ef6cb895859e  # PENDING human decision (Task 16): Terraform schema attribute `secret_id = <resource reference>`, a secret NAME, not a value

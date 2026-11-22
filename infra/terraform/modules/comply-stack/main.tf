@@ -33,6 +33,11 @@ variable "sql_availability_type" {
   type = string
 }
 
+variable "sql_deletion_protection" {
+  type        = bool
+  description = "Cloud SQL deletion_protection_enabled: true in prod, false in dev"
+}
+
 variable "max_connections" {
   type = number
 }
@@ -73,6 +78,8 @@ module "registry" {
   project_id = var.project_id
   region     = var.region
   depends_on = [module.services]
+
+  deploy_account_email = module.iam.deploy_account_email
 }
 
 module "secrets" {
@@ -80,11 +87,11 @@ module "secrets" {
   project_id             = var.project_id
   service_account_emails = module.iam.emails
   accessors = {
-    "comply-db-api-password"       = ["api"]
-    "comply-db-migrator-password"  = ["api"]
-    "comply-db-worker-password"    = ["scan"]
-    "comply-db-ingestion-password" = ["ingestion"]
-    "comply-tenant-ref-key"        = ["api"]
+    "comply-db-api-credential"       = ["api"]
+    "comply-db-migrator-credential"  = ["api"]
+    "comply-db-worker-credential"    = ["scan"]
+    "comply-db-ingestion-credential" = ["ingestion"]
+    "comply-tenant-ref-key"          = ["api"]
   }
   depends_on = [module.services]
 }
@@ -104,7 +111,9 @@ module "cloudsql" {
   tier              = var.sql_tier
   availability_type = var.sql_availability_type
   max_connections   = var.max_connections
-  depends_on        = [module.network]
+
+  deletion_protection_enabled = var.sql_deletion_protection
+  depends_on                  = [module.network]
 }
 
 # Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and this baseline binds no invoker
@@ -122,7 +131,7 @@ module "api" {
   max_concurrency       = 20
   env = {
     SPRING_PROFILES_ACTIVE = "prod"
-    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply"
+    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_DB_USER         = "comply_api"
     COMPLY_MIGRATOR_USER   = "comply_migrator"
   }
@@ -131,9 +140,9 @@ module "api" {
   # TRACK (Task 12): a request-serving runtime holding migrator credentials is a known smell; separating migration
   # into a one-off Cloud Run job is deferred and is not redesigned here.
   env_from_sm = {
-    "COMPLY_DB_PASSWORD"       = module.secrets.ids["comply-db-api-password"]
-    "COMPLY_MIGRATOR_PASSWORD" = module.secrets.ids["comply-db-migrator-password"]
-    COMPLY_TENANT_REF_KEY      = module.secrets.ids["comply-tenant-ref-key"]
+    COMPLY_DB_PASSWORD       = module.secrets.ids["comply-db-api-credential"]
+    COMPLY_MIGRATOR_PASSWORD = module.secrets.ids["comply-db-migrator-credential"]
+    COMPLY_TENANT_REF_KEY    = module.secrets.ids["comply-tenant-ref-key"]
   }
 }
 
@@ -151,11 +160,11 @@ module "scan_worker" {
   ingress               = "INGRESS_TRAFFIC_INTERNAL_ONLY"
   env = {
     SPRING_PROFILES_ACTIVE = "prod"
-    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply"
+    COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_DB_USER         = "comply_worker"
   }
   env_from_sm = {
-    "COMPLY_DB_PASSWORD" = module.secrets.ids["comply-db-worker-password"]
+    COMPLY_DB_PASSWORD = module.secrets.ids["comply-db-worker-credential"]
   }
 }
 

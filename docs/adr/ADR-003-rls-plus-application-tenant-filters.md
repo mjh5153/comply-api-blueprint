@@ -14,7 +14,7 @@ Tenant isolation must hold in every persistence path (FR-12). A missing `WHERE t
 ## Decision
 Option 3. The tenant comes from the authenticated identity only. It is set transaction-locally with `set_config('app.tenant_id', ?, true)`. Missing context fails closed: `current_tenant_id()` returns NULL, so no rows are visible and writes are rejected.
 
-Role model (Flyway migration `V1__roles_functions_domains.sql`): the runtime roles `api_rw`, `worker_rw`, `ingestion_rw` and `publisher`, and the `migrator` role, are NOLOGIN groups without BYPASSRLS, superuser or other elevated attributes. Deployment LOGIN users are granted membership in them (Terraform, Task 16). Flyway runs as a separate migrator login, never as a runtime login.
+Role model (Flyway migration `V1__roles_functions_domains.sql`): the runtime roles `api_rw`, `worker_rw`, `ingestion_rw` and `publisher`, and the `migrator` role, are NOLOGIN groups without BYPASSRLS, superuser or other elevated attributes. Deployment LOGIN users are granted membership in them by a deploy-time step that runs after Flyway V1, not by Terraform (TRACK (deploy), Task 16). Flyway runs as a separate migrator login, never as a runtime login.
 
 ## Consequences
 Every tenant query runs inside `TenantScopedJdbc.inCurrentTenant`, the only tenant transaction boundary: it opens the transaction and binds `app.tenant_id` from `TenantContext`, and it rejects joining a transaction it did not open. `@Transactional` around or inside tenant work is forbidden by `ArchitectureTest`. `TenantGuard` (core) adds a service-layer check on top of RLS (SEC-08). Tests use non-superuser logins, because superusers bypass RLS.
