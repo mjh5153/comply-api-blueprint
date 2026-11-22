@@ -30,3 +30,69 @@ jobs:
           path: target/surefire-reports
           if-no-files-found: ignore
 
+
+  platform:
+    # implements: SEC-19, TF-02
+    # Platform reactor only. The prototype `build` job above is intentionally unchanged (DEC-PROTO).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Secret scan (full history)
+        run: docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --exit-code 1
+
+      - name: Build, test and traceability
+        run: ./platform/mvnw -B -f platform/pom.xml verify -Dcomply.phase=P1 -Dcomply.prototype.base-ref=origin/main
+
+      - name: Dependency scan (OWASP dependency-check)
+        if: ${{ env.NVD_API_KEY != '' }}
+        run: ./platform/mvnw -B -f platform/pom.xml org.owasp:dependency-check-maven:13.0.0:aggregate -DnvdApiKey="$NVD_API_KEY" -DfailBuildOnCVSS=7 -DskipTestScope=true
+
+      - name: Dependency scan skipped
+        if: ${{ env.NVD_API_KEY == '' }}
+        run: echo "::warning::NVD_API_KEY secret is not set; OWASP dependency-check did not run"
+
+      - name: SBOM (CycloneDX)
+        run: ./platform/mvnw -B -f platform/pom.xml org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Terraform format and validate (no backend, no credentials)
+        run: |
+          terraform -chdir=infra/terraform fmt -check -recursive
+          for env in dev prod; do
+            terraform -chdir=infra/terraform/env/$env init -backend=false -input=false
+            terraform -chdir=infra/terraform/env/$env validate
+          done
+
+      - name: Upload traceability matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traceability-matrix
+          path: platform/target/traceability
+          if-no-files-found: warn
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: platform/target/bom.*
+          if-no-files-found: error
