@@ -32,6 +32,9 @@
         <java.version>17</java.version>
         <archunit.version>1.4.1</archunit.version>
         <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
+        <okhttp.version>5.5.1</okhttp.version>
+        <wiremock.version>3.13.2</wiremock.version>
+        <google-cloud-libraries-bom.version>26.94.0</google-cloud-libraries-bom.version>
         <comply.phase>P1</comply.phase>
         <comply.gate>false</comply.gate>
     </properties>
@@ -78,6 +81,28 @@
                 <groupId>net.logstash.logback</groupId>
                 <artifactId>logstash-logback-encoder</artifactId>
                 <version>${logstash-logback-encoder.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.cloud</groupId>
+                <artifactId>libraries-bom</artifactId>
+                <version>${google-cloud-libraries-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-jvm</artifactId>
+                <version>${okhttp.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-tls</artifactId>
+                <version>${okhttp.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock-standalone</artifactId>
+                <version>${wiremock.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

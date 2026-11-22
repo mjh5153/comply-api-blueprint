@@ -1,0 +1,33 @@
+# implements: FR-01, ING-01, ING-02, SEC-10, ARCH-11
+# HIPAA rules in the eCFR: Title 45 Parts 160, 162 and 164 only (ING-02). Each part is checked through the versioner
+# API: the versions endpoint gives the latest amendment date, and the full XML for that date is fetched only when the
+# date is newer than the last stored one (FR-02). The allowed queries pin the three parts; no other part or query
+# can be requested even through a redirect.
+sourceId: ecfr-title45-hipaa
+authority: ecfr
+enabled: true
+owner: platform-team
+cadence: P1D
+freshnessPolicy: P2D
+license: PUBLIC_DOMAIN_US_GOV
+parser: ecfr-full-xml
+maxRequestsPerMinute: 6
+mimeTypes: [application/json, application/xml]
+allow:
+  host: www.ecfr.gov
+  port: 443
+  pathPrefix: /api/versioner/v1/
+  queries: [part=160, part=162, part=164]
+requests:
+  - key: part-160
+    kind: ECFR_VERSIONED
+    uri: https://www.ecfr.gov/api/versioner/v1/versions/title-45.json?part=160
+    contentTemplate: https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=160
+  - key: part-162
+    kind: ECFR_VERSIONED
+    uri: https://www.ecfr.gov/api/versioner/v1/versions/title-45.json?part=162
+    contentTemplate: https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=162
+  - key: part-164
+    kind: ECFR_VERSIONED
+    uri: https://www.ecfr.gov/api/versioner/v1/versions/title-45.json?part=164
+    contentTemplate: https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=164

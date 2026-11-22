@@ -1,0 +1,24 @@
+# implements: FR-01, ING-01, SEC-10, ARCH-11
+# NIST SP 800-53 Rev. 5 control catalog in OSCAL JSON, from the official usnistgov/oscal-content repository,
+# pinned to release tag v1.6.0 (tag and path verified 2026-11-22). A pinned tag never changes, so after the first
+# store every check is UNCHANGED; moving to a newer tag is a reviewed change to this file (SEC-10).
+# raw.githubusercontent.com serves .json as text/plain, so both media types are allowed.
+sourceId: nist-sp-800-53-r5-oscal
+authority: nist
+enabled: true
+owner: platform-team
+cadence: P1D
+freshnessPolicy: P2D
+license: PUBLIC_DOMAIN_US_GOV
+parser: oscal-catalog-json
+maxRequestsPerMinute: 6
+mimeTypes: [application/json, text/plain]
+allow:
+  host: raw.githubusercontent.com
+  port: 443
+  pathPrefix: /usnistgov/oscal-content/v1.6.0/
+  queries: []
+requests:
+  - key: catalog
+    kind: DIRECT
+    uri: https://raw.githubusercontent.com/usnistgov/oscal-content/v1.6.0/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json
