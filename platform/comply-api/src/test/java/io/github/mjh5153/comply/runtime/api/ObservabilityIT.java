@@ -393,13 +393,15 @@ class ObservabilityIT {
 
         http.exchange("/v1/echo/PATH-MARKER-8e02?q=QUERY-MARKER-8e02", HttpMethod.GET,
                 new HttpEntity<>(headers(token)), String.class);
-        http.exchange("/v1/PATH-MARKER-8e02/x?q=QUERY-MARKER-8e02", HttpMethod.GET,
+        // DELETE, so a late "unmatched" span of an earlier GET cannot stand in for this request's own span.
+        http.exchange("/v1/PATH-MARKER-8e02/x?q=QUERY-MARKER-8e02", HttpMethod.DELETE,
                 new HttpEntity<>(headers(token)), String.class);
 
         // Without the ObservationFilter the matched span would carry the raw "/v1/echo/PATH-MARKER-8e02".
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(ProbeConfiguration.SERVER_SPANS)
                 .anySatisfy(keys -> assertThat(keys).containsEntry("http.url", "/v1/echo/{x}"))
-                .anySatisfy(keys -> assertThat(keys).containsEntry("http.url", "unmatched")));
+                .anySatisfy(keys -> assertThat(keys)
+                        .containsEntry("http.url", "unmatched").containsEntry("method", "DELETE")));
         assertThat(ProbeConfiguration.SERVER_SPANS.toString()).doesNotContain("MARKER-8e02");
     }
 

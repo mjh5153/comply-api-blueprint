@@ -75,3 +75,9 @@ logging:
     # at INFO, once per processor. Only WARN and above remain: those carry server-side failures, not client input.
     org.apache.coyote.http11.Http11Processor: WARN
     org.apache.catalina.connector.CoyoteAdapter: WARN
+    # Logs the raw Cookie header content when it is invalid (parsed on every request, before any filter), at INFO.
+    org.apache.tomcat.util.http.parser.Cookie: WARN
+    # Logs the raw parameter name and value on a decode failure at INFO; actuator reads parameters on every call.
+    org.apache.tomcat.util.http.Parameters: WARN
+    # Deferred: Http2UpgradeHandler has the same UserDataHelper INFO logging. HTTP/2 is off (server.http2.enabled is
+    # unset); give it the same WARN level if HTTP/2 is ever enabled.
