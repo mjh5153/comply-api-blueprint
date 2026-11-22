@@ -62,12 +62,14 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <executions>
                     <execution>
+                        <!-- Same id as the parent's repackage execution, so this merges with it instead of adding a second one. -->
+                        <id>repackage</id>
                         <goals>
                             <goal>build-info</goal>
                             <goal>repackage</goal>
                         </goals>
                         <configuration>
-                            <!-- Keep the plain jar as the main artifact: comply-traceability-check scans its classes. -->
+                            <!-- The plain jar stays the main artifact (comply-traceability-check scans its classes); the -exec jar is the Boot fat jar. -->
                             <classifier>exec</classifier>
                         </configuration>
                     </execution>

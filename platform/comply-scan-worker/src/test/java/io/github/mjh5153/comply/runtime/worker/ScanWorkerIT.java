@@ -2,11 +2,17 @@ package io.github.mjh5153.comply.runtime.worker;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.mjh5153.comply.shared.domain.TenantId;
+import io.micrometer.tracing.Tracer;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Level;
 import javax.sql.DataSource;
 import org.apache.coyote.AbstractProtocol;
@@ -41,8 +47,13 @@ class ScanWorkerIT {
         registry.add("COMPLY_DB_PASSWORD", worker::password);
     }
 
+    static final ObjectMapper JSON = new ObjectMapper();
+
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    Tracer tracer;
 
     @Autowired
     Environment env;
@@ -124,9 +135,39 @@ class ScanWorkerIT {
 
     @Test
     @Tag("OBS-01")
-    void OBS01_theWorkerEmitsStructuredJsonLogLinesNamingItsService(CapturedOutput output) {
-        assertThat(output.getAll().lines().filter(line -> line.startsWith("{")))
-                .anySatisfy(line -> assertThat(line).contains("\"service\":\"comply-scan-worker\"")
-                        .contains("\"message\":"));
+    @Tag("TF-11")
+    void OBS01_TF11_everyWorkerLogLineIsJsonOnStdoutNamingItsServiceAndTracingIsOpenTelemetry(CapturedOutput output)
+            throws Exception {
+        int from = output.getOut().length();
+        int errFrom = output.getErr().length();
+
+        assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(http.getForEntity("/LEAKPATH-obs01/x", String.class).getStatusCode().value()).isEqualTo(404);
+
+        List<JsonNode> lines = new ArrayList<>();
+        for (String line : output.getOut().substring(from).split("\\R")) {
+            if (!line.isBlank()) {
+                lines.add(JSON.readTree(line));
+            }
+        }
+        assertThat(lines).isNotEmpty()
+                .allSatisfy(line -> assertThat(line.has("@timestamp") && line.has("level")).isTrue())
+                .allSatisfy(line -> assertThat(line.path("service").asText()).isEqualTo("comply-scan-worker"));
+        assertThat(output.getErr().substring(errFrom)).isBlank();
+        assertThat(tracer.getClass().getName()).isEqualTo("io.micrometer.tracing.otel.bridge.OtelTracer");
+    }
+
+    /** With no tenant set, RLS hides tenant-scoped rows from the worker's own login even though rows exist. */
+    @Test
+    @Tag("SEC-03")
+    void SEC03_withNoTenantSetTheWorkerSessionSeesNoTenantScopedRows() {
+        PostgresTestDatabase.get().seedTenant(new TenantId(UUID.randomUUID()), "ACTIVE");
+
+        Long visible = JdbcClient.create(dataSource).sql("select count(*) from comply.tenant").query(Long.class).single();
+        Long existing = PostgresTestDatabase.get().admin().sql("select count(*) from comply.tenant")
+                .query(Long.class).single();
+
+        assertThat(existing).as("control: a row exists").isPositive();
+        assertThat(visible).isZero();
     }
 }

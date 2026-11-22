@@ -51,6 +51,18 @@ class ArchitectureTest {
         classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages(ROOT);
+        // Non-vacuity guard: if a runtime jar is a Boot fat jar its classes sit under BOOT-INF and are not imported,
+        // which would make every runtime rule below pass on nothing.
+        for (String runtime : new String[] {
+            ROOT + ".runtime.api.ComplyApiApplication",
+            ROOT + ".runtime.ingestion.ComplyIngestionApplication",
+            ROOT + ".runtime.worker.ComplyScanWorkerApplication"}) {
+            if (!classes.contain(runtime)) {
+                throw new AssertionError("ArchitectureTest did not import " + runtime
+                        + ": the runtime jar on this classpath must be the plain jar (spring-boot-maven-plugin "
+                        + "repackage execution needs <id>repackage</id> and classifier exec), otherwise runtime rules pass vacuously");
+            }
+        }
     }
 
     @Test

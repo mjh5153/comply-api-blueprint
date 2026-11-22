@@ -2,11 +2,14 @@ package io.github.mjh5153.comply.runtime.ingestion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -18,15 +21,21 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 @ExtendWith(OutputCaptureExtension.class)
 class IngestionJobIT {
 
+    static final ObjectMapper JSON = new ObjectMapper();
+
+    /** Every path under the module directory (recursively), except build output under target/. */
     static List<Path> workingDirectory() throws Exception {
-        try (Stream<Path> files = Files.walk(Path.of("").toAbsolutePath(), 1)) {
-            return files.sorted().toList();
+        Path root = Path.of("").toAbsolutePath();
+        Path target = root.resolve("target");
+        try (Stream<Path> files = Files.walk(root)) {
+            return files.filter(path -> !path.startsWith(target)).sorted().toList();
         }
     }
 
@@ -39,16 +48,30 @@ class IngestionJobIT {
 
     @Test
     @Tag("TF-06")
-    void TF06_ingestionJobRunsToCompletionWithoutLocalState(CapturedOutput output) throws Exception {
+    @Tag("TF-11")
+    @Tag("OBS-01")
+    void TF06_TF11_OBS01_ingestionJobRunsToCompletionWithJsonStdoutLogsAndNoLocalState(CapturedOutput output)
+            throws Exception {
         Login ingestion = PostgresTestDatabase.get().loginAs("ingestion_rw");
         List<Path> before = workingDirectory();
+        int from = output.getOut().length();
+        int errFrom = output.getErr().length();
 
         ConfigurableApplicationContext context = job(ingestion).run();
         int exitCode = SpringApplication.exit(context);
 
         assertThat(exitCode).isZero();
-        assertThat(context.getEnvironment().getProperty("spring.main.web-application-type")).isEqualTo("none");
-        assertThat(output.getOut()).contains("\"event\":\"ingestion_run_completed\"");
+        assertThat(context).isNotInstanceOf(WebServerApplicationContext.class);
+        List<JsonNode> lines = new ArrayList<>();
+        for (String line : output.getOut().substring(from).split("\\R")) {
+            if (!line.isBlank()) {
+                lines.add(JSON.readTree(line));
+            }
+        }
+        assertThat(lines).isNotEmpty()
+                .allSatisfy(line -> assertThat(line.has("@timestamp") && line.has("level")).isTrue())
+                .anySatisfy(line -> assertThat(line.path("event").asText()).isEqualTo("ingestion_run_completed"));
+        assertThat(output.getErr().substring(errFrom)).isBlank();
         assertThat(workingDirectory()).as("job must not write local files").isEqualTo(before);
     }
 

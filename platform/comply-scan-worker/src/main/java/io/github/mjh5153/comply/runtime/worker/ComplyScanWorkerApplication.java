@@ -6,10 +6,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
 
-/** Push-subscription worker (Phase 4 adds the endpoint). Phase 1: health, metrics, bounded pool (TF-07, TF-08). */
+/** Push-subscription worker (Phase 4 adds the endpoint). Phase 1: health and metrics (TF-07). */
 @SpringBootApplication
 @Import(JdbcAdapters.class)
-@Implements({"TF-07", "TF-08", "ARCH-03"})
+@Implements({"TF-07", "ARCH-03"})
 public class ComplyScanWorkerApplication {
     public static void main(String[] args) {
         SpringApplication.run(ComplyScanWorkerApplication.class, args);
