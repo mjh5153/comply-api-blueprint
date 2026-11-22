@@ -9,6 +9,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -66,6 +67,16 @@ class ArchitectureTest {
     }
 
     @Test
+    @Tag("TEST-11")
+    void TEST11_aRuleThatMatchesNoClassFailsInsteadOfPassingVacuously() {
+        assertThatThrownBy(() -> noClasses().that().resideInAPackage(ROOT + ".doesnotexist..")
+                .should().dependOnClassesThat().resideInAPackage("java.sql..")
+                .check(classes))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("failed to check any classes");
+    }
+
+    @Test
     @Tag("ARCH-01")
     @Tag("ARCH-05")
     @Tag("ARCH-06")
@@ -77,7 +88,6 @@ class ArchitectureTest {
                         "org.springframework..", "jakarta.persistence..", "org.hibernate..",
                         "com.google..", "java.net.http..", "io.opentelemetry..", "io.micrometer..",
                         "com.fasterxml..", ADAPTERS, RUNTIMES, TOOLING)
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
@@ -89,11 +99,9 @@ class ArchitectureTest {
                 .and().doNotHaveFullyQualifiedName(Implements.class.getName())
                 .should().resideInAnyPackage(CORE_PACKAGES)
                 .andShould().resideInAnyPackage("..domain..", "..application..")
-                .allowEmptyShould(true)
                 .check(classes);
         noClasses().that().resideInAPackage("..domain..")
                 .should().dependOnClassesThat().resideInAPackage("..application..")
-                .allowEmptyShould(true)
                 .check(classes);
         slices().matching(ROOT + ".(*)..").should().beFreeOfCycles().check(classes);
     }
@@ -103,14 +111,11 @@ class ArchitectureTest {
     void ARCH02_portsAreInterfacesAndAdaptersNeverReachIntoRuntimes() {
         classes().that().resideInAPackage("..application.port..")
                 .should().beInterfaces()
-                .allowEmptyShould(true)
                 .check(classes);
         noClasses().that().resideInAPackage(ADAPTERS)
                 .should().dependOnClassesThat().resideInAPackage(RUNTIMES)
-                .allowEmptyShould(true)
                 .check(classes);
         slices().matching(ROOT + ".runtime.(*)..").should().notDependOnEachOther()
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
@@ -120,16 +125,13 @@ class ArchitectureTest {
     void ARCH05_ARCH24_domainIsImmutableAndInjectionIsConstructorOnly() {
         fields().that().areDeclaredInClassesThat().resideInAPackage("..domain..")
                 .should().beFinal()
-                .allowEmptyShould(true)
                 .check(classes);
         noFields().should().beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
                 .orShould().beAnnotatedWith("org.springframework.beans.factory.annotation.Value")
                 .orShould().beAnnotatedWith("jakarta.inject.Inject")
-                .allowEmptyShould(true)
                 .check(classes);
         classes().that().resideInAPackage("..runtime..dto..")
                 .should().beAssignableTo(Record.class)
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
@@ -156,13 +158,11 @@ class ArchitectureTest {
                 .as("sanctioned tenant authenticators");
         noClasses().that(DescribedPredicate.not(sanctionedAuthenticator))
                 .should().callConstructor(AuthenticatedPrincipal.class, TenantId.class, String.class, Set.class)
-                .allowEmptyShould(true)
                 .check(classes);
         // Limitation: a lambda or method-reference TenantAuthenticator is not a named implementing
         // class, so it escapes this location rule and is left to code review.
         classes().that().areAssignableTo(TenantAuthenticator.class).and().areNotInterfaces()
                 .should().resideInAnyPackage(API_SECURITY, IDENTITY_ADAPTER)
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
@@ -172,27 +172,23 @@ class ArchitectureTest {
     void SEC01_INV07_requestLayerNeverBindsOrAcceptsPrincipalsOrTenantIds() {
         noClasses().that().resideInAPackage("..runtime..dto..")
                 .should().dependOnClassesThat().belongToAnyOf(AuthenticatedPrincipal.class)
-                .allowEmptyShould(true)
                 .check(classes);
         noFields().that().areDeclaredInClassesThat().resideInAPackage(API)
                 .and().areDeclaredInClassesThat().resideOutsideOfPackage(API_SECURITY)
                 .should().haveRawType(AuthenticatedPrincipal.class)
-                .allowEmptyShould(true)
                 .check(classes);
-        // Rule (c) intentionally also rejects response DTO records with a TenantId component under
-        // runtime.api, because raw tenant ids are not echoed (OBS-03). Task 10 must not add an
-        // exemption.
+        // Rule (c) rejects TenantId-typed parameters and record components under runtime.api, so tenant identity
+        // never enters the API layer as a domain type. GET /v1/me echoes the caller's own tenant id as a plain
+        // String (MeResponse.tenantId); that is the one deliberate echo, and it does not use TenantId.
         codeUnits().that().areDeclaredInClassesThat().resideInAPackage(API)
                 .and().areDeclaredInClassesThat().resideOutsideOfPackage(API_SECURITY)
                 .should(notTakeTenantIdentityParameters())
-                .allowEmptyShould(true)
                 .check(classes);
         // API code gets the tenant only from TenantContext.requireCurrent().tenantId(); it must not
         // mint a TenantId from request data.
         noClasses().that().resideInAPackage(API).and().resideOutsideOfPackage(API_SECURITY)
                 .should().callMethod(TenantId.class, "of", String.class)
                 .orShould().callConstructor(TenantId.class, UUID.class)
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
@@ -226,13 +222,11 @@ class ArchitectureTest {
                 .should().beMetaAnnotatedWith(transactional[0])
                 .orShould().beMetaAnnotatedWith(transactional[1])
                 .orShould().beMetaAnnotatedWith(transactional[2])
-                .allowEmptyShould(true)
                 .check(classes);
         noMethods().that().areDeclaredInClassesThat().resideInAnyPackage(scope)
                 .should().beMetaAnnotatedWith(transactional[0])
                 .orShould().beMetaAnnotatedWith(transactional[1])
                 .orShould().beMetaAnnotatedWith(transactional[2])
-                .allowEmptyShould(true)
                 .check(classes);
     }
 

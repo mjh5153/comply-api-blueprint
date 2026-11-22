@@ -12,9 +12,9 @@ Cloud Run scales instances, and each instance holds a Hikari pool. Unbounded sca
 3. Use the Enterprise edition, set `max_connections` explicitly, and cap every runtime's instances × pool so the sum stays under it.
 
 ## Decision
-Option 3 (GCP-13: no Enterprise Plus solely for pooling). `max_connections = 50`, to be set as a database flag in Terraform (Task 16). The edition must also be set explicitly to Enterprise there, because for PostgreSQL 16 and later Cloud SQL defaults to Enterprise Plus when no edition is given (see References).
+Option 3 (GCP-13: no Enterprise Plus solely for pooling). `max_connections = 50`, set as a database flag (set in Terraform by Task 16). The edition must also be set explicitly to Enterprise there, because for PostgreSQL 16 and later Cloud SQL defaults to Enterprise Plus when no edition is given (see References).
 
-Pool sizes are the values in each runtime's `application.yaml`. Maximum instances are the planned Terraform limits (Task 16).
+Pool sizes are the values in each runtime's `application.yaml`. Maximum instances are the planned Terraform limits (set in Terraform by Task 16).
 
 | Consumer | Max instances | Pool | Connections |
 |---|---|---|---|
@@ -25,9 +25,9 @@ Pool sizes are the values in each runtime's `application.yaml`. Maximum instance
 | Reserved for Cloud SQL maintenance and an operator session | — | — | 3 |
 | **Total** | | | **36 ≤ 50** |
 
-The machine tier is chosen in Terraform (Task 16). This ADR fixes only the connection contract: whatever tier is chosen, `max_connections` is set explicitly to 50 rather than left to the memory-dependent default.
+The machine tier is chosen (set in Terraform by Task 16). This ADR fixes only the connection contract: whatever tier is chosen, `max_connections` is set explicitly to 50 rather than left to the memory-dependent default.
 
-`InfraPolicyTest.REL09_TF08_connectionBudgetStaysBelowCloudSqlMaxConnections` (to be added in Task 16) recomputes this table from the Terraform environment files and the runtime `application.yaml` files on every build. Until then the pool bounds are pinned by `ApiRuntimeIT`, `ScanWorkerIT` and `IngestionJobIT`.
+`InfraPolicyTest.REL09_TF08_connectionBudgetStaysBelowCloudSqlMaxConnections` (added in Task 16; `InfraPolicyTest` enforces it) recomputes this table from the Terraform environment files and the runtime `application.yaml` files on every build. The pool bounds are also pinned by `ApiRuntimeIT`, `ScanWorkerIT` and `IngestionJobIT`.
 
 ## Revisit trigger
 The Phase 5 load test shows pool wait time above 100 ms at the target load. Then raise the tier and `max_connections` together, or write a new ADR for pooling.

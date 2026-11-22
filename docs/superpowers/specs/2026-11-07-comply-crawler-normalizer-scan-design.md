@@ -591,7 +591,7 @@ unchanged after explanation (INV-10).
 ### 10.1 Tenant isolation
 
 - Identity Platform JWT (signature, issuer, audience, expiry); `tenantId` from the
-  `firebase.tenant` claim only; any `tenantId` in a request body ⇒ `400` (DEC-IDP).
+  `firebase.tenant` field only; any `tenantId` in a request body ⇒ `400` (DEC-IDP).
 - Per-transaction `SET LOCAL app.tenant_id`; RLS `ENABLE` + `FORCE` on every tenant
   table; policies compare to `current_setting('app.tenant_id', true)`, which is NULL when
   unset ⇒ zero rows (fail closed).

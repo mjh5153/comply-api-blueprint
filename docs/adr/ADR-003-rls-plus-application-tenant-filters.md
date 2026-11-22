@@ -18,3 +18,11 @@ Role model (Flyway migration `V1__roles_functions_domains.sql`): the runtime rol
 
 ## Consequences
 Every tenant query runs inside `TenantScopedJdbc.inCurrentTenant`, the only tenant transaction boundary: it opens the transaction and binds `app.tenant_id` from `TenantContext`, and it rejects joining a transaction it did not open. `@Transactional` around or inside tenant work is forbidden by `ArchitectureTest`. `TenantGuard` (core) adds a service-layer check on top of RLS (SEC-08). Tests use non-superuser logins, because superusers bypass RLS.
+
+## Note (2026-11-22): who creates database logins
+
+Terraform creates no database logins and grants no role membership. The comment on line 2 of
+`V1__roles_functions_domains.sql` predates that decision and is kept unchanged because editing an applied
+migration changes its Flyway checksum. Login users and their membership in the NOLOGIN group roles
+(`api_rw`, `worker_rw`, `ingestion_rw`, `publisher`, `migrator`) are a human provisioning step before the
+first deployment, recorded in the deployment runbook.

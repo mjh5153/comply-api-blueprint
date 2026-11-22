@@ -4,6 +4,7 @@
 - Platform: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P1` at HEAD 0b4ec61 → BUILD SUCCESS. Unit tests 82 (core 30, adapters 1, api 5, traceability-check 46), integration tests 76 (adapters 38, api 27, ingestion 4, scan-worker 6, traceability-check 1), 158 in total, 0 failures, 0 errors, 0 skipped. The checker reported no errors.
 - Prototype: root `mvn -B verify` (`mvn` was on PATH; the wrapper fallback was not needed) → `Tests run: 23, Failures: 0`, BUILD SUCCESS (DEC-PROTO). The root `pom.xml`, `src/`, `Dockerfile`, `render.yaml` and `.github` were not modified by this task.
 - Traceability: `platform/target/traceability/matrix.md` and `matrix.json` (generated on each build, not committed).
+- Re-recorded in gate mode (2026-11-22, Phase 2a Task 0, after the ArchUnit non-vacuity change): `... clean verify -Dcomply.phase=P1 -Dcomply.gate=true` → BUILD SUCCESS. Tests: 84 unit, 76 integration, 0 failures, 0 errors, 0 skipped.
 
 ## PROC-01 — sources of truth
 The executor followed `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (product) and `docs/superpowers/plans/2026-11-07-comply-crawler-normalizer-scan.md` (execution). Deviations, each with the decision behind it (the decision log is `.superpowers/sdd/2026-11-07-comply-crawler-normalizer-scan/progress.md`):
@@ -135,7 +136,7 @@ None. DATA-32 and GCP-12 had no mapped test (Task 13 retagged its tests honestly
 - Gitleaks scans run from a worktree read 0 commits (the repository pointer file leads outside the mounted directory), so only fresh-clone or CI scans count.
 - CI scans more refs than a local clone does.
 - `.gitleaksignore` fingerprints include the commit SHA and break on rebase or squash.
-- The spec still words the tenant source as "the `firebase.tenant` claim" (spec line 594, section 10.1). The official documentation shows a token field, not a named claim (ADR-004). The wording was not edited.
+- The spec worded the tenant source as "the `firebase.tenant` claim" (spec line 594). It was corrected to "field" on 2026-11-22 (Phase 2a Task 0), matching ADR-004.
 
 ## PROC-08 — Phase 1 approval
 The human approved Phase 1 on 2026-11-22 at commit `e3c5261` ("Okay approve and continue to phase 2"), after the final whole-branch review (verdict Needs fixes, no Critical findings). Still open and carried into Phase 2: the three deviations marked PENDING above, the per-finding gitleaks ignores and the SEC-19 scan record, and the final review's ArchUnit non-vacuity finding and minor documentation fixes.
