@@ -1,0 +1,18 @@
+# implements: TF-06, TF-08
+spring:
+  application:
+    name: comply-ingestion
+  main:
+    web-application-type: none
+    banner-mode: off
+  datasource:
+    url: ${COMPLY_DB_URL}
+    username: ${COMPLY_DB_USER}
+    password: ${COMPLY_DB_PASSWORD}
+    hikari:
+      # Input to the REL-09 connection budget, which InfraPolicyTest (Task 16) reads from this file.
+      maximum-pool-size: 2
+      minimum-idle: 0
+      connection-timeout: 3000
+  flyway:
+    enabled: false

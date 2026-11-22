@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- implements: OBS-01, TF-11 -->
+<configuration>
+    <springProperty scope="context" name="serviceName" source="spring.application.name"/>
+    <include resource="comply/logback-json.xml"/>
+</configuration>

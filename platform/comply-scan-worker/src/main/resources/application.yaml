@@ -1,0 +1,60 @@
+# implements: TF-07, TF-08, OBS-03
+spring:
+  application:
+    name: comply-scan-worker
+  main:
+    banner-mode: off
+  datasource:
+    url: ${COMPLY_DB_URL}
+    username: ${COMPLY_DB_USER}
+    password: ${COMPLY_DB_PASSWORD}
+    hikari:
+      # Input to the REL-09 connection budget, which InfraPolicyTest (Task 16) reads from this file.
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+  flyway:
+    enabled: false
+  web:
+    resources:
+      # The worker serves no static resources; the resource handler would log raw paths and report a "/**" route.
+      add-mappings: false
+
+server:
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 8
+    max-connections: 50
+    accept-count: 20
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Health shows no details or components (default: never); nothing else is exposed.
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  level:
+    # 4xx resolution messages can echo request content.
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+    # "No mapping for GET <raw path>" echoes the client-controlled path.
+    org.springframework.web.servlet.PageNotFound: ERROR
+    # Tomcat logs the raw request target and the rejected header line (bearer tokens included) of a malformed request
+    # at INFO, once per processor. Only WARN and above remain: those carry server-side failures, not client input.
+    org.apache.coyote.http11.Http11Processor: WARN
+    org.apache.catalina.connector.CoyoteAdapter: WARN
+    # Logs the raw Cookie header content when it is invalid (parsed on every request, before any filter), at INFO.
+    org.apache.tomcat.util.http.parser.Cookie: WARN
+    # Logs the raw parameter name and value on a decode failure at INFO; actuator reads parameters on every call.
+    org.apache.tomcat.util.http.Parameters: WARN
+    # Deferred: Http2UpgradeHandler has the same UserDataHelper INFO logging. HTTP/2 is off (server.http2.enabled is
+    # unset); give it the same WARN level if HTTP/2 is ever enabled.
