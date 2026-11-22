@@ -1091,7 +1091,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-29 | P4 | Public regulatory source evidence and tenant-owned organization evidence are | 7.4 | T | PLANNED |
 | DATA-30 | P1+ | analyst location, inferred region, device location, or IP-derived jurisdiction; | 7.5 | T | IMPLEMENTED |
 | DATA-31 | P4 | arbitrary organization documents or entire data lakes; | 7.5 | T | PLANNED |
-| DATA-32 | P1+ | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | PLANNED |
+| DATA-32 | P3 | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | PLANNED |
 | DATA-33 | P1 | embeddings/vector indexes until a measured retrieval requirement exists; | 7.5 | A:ADR-007 | IMPLEMENTED |
 | DATA-34 | P3 | speculative organization facts, generic confidence scores with no calibrated | 7.5 | T | PLANNED |
 | DATA-35 | P1 | analytics/warehouse copies until a named metric cannot be served safely from | 7.5 | A:ADR-007 | IMPLEMENTED |
@@ -1151,7 +1151,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | GCP-09 | P1 | Immutable deployable images | 15.1 | C | IMPLEMENTED |
 | GCP-10 | P1 | Reproducible projects, IAM, services, queues, jobs, alerts | 15.1 | C | IMPLEMENTED |
 | GCP-11 | P1 | Avoid long-lived service-account keys | 15.1 | C | IMPLEMENTED |
-| GCP-12 | P1 | Correlated metrics, logs, and traces | 14 | T | PLANNED |
+| GCP-12 | P5 | Correlated metrics, logs, and traces | 14 | T | PLANNED |
 | GCP-13 | P1 | Do not enable Cloud SQL Enterprise Plus managed pooling for the MVP solely for pooling. | 13 | A:ADR-011 | IMPLEMENTED |
 
 ### A.9 Regulatory ingestion (source §8)

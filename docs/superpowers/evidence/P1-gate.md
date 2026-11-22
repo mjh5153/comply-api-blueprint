@@ -16,6 +16,7 @@ Human-decided deviations:
 - Task 15: ADR-004 cites the official multi-tenancy-managing-tenants page, because the page the plan cited does not mention `firebase.tenant`. The ADR says "field", not "claim", and defers confirmation against a real tenant to Phase 4 (human decision "Cite the right page", 2026-11-21).
 - Task 16: scanner Option B (human decision 2026-11-21): unquoted Terraform references in `.tf` files are ignored, a quoted literal is still flagged, and the three line-pinned allowlist entries were removed.
 - Task 17: secret-scan handling (human decision 2026-11-22): refine the rule for unquoted Terraform references (done in commit 0b4ec61) and add per-finding fingerprints for the remaining findings after the last Phase 1 commit. The fingerprints are a controller step and are not part of this build.
+- Gate gaps (human decision 2026-11-22, "Re-phase in spec"): DATA-32 moved from P1+ to P3, where model calls arrive, and GCP-12 moved from P1 to P5, where cloud observability is proven. Only their Phase cells changed. Task 13 had dropped their tags because Phase 1 has no code that can meet them.
 
 Deviations PENDING human acknowledgement (not approved as of this record):
 - Task 16 fix round 1 renamed the Secret Manager secret ids from `-password` to `-credential`, because the new quoted-key scanner rule flagged the map keys. PENDING human acknowledgement.
@@ -127,7 +128,7 @@ Two library modules, three runtimes and one checker (ADR-002). No Redis, vector 
 The full-history gitleaks result is recorded by the controller after the per-finding ignore commit, from a fresh clone. The controller will append the result here. This task did not run gitleaks.
 
 ## Rows not verified at this gate
-DATA-32 and GCP-12 have verification `T` and no mapped test (the Task 13 tests were retagged honestly and no test covers them). They are not marked IMPLEMENTED. See the Task 18 report.
+None. DATA-32 and GCP-12 had no mapped test (Task 13 retagged its tests honestly) and were re-phased to P3 and P5 by human decision on 2026-11-22 (see PROC-01). They stay PLANNED.
 
 ## Known limitations
 - `ready` means the mapped tests pass. It does not mean the requirement is fully covered; several P1+ rows are ready from partial coverage (see the ledger notes on SEC-08, FR-12, SEC-07 and DATA-36).
