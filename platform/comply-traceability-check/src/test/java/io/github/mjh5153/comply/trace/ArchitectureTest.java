@@ -243,4 +243,16 @@ class ArchitectureTest {
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("java.net.URL")
                 .check(classes);
     }
+
+    @Test
+    @Tag("CUR-02")
+    void CUR02_onlyTheFetcherPackageUsesOkHttp() {
+        noClasses().that().resideInAPackage(ROOT + "..")
+                .and().resideOutsideOfPackage(ROOT + ".adapters.fetch..")
+                .should().dependOnClassesThat().resideInAPackage("okhttp3..")
+                .check(classes);
+        classes().that().haveFullyQualifiedName(ROOT + ".adapters.fetch.SecureFetcher")
+                .should().dependOnClassesThat().resideInAPackage("okhttp3..")
+                .check(classes);
+    }
 }
