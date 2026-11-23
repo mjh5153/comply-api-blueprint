@@ -22,8 +22,19 @@ import org.junit.jupiter.api.Test;
  */
 @Implements({"TEST-16", "PRE-06"})
 class LiveHostIsolationTest {
-    private static final Pattern BUILDER = Pattern.compile("SpringApplicationBuilder\\(ComplyIngestionApplication\\.class[^)]*\\)");
-    private static final Pattern EXECUTE = Pattern.compile("ComplyIngestionApplication\\.execute\\(([^,]*)");
+    private static final String JOB = "ComplyIngestionApplication";
+    /** Any way of naming the real network: FetcherNetwork.system(), FetcherNetwork::system, a static import. */
+    private static final Pattern REAL_NETWORK = Pattern.compile(
+            "FetcherNetwork(\\.|::)system|import static [\\w.]*FetcherNetwork\\.(system|\\*)");
+    private static final Pattern FETCHER_BUILT = Pattern.compile(
+            "new SecureFetcher\\(|SecureFetcher::new|FetcherFixtures\\.fetcher\\(");
+    /** The stub is actually started or asked for a network, not merely mentioned in a comment or an import. */
+    private static final Pattern STUB_USED = Pattern.compile(
+            "TlsUpstreams\\.start\\(|\\.(network|networkResolvingTo|untrustedNetwork)\\(");
+    private static final Pattern JOB_CLASS = Pattern.compile(JOB + "\\.class");
+    private static final Pattern JOB_EXECUTE = Pattern.compile(JOB + "\\.execute\\(([^,]*)");
+    private static final Pattern JOB_OTHER_ENTRY = Pattern.compile(
+            JOB + "::|" + JOB + "\\.main\\(|import static [\\w.]*" + JOB + "\\.");
 
     @Test
     @Tag("TEST-16")
@@ -32,6 +43,7 @@ class LiveHostIsolationTest {
         Path platform = RepoPaths.repoRoot().resolve("platform");
         List<Path> tests = javaFiles(platform, "src/test/java");
         List<Path> main = javaFiles(platform, "src/main/java");
+        List<String> violations = new ArrayList<>();
         int fetchers = 0;
         int jobStarts = 0;
 
@@ -40,37 +52,77 @@ class LiveHostIsolationTest {
                 continue; // this file spells out the patterns it looks for
             }
             String source = Files.readString(file, StandardCharsets.UTF_8);
+            // Line breaks and indentation must not hide a pattern: match on the text with all whitespace removed
+            // where the pattern has none of its own (the job patterns), and on the text with whitespace runs
+            // collapsed otherwise.
+            String collapsed = source.replaceAll("\\s+", " ").replace(" . ", ".").replace(". ", ".")
+                    .replace(" .", ".").replace(" (", "(");
+            String flat = source.replaceAll("\\s+", "");
             String name = platform.relativize(file).toString();
-            assertThat(source).as("%s uses the real network", name).doesNotContain("FetcherNetwork.system()");
-            if (source.contains("new SecureFetcher(")) {
+            boolean fixtures = file.getFileName().toString().equals("FetcherFixtures.java");
+
+            if (REAL_NETWORK.matcher(collapsed).find()) {
+                violations.add(name + " uses the real network");
+            }
+            if (FETCHER_BUILT.matcher(collapsed).find()) {
                 fetchers++;
-                assertThat(source).as("%s builds a fetcher without the upstream stub", name)
-                        .containsAnyOf("TlsUpstreams", "FetcherFixtures");
+                // FetcherFixtures is the one place that constructs a fetcher; it takes the network as a parameter,
+                // so each test that calls it is held to the stub requirement instead.
+                boolean takesNetwork = fixtures && collapsed.contains("fetcher(FetcherNetwork network");
+                if (!takesNetwork && !STUB_USED.matcher(collapsed).find()) {
+                    violations.add(name + " builds a fetcher without actually using the TlsUpstreams stub");
+                }
             }
-            Matcher builder = BUILDER.matcher(source);
-            while (builder.find()) {
+            Matcher jobClass = JOB_CLASS.matcher(flat);
+            while (jobClass.find()) {
                 jobStarts++;
-                assertThat(builder.group()).as("%s starts the job without IngestionTestBeans", name)
-                        .contains("IngestionTestBeans.class");
+                if (!argumentsContainTestBeans(flat, jobClass.end())) {
+                    violations.add(name + " starts the job without IngestionTestBeans");
+                }
             }
-            Matcher execute = EXECUTE.matcher(source);
+            Matcher execute = JOB_EXECUTE.matcher(flat);
             while (execute.find()) {
                 jobStarts++;
-                assertThat(execute.group(1)).as("%s runs the job without IngestionTestBeans", name)
-                        .isEqualTo("List.of(IngestionTestBeans.class)");
+                if (!execute.group(1).equals("List.of(IngestionTestBeans.class)")) {
+                    violations.add(name + " runs the job without IngestionTestBeans");
+                }
+            }
+            if (JOB_OTHER_ENTRY.matcher(flat).find()) {
+                violations.add(name + " reaches the job through an entry point this check cannot verify");
+            }
+            // @SpringBootTest starts the job's context with the real network bean, and this check cannot see the test
+            // beans being supplied, so it is not allowed anywhere in the ingestion module.
+            if (flat.contains("@SpringBootTest") && file.toString().contains("comply-ingestion")) {
+                violations.add(name + " uses @SpringBootTest, which would wire the real network");
             }
         }
         List<String> realNetwork = new ArrayList<>();
         for (Path file : main) {
-            if (Files.readString(file, StandardCharsets.UTF_8).contains("FetcherNetwork.system()")) {
+            if (REAL_NETWORK.matcher(Files.readString(file, StandardCharsets.UTF_8)).find()) {
                 realNetwork.add(file.getFileName().toString());
             }
         }
 
+        assertThat(violations).isEmpty();
         // Non-vacuity: the scan saw the fetcher tests, the job tests and the production wiring.
         assertThat(fetchers).isPositive();
         assertThat(jobStarts).isPositive();
         assertThat(realNetwork).containsExactly("IngestionConfiguration.java");
+    }
+
+    /** True when the call whose argument list starts at {@code from} (just after a class literal) names the test beans. */
+    private static boolean argumentsContainTestBeans(String flat, int from) {
+        int depth = 1;
+        int i = from;
+        while (i < flat.length() && depth > 0) {
+            char c = flat.charAt(i++);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        return flat.substring(from, i).contains("IngestionTestBeans.class");
     }
 
     private static List<Path> javaFiles(Path platform, String root) throws IOException {

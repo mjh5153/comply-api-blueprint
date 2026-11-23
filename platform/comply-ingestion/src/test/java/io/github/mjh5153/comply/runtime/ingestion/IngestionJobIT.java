@@ -1,5 +1,8 @@
 package io.github.mjh5153.comply.runtime.ingestion;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -381,5 +384,36 @@ class IngestionJobIT {
                     assertThat(event.path("consecutive_failures").asInt()).isEqualTo(1);
                     assertThat(event.path("stale").asBoolean()).isTrue();
                 });
+    }
+
+    /**
+     * SEC-12, OBS-03: a check rejected by policy (here a redirect off the allow list) is logged as a security event
+     * that names the check but never the remote-controlled URL, redirect target or failure detail.
+     */
+    @Test
+    @Tag("SEC-12")
+    @Tag("OBS-03")
+    void SEC12_OBS03_aPolicyRejectedCheckIsLoggedAsASecurityEventWithoutAnyRemoteControlledText(
+            CapturedOutput output) throws Exception {
+        upstreams.wireMock().stubFor(get(urlPathEqualTo(UpstreamStubs.NIST_PATH)).atPriority(1)
+                .willReturn(aResponse().withStatus(302).withHeader("Location", "https://evil.example/leak-token-4711")));
+        int from = output.getOut().length();
+
+        assertThat(runJob()).as("POLICY_REJECTED is a recorded outcome").isZero();
+
+        String nist = fixture.nist().value();
+        assertThat(rows(fixture.nist())).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("outcome", "FAILED").containsEntry("failure_class", "POLICY_REJECTED"));
+        assertThat(events(output, from, "fetch_policy_rejected")).singleElement().satisfies(event -> {
+            assertThat(event.path("level").asText()).isEqualTo("WARN");
+            assertThat(event.path("security").asBoolean()).isTrue();
+            assertThat(event.path("source_id").asText()).isEqualTo(nist);
+            assertThat(event.path("request_key").asText()).isEqualTo("catalog");
+            assertThat(event.path("scheduled_date").asText()).isEqualTo(fixture.day().toString());
+        });
+        assertThat(events(output, from, "fetch_policy_rejected").toString() + events(output, from,
+                "source_check_recorded")).doesNotContain("evil.example").doesNotContain("leak-token-4711")
+                .doesNotContain("Location");
+        assertThat(upstreams.lookups()).as("the rejected target was never resolved").doesNotContain("evil.example");
     }
 }

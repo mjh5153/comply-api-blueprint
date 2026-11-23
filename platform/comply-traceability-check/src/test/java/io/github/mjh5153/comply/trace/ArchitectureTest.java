@@ -292,9 +292,43 @@ class ArchitectureTest {
         noClasses().that().resideInAPackage(RUNTIMES)
                 .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
                 .check(classes);
-        // Non-vacuity: the flow these rules protect exists and does call the fetcher port.
-        classes().that().haveFullyQualifiedName(application + ".CheckSource")
-                .should().dependOnClassesThat().haveFullyQualifiedName(application + ".port.SourceFetcher")
+        // Owner-based rules (no parameter lists, so a signature change cannot make them pass silently, and they see
+        // method references such as FetchRequest::of or fetcher::fetch as dependencies too). FetchRequest may be
+        // used only by: ingestion.application (the check flow and the SourceFetcher port), ingestion.domain (where
+        // it is defined) and adapters.fetch (SecureFetcher, which implements the port).
+        noClasses().that().resideOutsideOfPackages(application + "..", ROOT + ".ingestion.domain..",
+                        ROOT + ".adapters.fetch..")
+                .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
                 .check(classes);
+        // SourceFetcher and SecureFetcher may be used only by the same application and adapters.fetch packages, plus
+        // IngestionConfiguration, which wires SecureFetcher as the SourceFetcher bean.
+        noClasses().that().resideOutsideOfPackages(application + "..", ROOT + ".adapters.fetch..")
+                .and().doNotHaveFullyQualifiedName(ROOT + ".runtime.ingestion.IngestionConfiguration")
+                .should().dependOnClassesThat().haveFullyQualifiedName(application + ".port.SourceFetcher")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".adapters.fetch.SecureFetcher")
+                .check(classes);
+        // Inside the application package only the check flow (CheckSource and its inner classes) uses them.
+        noClasses().that().resideInAPackage(application + "..")
+                .and().resideOutsideOfPackage(application + ".port..")
+                .and().haveNameNotMatching(application.replace(".", "\\.") + "\\.CheckSource(\\$.*)?")
+                .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(application + ".port.SourceFetcher")
+                .check(classes);
+        // Non-vacuity: the flow these rules protect exists, calls the fetcher port and builds requests from a
+        // registry definition. If either call is renamed or moved this fails instead of the rules passing on nothing.
+        // The calls live in CheckSource's inner Attempt class, so the whole nest is examined.
+        var checkFlow = classes.stream()
+                .filter(c -> c.getName().matches(application.replace(".", "\\.") + "\\.CheckSource(\\$.*)?"))
+                .toList();
+        org.assertj.core.api.Assertions.assertThat(checkFlow).as("CheckSource and its inner classes").isNotEmpty();
+        org.assertj.core.api.Assertions.assertThat(checkFlow)
+                .as("the check flow calls SourceFetcher.fetch")
+                .anyMatch(c -> c.getMethodCallsFromSelf().stream().anyMatch(call ->
+                        call.getTargetOwner().getName().equals(application + ".port.SourceFetcher")
+                                && call.getName().equals("fetch")));
+        org.assertj.core.api.Assertions.assertThat(checkFlow)
+                .as("the check flow builds requests with FetchRequest.of")
+                .anyMatch(c -> c.getMethodCallsFromSelf().stream().anyMatch(call ->
+                        call.getTargetOwner().getName().equals(fetchRequest) && call.getName().equals("of")));
     }
 }

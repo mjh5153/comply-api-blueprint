@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.ingestion.application.IngestionRun;
 import io.github.mjh5153.comply.ingestion.domain.CheckOutcome;
 import io.github.mjh5153.comply.ingestion.domain.CheckReport;
+import io.github.mjh5153.comply.ingestion.domain.FailureClass;
 import io.github.mjh5153.comply.ingestion.domain.SourceCheck;
 import io.github.mjh5153.comply.shared.domain.SourceId;
 import java.time.Clock;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
  * response body or header; those stay in the database row.
  */
 @Component
-@Implements({"TF-06", "DEC-ACK"})
+@Implements({"TF-06", "DEC-ACK", "SEC-12", "OBS-03"})
 public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
     private static final Logger LOG = LoggerFactory.getLogger(IngestionRunner.class);
     private final IngestionRun run;
@@ -76,6 +77,13 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
                 kv("consecutive_failures", report.consecutiveFailures()), kv("stale", report.stale())};
         if (check.outcome() == CheckOutcome.FAILED) {
             LOG.warn("source check recorded", fields);
+            if (check.failureClass() == FailureClass.POLICY_REJECTED) {
+                // SEC-12: a security event. Names the check only; the URI, redirect target and failure detail are
+                // remote-controlled and stay in the database row.
+                LOG.warn("fetch rejected by policy", kv("event", "fetch_policy_rejected"), kv("security", true),
+                        kv("source_id", check.sourceId().value()), kv("request_key", check.requestKey()),
+                        kv("scheduled_date", check.scheduledDate().toString()));
+            }
         } else {
             LOG.info("source check recorded", fields);
         }
