@@ -126,14 +126,14 @@ Two library modules, three runtimes and one checker (ADR-002). No Redis, vector 
 - Java 17 `instanceof` instead of pattern switches.
 
 ## SEC-19 — secret scan
-The full-history gitleaks result is recorded by the controller after the per-finding ignore commit, from a fresh clone. The controller will append the result here. This task did not run gitleaks.
+Recorded during Phase 2a Task 12 (2026-11-23). Tool: gitleaks v8.28.0, run by the human through the CI image `ghcr.io/gitleaks/gitleaks:v8.28.0` with `--log-opts="--all"` (full history, all refs), with the repository mounted at its real path so the worktree's git pointer resolves. First scan at HEAD 34344de: 20 findings, all false positives (test fixtures and runtime-generated test passwords, Secret Manager name references, CI step and ignore-file lines; no value is quoted). Human decision on 2026-11-23: "Ignore all 20 (Recommended)". The fingerprints were added to `.gitleaksignore` in commit 30ae1fd, and the DEC-CRED credential was not added. Re-scan at HEAD 30ae1fd: 0 findings, full history, all refs. The per-finding list (rule, file:line, commit prefix) is in `P2a-gate.md`, section SEC-19.
 
 ## Rows not verified at this gate
 None. DATA-32 and GCP-12 had no mapped test (Task 13 retagged its tests honestly) and were re-phased to P3 and P5 by human decision on 2026-11-22 (see PROC-01). They stay PLANNED.
 
 ## Known limitations
 - `ready` means the mapped tests pass. It does not mean the requirement is fully covered; several P1+ rows are ready from partial coverage (see the ledger notes on SEC-08, FR-12, SEC-07 and DATA-36).
-- Gitleaks scans run from a worktree read 0 commits (the repository pointer file leads outside the mounted directory), so only fresh-clone or CI scans count.
+- Gitleaks scans run from a worktree read 0 commits (the repository pointer file leads outside the mounted directory), so only fresh-clone or CI scans count. A scan that mounts the whole repository at its real path does read the history (the 2026-11-23 scan did).
 - CI scans more refs than a local clone does.
 - `.gitleaksignore` fingerprints include the commit SHA and break on rebase or squash.
 - The spec worded the tenant source as "the `firebase.tenant` claim" (spec line 594). It was corrected to "field" on 2026-11-22 (Phase 2a Task 0), matching ADR-004.

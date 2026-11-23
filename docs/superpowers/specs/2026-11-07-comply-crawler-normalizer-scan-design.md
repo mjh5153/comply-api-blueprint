@@ -1013,9 +1013,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| FR-01 | P2a | Register approved sources, exact allowed hosts/paths, formats, cadence, ownership, licensing decision, and parser. | 8.1 | T | PLANNED |
-| FR-02 | P2a | Check NIST and eCFR sources daily without downloading unchanged content unnecessarily. | 8.1, 8.2 | T | PLANNED |
-| FR-03 | P2a | Store every changed source artifact and retrieval manifest immutably. | 8.2 | T | PLANNED |
+| FR-01 | P2a | Register approved sources, exact allowed hosts/paths, formats, cadence, ownership, licensing decision, and parser. | 8.1 | T | IMPLEMENTED |
+| FR-02 | P2a | Check NIST and eCFR sources daily without downloading unchanged content unnecessarily. | 8.1, 8.2 | T | IMPLEMENTED |
+| FR-03 | P2a | Store every changed source artifact and retrieval manifest immutably. | 8.2 | T | IMPLEMENTED |
 | FR-04 | P2b | Normalize NIST and HIPAA through separate deterministic adapters. | 8.4 | T | PLANNED |
 | FR-05 | P2b | Validate normalized records against canonical schemas. | 8.4 | T | PLANNED |
 | FR-06 | P3 | Allow AI to propose applicability predicates and explanations using structured output. | 9.4, 9.5 | T | PLANNED |
@@ -1046,10 +1046,10 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| NG-01 | P2a | General-purpose internet crawling. | 8.3 | T | PLANNED |
-| NG-02 | P2a | Crawling arbitrary caller-supplied URLs. | 8.3 | T | PLANNED |
+| NG-01 | P2a | General-purpose internet crawling. | 8.3 | T | IMPLEMENTED |
+| NG-02 | P2a | Crawling arbitrary caller-supplied URLs. | 8.3 | T | IMPLEMENTED |
 | NG-03 | P4 | Crawling regulatory sources during a company scan. | 5.3 | T | PLANNED |
-| NG-04 | P2a | ISO, CIS, CSA, or other license-sensitive corpora. | 8.1 | C | PLANNED |
+| NG-04 | P2a | ISO, CIS, CSA, or other license-sensitive corpora. | 8.1 | C | IMPLEMENTED |
 | NG-05 | P3 | Autonomous publication of AI-generated rules or crosswalks. | 9.4 | T | PLANNED |
 | NG-06 | P1 | A generic agent swarm. | 16 | A:ADR-009 | IMPLEMENTED |
 | NG-07 | P1 | GKE/Kubernetes. | 16 | A:ADR-007 | IMPLEMENTED |
@@ -1067,10 +1067,10 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-03 | P1+ | If no concrete consumer and purpose exists, do not store the field. | 7.1 | T | IMPLEMENTED |
 | DATA-04 | P1+ | If a datum is rebuildable and has no audit or latency requirement, derive it on demand. | 7.3 | P | IMPLEMENTED |
 | DATA-05 | P1 | do not repeat a dozen governance columns on every row. | 7.1 | T | IMPLEMENTED |
-| DATA-06 | P2a | Do not maintain an independently editable database duplicate. | 8.1 | T | PLANNED |
-| DATA-07 | P2a | no raw response body or secret headers. | 8.2 | T | PLANNED |
-| DATA-08 | P2a | object metadata must not become a second mutable record. | 8.2 | T | PLANNED |
-| DATA-09 | P2a | Reuse the identical result key. | 8.2 | T | PLANNED |
+| DATA-06 | P2a | Do not maintain an independently editable database duplicate. | 8.1 | T | IMPLEMENTED |
+| DATA-07 | P2a | no raw response body or secret headers. | 8.2 | T | IMPLEMENTED |
+| DATA-08 | P2a | object metadata must not become a second mutable record. | 8.2 | T | IMPLEMENTED |
+| DATA-09 | P2a | Reuse the identical result key. | 8.2 | T | IMPLEMENTED |
 | DATA-10 | P2b | Draft workflow state is separate from immutable content. | 6.3 | T | PLANNED |
 | DATA-11 | P3 | Never overwrite a published rule. | 6.1, 9.3 | T | PLANNED |
 | DATA-12 | P4 | Collect only facts required by selected rules/scope or a named product use case. | 10.2 | T | PLANNED |
@@ -1121,8 +1121,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ARCH-08 | P1+ | Prefer the smallest design that fully satisfies the vertical slice. | 16 | P | IMPLEMENTED |
 | ARCH-09 | P1 | Do not add GKE, Kubernetes, Redis, a vector database | 16 | A:ADR-007 | IMPLEMENTED |
 | ARCH-10 | P2b | Use source-specific adapters, not one universal legal parser. | 8.4 | T | PLANNED |
-| ARCH-11 | P2a | Prefer official APIs/structured artifacts to HTML crawling. | 8.1 | C | PLANNED |
-| ARCH-12 | P2a | Treat Scheduler and Pub/Sub as at-least-once; use idempotency | 13 | T | PLANNED |
+| ARCH-11 | P2a | Prefer official APIs/structured artifacts to HTML crawling. | 8.1 | C | IMPLEMENTED |
+| ARCH-12 | P2a | Treat Scheduler and Pub/Sub as at-least-once; use idempotency | 13 | T | IMPLEMENTED |
 | ARCH-13 | P3 | Use a deterministic state machine to invoke agents. | 9.4 | T | PLANNED |
 | ARCH-14 | P3 | Use the custom-logic + sequential + review/critique + human-in-the-loop pattern. | 9.4 | A:ADR-009 | PLANNED |
 | ARCH-15 | P3 | Limit iterative refinement to one corrective loop in the MVP | 9.4 | T | PLANNED |
@@ -1143,11 +1143,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
 | GCP-01 | P1 | Managed container, bounded scaling, scale-to-zero capability | 4.3, 15.1 | C | IMPLEMENTED |
-| GCP-02 | P2a | Direct scheduled execution; job retries and checkpointing | 15.1 | C | PLANNED |
+| GCP-02 | P2a | Direct scheduled execution; job retries and checkpointing | 15.1 | C | IMPLEMENTED |
 | GCP-03 | P4 | Durable decoupling and autoscaling; assume at-least-once delivery | 11.4 | C | PLANNED |
 | GCP-04 | P4 | Isolates permanent failures for replay/debugging | 11.4 | C | PLANNED |
 | GCP-05 | P1 | Transactions, constraints, JSONB, audit/query support | 15.1 | C | IMPLEMENTED |
-| GCP-06 | P2a | Immutable content-addressed objects and lifecycle control | 15.1 | C | PLANNED |
+| GCP-06 | P2a | Immutable content-addressed objects and lifecycle control | 15.1 | C | IMPLEMENTED |
 | GCP-07 | P3 | Structured extraction proposals and bounded explanations | 9.4 | C | PLANNED |
 | GCP-08 | P1 | No committed credentials | 15.1 | C | IMPLEMENTED |
 | GCP-09 | P1 | Immutable deployable images | 15.1 | C | IMPLEMENTED |
@@ -1160,23 +1160,23 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| ING-01 | P2a | Each source is code-reviewed configuration plus database state: | 8.1 | T | PLANNED |
-| ING-02 | P2a | Equivalent HIPAA configuration should use the official eCFR Versioner API and restrict retrieval to the approved Title 45 subtree. | 8.1 | T | PLANNED |
+| ING-01 | P2a | Each source is code-reviewed configuration plus database state: | 8.1 | T | IMPLEMENTED |
+| ING-02 | P2a | Equivalent HIPAA configuration should use the official eCFR Versioner API and restrict retrieval to the approved Title 45 subtree. | 8.1 | T | IMPLEMENTED |
 | ING-03 | — | HHS guidance can be added later as a distinct guidance record type; it must not silently become normative law. | 17 | — | DEFERRED(FUT-02: no MVP consumer) |
-| ING-04 | P2a | Load enabled sources due for checking. | 8.2 | T | PLANNED |
-| ING-05 | P2a | Acquire a database advisory lock keyed by `sourceId` and scheduled time. | 8.2 | T | PLANNED |
-| ING-06 | P2a | Validate the configured URI against the static allow-list before resolution and after every redirect. | 8.3 | T | PLANNED |
-| ING-07 | P2a | Reject private, loopback, link-local, metadata, non-HTTPS, and unexpected ports. | 8.3 | T | PLANNED |
-| ING-08 | P2a | Send a descriptive User-Agent and conditional headers | 8.3 | T | PLANNED |
-| ING-09 | P2a | Apply per-host concurrency and rate limits; honor `Retry-After`. | 8.3 | T | PLANNED |
-| ING-10 | P2a | Stream bytes while enforcing compressed/uncompressed size, MIME type, time, and redirect limits. | 8.3 | T | PLANNED |
-| ING-11 | P2a | Compute SHA-256 while streaming. | 8.2 | T | PLANNED |
-| ING-12 | P2a | If the content hash is unchanged, record a successful no-change check and stop. | 8.2 | T | PLANNED |
-| ING-13 | P2a | Write the artifact to a content-addressed GCS key with `ifGenerationMatch=0`. | 8.2 | T | PLANNED |
+| ING-04 | P2a | Load enabled sources due for checking. | 8.2 | T | IMPLEMENTED |
+| ING-05 | P2a | Acquire a database advisory lock keyed by `sourceId` and scheduled time. | 8.2 | T | IMPLEMENTED |
+| ING-06 | P2a | Validate the configured URI against the static allow-list before resolution and after every redirect. | 8.3 | T | IMPLEMENTED |
+| ING-07 | P2a | Reject private, loopback, link-local, metadata, non-HTTPS, and unexpected ports. | 8.3 | T | IMPLEMENTED |
+| ING-08 | P2a | Send a descriptive User-Agent and conditional headers | 8.3 | T | IMPLEMENTED |
+| ING-09 | P2a | Apply per-host concurrency and rate limits; honor `Retry-After`. | 8.3 | T | IMPLEMENTED |
+| ING-10 | P2a | Stream bytes while enforcing compressed/uncompressed size, MIME type, time, and redirect limits. | 8.3 | T | IMPLEMENTED |
+| ING-11 | P2a | Compute SHA-256 while streaming. | 8.2 | T | IMPLEMENTED |
+| ING-12 | P2a | If the content hash is unchanged, record a successful no-change check and stop. | 8.2 | T | IMPLEMENTED |
+| ING-13 | P2a | Write the artifact to a content-addressed GCS key with `ifGenerationMatch=0`. | 8.2 | T | IMPLEMENTED |
 | ING-14 | P2b | Persist a retrieval manifest and enqueue/execute deterministic normalization. | 8.2 | T | PLANNED |
-| ING-15 | P2a | The hash, not retrieval time, is the immutable identity. | 8.2 | T | PLANNED |
-| ING-16 | P2a | source URI + ETag/Last-Modified | 13 | T | PLANNED |
-| ING-17 | P2a | Never store identical content twice | 13 | T | PLANNED |
+| ING-15 | P2a | The hash, not retrieval time, is the immutable identity. | 8.2 | T | IMPLEMENTED |
+| ING-16 | P2a | source URI + ETag/Last-Modified | 13 | T | IMPLEMENTED |
+| ING-17 | P2a | Never store identical content twice | 13 | T | IMPLEMENTED |
 | ING-18 | P2b | content hash + parser version + canonical schema version | 6.5, 13 | T | PLANNED |
 | ING-19 | P3 | Immutable; atomic current-version pointer | 9.3 | T | PLANNED |
 | ING-20 | P4 | Reuse citations and retrieval payloads | 7.3, 13 | T | PLANNED |
@@ -1297,14 +1297,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SEC-06 | P4 | Apply tenant-aware idempotency, concurrency, rate, token, and monthly cost limits. | 11.3 | T | PLANNED |
 | SEC-07 | P1+ | Keep regulatory catalog data shared and company inputs/results tenant-owned. | 10.1 | T | IMPLEMENTED |
 | SEC-08 | P1+ | Test cross-tenant access attempts at repository, service, and API layers. | 10.1 | T | IMPLEMENTED |
-| SEC-09 | P2a | No API accepts an arbitrary crawl URL. | 8.3 | T | PLANNED |
-| SEC-10 | P2a | Source URIs require administrative code/config review. | 8.1 | C | PLANNED |
-| SEC-11 | P2a | Allow-list scheme, host, port, and path. | 8.3 | T | PLANNED |
-| SEC-12 | P2a | Revalidate every redirect. | 8.3 | T | PLANNED |
-| SEC-13 | P2a | Resolve and reject private, loopback, link-local, reserved, and metadata-service addresses. | 8.3 | T | PLANNED |
-| SEC-14 | P2a | Disable automatic credential forwarding. | 8.3 | T | PLANNED |
-| SEC-15 | P2a | Apply response byte, decompression, MIME, redirect, and timeout limits. | 8.3 | T | PLANNED |
-| SEC-16 | P2a | Never render or execute downloaded HTML/JavaScript. | 8.3 | T | PLANNED |
+| SEC-09 | P2a | No API accepts an arbitrary crawl URL. | 8.3 | T | IMPLEMENTED |
+| SEC-10 | P2a | Source URIs require administrative code/config review. | 8.1 | C | IMPLEMENTED |
+| SEC-11 | P2a | Allow-list scheme, host, port, and path. | 8.3 | T | IMPLEMENTED |
+| SEC-12 | P2a | Revalidate every redirect. | 8.3 | T | IMPLEMENTED |
+| SEC-13 | P2a | Resolve and reject private, loopback, link-local, reserved, and metadata-service addresses. | 8.3 | T | IMPLEMENTED |
+| SEC-14 | P2a | Disable automatic credential forwarding. | 8.3 | T | IMPLEMENTED |
+| SEC-15 | P2a | Apply response byte, decompression, MIME, redirect, and timeout limits. | 8.3 | T | IMPLEMENTED |
+| SEC-16 | P2a | Never render or execute downloaded HTML/JavaScript. | 8.3 | T | IMPLEMENTED |
 | SEC-17 | P2b | Harden XML parsers against XXE and entity expansion. | 8.4 | T | PLANNED |
 | SEC-18 | P1 | Remove and rotate the exposed credential candidate before implementation. | 2, 16 | T | IMPLEMENTED |
 | SEC-19 | P1 | Add secret scanning and dependency scanning to CI. | 15.3 | C | IMPLEMENTED |
@@ -1316,14 +1316,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| REL-01 | P2a | Treat Cloud Scheduler and Pub/Sub as at-least-once. | 13 | T | PLANNED |
+| REL-01 | P2a | Treat Cloud Scheduler and Pub/Sub as at-least-once. | 13 | T | IMPLEMENTED |
 | REL-02 | P1+ | Make every handler idempotent using database constraints and stable operation keys. | 13 | T | IMPLEMENTED |
-| REL-03 | P2a | Use exponential backoff with full jitter for transient HTTP, GCP, and Vertex failures. | 8.3, 13 | T | PLANNED |
-| REL-04 | P2a | Respect upstream `Retry-After`. | 8.3 | T | PLANNED |
-| REL-05 | P2a | Retry only classified transient failures. | 8.3, 13 | T | PLANNED |
+| REL-03 | P2a | Use exponential backoff with full jitter for transient HTTP, GCP, and Vertex failures. | 8.3, 13 | T | IMPLEMENTED |
+| REL-04 | P2a | Respect upstream `Retry-After`. | 8.3 | T | IMPLEMENTED |
+| REL-05 | P2a | Retry only classified transient failures. | 8.3, 13 | T | IMPLEMENTED |
 | REL-06 | P4 | Send poison scan commands to a dead-letter topic and expose a controlled replay command. | 11.4 | T | PLANNED |
 | REL-07 | P2b | Checkpoint ingestion by source/content hash/parser version. | 8.2 | T | PLANNED |
-| REL-08 | P2a | Preserve raw input and write outputs separately. | 8.2 | T | PLANNED |
+| REL-08 | P2a | Preserve raw input and write outputs separately. | 8.2 | T | IMPLEMENTED |
 | REL-09 | P1 | Limit scan-worker Cloud Run instances so maximum Hikari connections remain below Cloud SQL capacity. | 13 | C | IMPLEMENTED |
 | REL-10 | P4 | Start with one scan per worker request and bounded internal parallelism. | 11.5 | T | PLANNED |
 | REL-11 | P4 | Enforce default tenant active-scan limit 2 and global active-scan limit 25 through database admission control. | 11.3 | T | PLANNED |
@@ -1337,9 +1337,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-01 | P1 | Use OpenTelemetry and structured JSON logs. | 14 | T | IMPLEMENTED |
 | OBS-02 | P1 | trace_id, tenant_ref, scan_id, source_id, retrieval_id, artifact_hash, | 14 | T | IMPLEMENTED |
 | OBS-03 | P1+ | Do not log raw company context, source documents, credentials, prompts, or model responses by default. | 14 | T | IMPLEMENTED |
-| OBS-04 | P2a | source check success/failure/no-change counts; | 14 | T | PLANNED |
-| OBS-05 | P2a | source freshness and time since last successful check; | 14 | T | PLANNED |
-| OBS-06 | P2a | fetch bytes, latency, retry and rate-limit counts; | 14 | T | PLANNED |
+| OBS-04 | P2a | source check success/failure/no-change counts; | 14 | T | IMPLEMENTED |
+| OBS-05 | P2a | source freshness and time since last successful check; | 14 | T | IMPLEMENTED |
+| OBS-06 | P2a | fetch bytes, latency, retry and rate-limit counts; | 14 | T | IMPLEMENTED |
 | OBS-07 | P2b | normalization validation failures and record counts; | 14 | T | PLANNED |
 | OBS-08 | P3 | draft age and publication lag; | 14 | T | PLANNED |
 | OBS-09 | P4 | scan acceptance/rejection/deduplication counts; | 14 | T | PLANNED |
@@ -1350,8 +1350,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-14 | P3 | Vertex tokens, latency, structured-output failures, and cost; | 14 | T | PLANNED |
 | OBS-15 | P1 | database pool saturation, CPU, memory, restarts; | 14 | C | IMPLEMENTED |
 | OBS-16 | P5 | estimated cost per scan. | 14 | T | PLANNED |
-| OBS-17 | P2a | enabled Tier-1 source exceeds freshness policy; | 14 | C | PLANNED |
-| OBS-18 | P2a | ingestion fails twice consecutively; | 14 | C | PLANNED |
+| OBS-17 | P2a | enabled Tier-1 source exceeds freshness policy; | 14 | C | IMPLEMENTED |
+| OBS-18 | P2a | ingestion fails twice consecutively; | 14 | C | IMPLEMENTED |
 | OBS-19 | P4 | DLQ receives a message; | 14 | C | PLANNED |
 | OBS-20 | P5 | p95 normal scan exceeds 30 seconds for 15 minutes; | 14 | C | PLANNED |
 | OBS-21 | P5 | completion failure exceeds 1% excluding invalid input; | 14 | C | PLANNED |
@@ -1361,7 +1361,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-25 | P1+ | Audit events must be append-only for source changes, rule proposals, validation, approval, publication, scan acceptance, cancellation, and result publication. | 7.2, 12 | T | IMPLEMENTED |
 | OBS-26 | P3 | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | PLANNED |
 | OBS-27 | P3 | Log every agent trust boundary without logging secrets | 14 | T | PLANNED |
-| OBS-28 | P2a | (session decision) | 14 | T | PLANNED |
+| OBS-28 | P2a | (session decision) | 14 | T | IMPLEMENTED |
 
 ### A.17 Testing (source §15 + prompt test requirements)
 
@@ -1382,7 +1382,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TEST-13 | P4 | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | PLANNED |
 | TEST-14 | P4 | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | PLANNED |
 | TEST-15 | P2b | Temporal tests distinguishing source effective/publication time from retrieval and processing time. | 6.1 | T | PLANNED |
-| TEST-16 | P2a | WireMock upstream tests; never depend on live authority availability. | 15.2 | T | PLANNED |
+| TEST-16 | P2a | WireMock upstream tests; never depend on live authority availability. | 15.2 | T | IMPLEMENTED |
 
 ### A.18 AI evaluation (source §15)
 
@@ -1425,8 +1425,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| AC-01 | P2a | NIST and HIPAA source checks are allow-listed, conditional, rate-limited, and idempotent. | 8 | T | PLANNED |
-| AC-02 | P2a | changed raw artifacts and manifests are immutable and content-addressed. | 8.2 | T | PLANNED |
+| AC-01 | P2a | NIST and HIPAA source checks are allow-listed, conditional, rate-limited, and idempotent. | 8 | T | IMPLEMENTED |
+| AC-02 | P2a | changed raw artifacts and manifests are immutable and content-addressed. | 8.2 | T | IMPLEMENTED |
 | AC-03 | P5 | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | PLANNED |
 | AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | PLANNED |
 | AC-05 | P3 | no AI proposal can become published without a recorded human approval. | 9.4 | T | PLANNED |
@@ -1479,7 +1479,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | PRE-03 | P0 | Read repository `AGENTS.md`, README/Readme, build files, tests, CI, Dockerfile, configuration, and current Git status. | 2 | P | IMPLEMENTED |
 | PRE-04 | P1+ | Preserve unrelated user changes. Never use destructive Git commands. | 2 | P | IMPLEMENTED |
 | PRE-05 | P1+ | Do not provision cloud resources or run Terraform apply without explicit approval. | 15.1 | P | IMPLEMENTED |
-| PRE-06 | P2a | Do not crawl live authorities during tests. Use checked-in license-safe fixtures and WireMock. | 15.2 | T | PLANNED |
+| PRE-06 | P2a | Do not crawl live authorities during tests. Use checked-in license-safe fixtures and WireMock. | 15.2 | T | IMPLEMENTED |
 | PROC-01 | P1+ | The approved spec is the product source of truth; the approved plan is the execution source of truth. | 3 | P | IMPLEMENTED |
 | PROC-02 | P1+ | Maintain bidirectional traceability: requirement -> plan task -> failing test -> implementation -> verification evidence. | 3.5 | T | IMPLEMENTED |
 | PROC-03 | P1+ | Maintain a task checklist and decision log. | 16 | P | IMPLEMENTED |
@@ -1506,16 +1506,16 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-IDP | P1 | (session decision) | 10.1 | A:ADR-004 | IMPLEMENTED |
 | DEC-AST | P4 | (session decision) | 6.4 | T | PLANNED |
 | DEC-TRACE | P1 | (session decision) | 3 | T | IMPLEMENTED |
-| DEC-ACK | P2a | (session decision) | 11.2 | T | PLANNED |
-| DEC-TIME | P2a | (session decision) | 6.1, 10.2 | T | PLANNED |
+| DEC-ACK | P2a | (session decision) | 11.2 | T | IMPLEMENTED |
+| DEC-TIME | P2a | (session decision) | 6.1, 10.2 | T | IMPLEMENTED |
 | DEC-RELAY | P4 | (session decision) | 11.4 | T | PLANNED |
 | DEC-RESCAN | — | (session decision) | 17 | — | DEFERRED(FUT-01) |
-| DEC-REGISTRY | P2a | (session decision) | 8.1 | T | PLANNED |
+| DEC-REGISTRY | P2a | (session decision) | 8.1 | T | IMPLEMENTED |
 | DEC-LOCALE | P4 | (session decision) | 7.3, 13 | T | PLANNED |
 | DEC-COMMIT | P0 | (session decision) | 16 | P | IMPLEMENTED |
-| DEC-CRAWL-SCOPE | P2a | (session decision) | 8.3, 16, 17 | T | PLANNED |
+| DEC-CRAWL-SCOPE | P2a | (session decision) | 8.3, 16, 17 | T | IMPLEMENTED |
 | DEC-PLAN-FIXES | P1 | (session decision) | 3.4, 3.5, 5.1, 5.2, 6.1, 14, 15.6, 16 | P | IMPLEMENTED |
-| DEC-P2-SPLIT | P2a | (session decision) | 15.6, 16 | P | PLANNED |
+| DEC-P2-SPLIT | P2a | (session decision) | 15.6, 16 | P | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
