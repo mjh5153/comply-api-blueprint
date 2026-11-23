@@ -1,0 +1,9 @@
+{
+  "content_versions": [
+    {"date": "2026-10-01", "amendment_date": "2026-10-01", "issue_date": "2026-10-01",
+     "identifier": "164.312", "name": "§ 164.312 Technical safeguards.", "part": "164",
+     "substantive": true, "removed": false, "subpart": "C", "title": "45", "type": "section"}
+  ],
+  "meta": {"title": "45", "result_count": 1, "issue_date": {"lte": "2026-11-20"},
+           "latest_amendment_date": "2026-10-01", "latest_issue_date": "2026-10-01"}
+}
