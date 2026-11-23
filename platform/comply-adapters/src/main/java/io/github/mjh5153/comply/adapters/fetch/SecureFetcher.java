@@ -10,10 +10,12 @@ import io.github.mjh5153.comply.ingestion.domain.FetchResult;
 import io.github.mjh5153.comply.ingestion.domain.FetchStats;
 import io.github.mjh5153.comply.ingestion.domain.StagedContent;
 import java.io.EOFException;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.Proxy;
+import java.math.BigInteger;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.file.Path;
@@ -149,8 +151,7 @@ public final class SecureFetcher implements SourceFetcher {
                             + " is not one of " + request.mimeTypes(), status, null);
                 }
                 String declared = response.header("Content-Length");
-                if (declared != null && declared.trim().matches("^[0-9]{1,19}$")
-                        && Long.parseLong(declared.trim()) > limits.maxCompressedBytes()) {
+                if (declaredLengthExceeds(declared, limits.maxCompressedBytes())) {
                     throw failure(FailureClass.LIMIT_EXCEEDED, "declared length " + declared.trim()
                             + " exceeds " + limits.maxCompressedBytes(), status, null);
                 }
@@ -230,12 +231,13 @@ public final class SecureFetcher implements SourceFetcher {
     private StagedContent stage(ResponseBody body, String mediaType, String contentEncoding, int status, Tally tally)
             throws IOException, FetchFailedException {
         String encoding = contentEncoding == null ? "identity" : contentEncoding.trim().toLowerCase(Locale.ROOT);
-        LimitedInputStream compressed = new LimitedInputStream(body.byteStream(), limits.maxCompressedBytes(),
+        TransportWatch transport = new TransportWatch(body.byteStream());
+        LimitedInputStream compressed = new LimitedInputStream(transport, limits.maxCompressedBytes(),
                 "compressed body");
         InputStream decoded;
         switch (encoding) {
             case "identity", "" -> decoded = compressed;
-            case "gzip", "x-gzip" -> decoded = new GZIPInputStream(compressed);
+            case "gzip", "x-gzip" -> decoded = openGzip(compressed, transport);
             default -> throw failure(FailureClass.UPSTREAM_ERROR, "unsupported Content-Encoding " + encoding,
                     status, null);
         }
@@ -245,6 +247,83 @@ public final class SecureFetcher implements SourceFetcher {
             return TempFileStagedContent.stage(tempDir, limited, mediaType, compressed::count);
         } finally {
             tally.compressedBytes = compressed.count();
+        }
+    }
+
+    /** True when a purely numeric Content-Length is over the limit, however large; anything else is unknown. */
+    static boolean declaredLengthExceeds(String declared, long limit) {
+        if (declared == null || !declared.trim().matches("^[0-9]+$")) {
+            return false;
+        }
+        return new BigInteger(declared.trim()).compareTo(BigInteger.valueOf(limit)) > 0;
+    }
+
+    private static InputStream openGzip(InputStream compressed, TransportWatch transport) throws IOException {
+        try {
+            return new DecodingStream(new GZIPInputStream(compressed), transport);
+        } catch (ZipException | EOFException e) {
+            throw DecodingStream.wrap(e, transport);
+        }
+    }
+
+    /** Remembers whether the transport itself failed, so decoder errors can be told apart from dropped connections. */
+    private static final class TransportWatch extends FilterInputStream {
+        private boolean failed;
+
+        TransportWatch(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public int read() throws IOException {
+            try {
+                return super.read();
+            } catch (IOException e) {
+                failed = true;
+                throw e;
+            }
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            try {
+                return super.read(buffer, offset, length);
+            } catch (IOException e) {
+                failed = true;
+                throw e;
+            }
+        }
+    }
+
+    /** Rethrows gzip decoder errors (not transport errors) as {@link MalformedBodyException}. */
+    private static final class DecodingStream extends FilterInputStream {
+        private final TransportWatch transport;
+
+        DecodingStream(InputStream in, TransportWatch transport) {
+            super(in);
+            this.transport = transport;
+        }
+
+        @Override
+        public int read() throws IOException {
+            try {
+                return super.read();
+            } catch (ZipException | EOFException e) {
+                throw wrap(e, transport);
+            }
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            try {
+                return super.read(buffer, offset, length);
+            } catch (ZipException | EOFException e) {
+                throw wrap(e, transport);
+            }
+        }
+
+        static IOException wrap(IOException e, TransportWatch transport) {
+            return transport.failed ? e : new MalformedBodyException("malformed gzip body: " + e.getMessage(), e);
         }
     }
 
@@ -267,7 +346,7 @@ public final class SecureFetcher implements SourceFetcher {
                     || t instanceof SSLHandshakeException) {
                 return FailureClass.POLICY_REJECTED;
             }
-            if (t instanceof ZipException || t instanceof EOFException) {
+            if (t instanceof MalformedBodyException) {
                 return FailureClass.UPSTREAM_ERROR;
             }
         }

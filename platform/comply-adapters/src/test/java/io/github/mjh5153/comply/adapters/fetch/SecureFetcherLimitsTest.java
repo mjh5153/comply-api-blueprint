@@ -10,6 +10,7 @@ import static io.github.mjh5153.comply.adapters.fetch.FetcherFixtures.request;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.http.Fault;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.fetch.testing.TlsUpstreams;
 import io.github.mjh5153.comply.ingestion.domain.FailureClass;
@@ -169,5 +170,26 @@ class SecureFetcherLimitsTest {
                 1024, 4096, 3);
         assertThat(failureOf(fetcher(shortTotal), request("x?part=164")).failureClass())
                 .as("total budget 1 s").isEqualTo(FailureClass.LIMIT_EXCEEDED);
+    }
+
+    @Test
+    @Tag("ING-10")
+    @Tag("SEC-15")
+    void ING10_SEC15_aContentLengthBeyondLongRangeCountsAsOverTheLimit() {
+        // Jetty (WireMock) answers 500 to a Content-Length this large, so the check is exercised directly.
+        assertThat(SecureFetcher.declaredLengthExceeds("9999999999999999999", 1024)).isTrue();
+        assertThat(SecureFetcher.declaredLengthExceeds(" 1025 ", 1024)).isTrue();
+        assertThat(SecureFetcher.declaredLengthExceeds("1024", 1024)).isFalse();
+        assertThat(SecureFetcher.declaredLengthExceeds("junk", 1024)).isFalse();
+        assertThat(SecureFetcher.declaredLengthExceeds(null, 1024)).isFalse();
+    }
+
+    @Test
+    @Tag("ING-10")
+    @Tag("SEC-15")
+    void ING10_SEC15_aConnectionDroppedByTheServerIsTransientNotAMalformedBody() {
+        serve(aResponse().withFault(Fault.EMPTY_RESPONSE));
+        assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).failureClass())
+                .isEqualTo(FailureClass.TRANSIENT);
     }
 }
