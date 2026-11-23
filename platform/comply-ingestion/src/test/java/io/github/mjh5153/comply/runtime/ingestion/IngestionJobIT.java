@@ -387,13 +387,13 @@ class IngestionJobIT {
     }
 
     /**
-     * SEC-12, OBS-03: a check rejected by policy (here a redirect off the allow list) is logged as a security event
+     * OBS-28, OBS-03: a check rejected by policy (here a redirect off the allow list) is logged as a security event
      * that names the check but never the remote-controlled URL, redirect target or failure detail.
      */
     @Test
-    @Tag("SEC-12")
+    @Tag("OBS-28")
     @Tag("OBS-03")
-    void SEC12_OBS03_aPolicyRejectedCheckIsLoggedAsASecurityEventWithoutAnyRemoteControlledText(
+    void OBS28_OBS03_aPolicyRejectedCheckIsLoggedAsASecurityEventWithoutAnyRemoteControlledText(
             CapturedOutput output) throws Exception {
         upstreams.wireMock().stubFor(get(urlPathEqualTo(UpstreamStubs.NIST_PATH)).atPriority(1)
                 .willReturn(aResponse().withStatus(302).withHeader("Location", "https://evil.example/leak-token-4711")));

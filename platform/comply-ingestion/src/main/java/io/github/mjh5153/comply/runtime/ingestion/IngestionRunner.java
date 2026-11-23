@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * response body or header; those stay in the database row.
  */
 @Component
-@Implements({"TF-06", "DEC-ACK", "SEC-12", "OBS-03"})
+@Implements({"TF-06", "DEC-ACK", "OBS-28", "OBS-03"})
 public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
     private static final Logger LOG = LoggerFactory.getLogger(IngestionRunner.class);
     private final IngestionRun run;
@@ -78,7 +78,7 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
         if (check.outcome() == CheckOutcome.FAILED) {
             LOG.warn("source check recorded", fields);
             if (check.failureClass() == FailureClass.POLICY_REJECTED) {
-                // SEC-12: a security event. Names the check only; the URI, redirect target and failure detail are
+                // OBS-28: a security event. Names the check only; the URI, redirect target and failure detail are
                 // remote-controlled and stay in the database row.
                 LOG.warn("fetch rejected by policy", kv("event", "fetch_policy_rejected"), kv("security", true),
                         kv("source_id", check.sourceId().value()), kv("request_key", check.requestKey()),

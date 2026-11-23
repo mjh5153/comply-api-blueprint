@@ -1,4 +1,4 @@
-# implements: OBS-15, OBS-17, OBS-18, SEC-12
+# implements: OBS-15, OBS-17, OBS-18, OBS-28
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -160,7 +160,7 @@ resource "google_monitoring_alert_policy" "source_stale" {
   }
 }
 
-# SEC-12 (human decision 2026-11-23): a fetch rejected by the security policy is a security event (the runner logs
+# OBS-28 (human decision 2026-11-23): a fetch rejected by the security policy is a security event (the runner logs
 # fetch_policy_rejected with security=true) and is alerted on.
 resource "google_monitoring_alert_policy" "fetch_policy_rejected" {
   project               = var.project_id

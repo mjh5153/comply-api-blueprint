@@ -156,6 +156,7 @@ Every P2a row, the task that implements it, its implements location, and the tes
 | DEC-TIME | 6, 8, 9 | `SourceCheck`, `RetrievalManifest`, `JdbcSourceCheckRepository`, `JacksonSourceMetadataReader` | `SourceCheckTest.DECTIME_...` (three), `ManifestJsonTest.DATA07_DECTIME_...`, `JdbcSourceCheckRepositoryIT.DECTIME_...`, `JacksonSourceMetadataReaderTest.DECTIME_...` |
 | AC-01 | 10 | `IngestionRun`, `IngestionRunner` | `IngestionJobIT.AC01_...` |
 | OBS-04, OBS-05, OBS-06 | 10 | `MicrometerIngestionTelemetry` | `IngestionJobIT.OBS04_OBS05_OBS06_...` |
+| OBS-28 | 10, 11 | `IngestionRunner` (`fetch_policy_rejected` security event), `monitoring` module alert | `IngestionJobIT.OBS28_OBS03_...`, `InfraPolicyTest.OBS28_...` (row added by human decision on 2026-11-23: log every fetch POLICY_REJECTED as a security event, no remote-controlled text, and alert on it; the register quote is `(session decision)`) |
 | OBS-17, OBS-18 | 8, 9, 11 | `CheckHistory`, `CheckSource` (stale, streak), `monitoring` module | `CheckHistoryTest.OBS17_OBS18_...`, `JdbcSourceCheckRepositoryIT.OBS17_OBS18_...`, `CheckSourceTest.OBS17_OBS18_...`, `InfraPolicyTest.OBS17_OBS18_...` |
 | TEST-16, PRE-06 | 10 | `TlsUpstreams` (local-only upstreams) | `LiveHostIsolationTest.TEST16_PRE06_...` |
 | DEC-P2-SPLIT | 12 | `docs/superpowers/evidence/P2a-gate.md` | evidence mention (P) |
@@ -8826,7 +8827,7 @@ Deviations, each with its decision (log: `.superpowers/sdd/2026-11-07-comply-cra
 
 - [ ] **Step 5: Mark the ready P2a rows implemented**
 
-In the umbrella spec register, change the Status column from `PLANNED` to `IMPLEMENTED` for every P2a row that Step 2 reported `ready`, and for DEC-P2-SPLIT now that Step 4 names it. Change only that column, one row per ID, for exactly the 56 P2a IDs: FR-01, ING-01, ING-02, SEC-10, DATA-06, ARCH-11, NG-04, DEC-REGISTRY, ING-06, ING-07, ING-08, ING-09, ING-10, ING-11, SEC-09, SEC-11, SEC-12, SEC-13, SEC-14, SEC-15, SEC-16, NG-01, NG-02, DEC-CRAWL-SCOPE, REL-03, REL-04, REL-05, FR-03, ING-13, ING-15, ING-16, ING-17, DATA-07, DATA-08, DATA-09, GCP-06, REL-08, AC-02, FR-02, ING-04, ING-05, ING-12, REL-01, ARCH-12, GCP-02, DEC-ACK, DEC-TIME, AC-01, OBS-04, OBS-05, OBS-06, OBS-17, OBS-18, TEST-16, PRE-06, DEC-P2-SPLIT.
+In the umbrella spec register, change the Status column from `PLANNED` to `IMPLEMENTED` for every P2a row that Step 2 reported `ready`, and for DEC-P2-SPLIT now that Step 4 names it. Change only that column, one row per ID, for exactly the 57 P2a IDs (OBS-28 added by human decision on 2026-11-23): FR-01, ING-01, ING-02, SEC-10, DATA-06, ARCH-11, NG-04, DEC-REGISTRY, ING-06, ING-07, ING-08, ING-09, ING-10, ING-11, SEC-09, SEC-11, SEC-12, SEC-13, SEC-14, SEC-15, SEC-16, NG-01, NG-02, DEC-CRAWL-SCOPE, REL-03, REL-04, REL-05, FR-03, ING-13, ING-15, ING-16, ING-17, DATA-07, DATA-08, DATA-09, GCP-06, REL-08, AC-02, FR-02, ING-04, ING-05, ING-12, REL-01, ARCH-12, GCP-02, DEC-ACK, DEC-TIME, AC-01, OBS-04, OBS-05, OBS-06, OBS-17, OBS-18, OBS-28, TEST-16, PRE-06, DEC-P2-SPLIT.
 
 Check: `grep -c "| P2a | .* | IMPLEMENTED |$" /Users/mickeyjoelhess/projects/comply-api-blueprint/.claude/worktrees/comply-crawler-normalizer-scan/docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
 Expected: `56`.

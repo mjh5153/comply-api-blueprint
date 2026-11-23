@@ -211,6 +211,8 @@ class InfraPolicyTest {
         assertSetting(block(module("comply-stack"), "module \"raw_bucket\""), "writer_email",
                 "module.iam.emails[\"ingestion\"]");
         assertThat(module("project-services")).contains("\"storage.googleapis.com\"");
+        assertThat(module("iam")).doesNotContain("roles/storage.");
+        assertSetting(bucket, "member", "\"serviceAccount:${var.writer_email}\"");
     }
 
     @Test
@@ -222,6 +224,13 @@ class InfraPolicyTest {
         String ingestion = block(stack, "module \"ingestion_job\"");
         String trigger = block(stack, "module \"ingestion_schedule\"");
 
+        assertSetting(job, "egress", "\"PRIVATE_RANGES_ONLY\"");
+        assertThat(allTerraform()).doesNotContain("google_compute_router_nat", "google_compute_firewall",
+                "ALL_TRAFFIC");
+        assertThat(block(job, "variable \"image\"")).containsPattern(
+                "(?m)^\\s*condition\\s*=\\s*can\\(regex\\(\"@sha256:\\[0-9a-f\\]\\{64\\}\\$\", var\\.image\\)\\)\\s*$");
+        assertThat(schedule).contains("resource \"google_cloud_run_v2_job_iam_member\"");
+        assertSetting(schedule, "name", "var.job_name");
         assertSetting(job, "task_count", "1");
         assertSetting(job, "parallelism", String.valueOf(INGESTION_PARALLELISM));
         assertSetting(job, "max_retries", "3");
@@ -271,8 +280,8 @@ class InfraPolicyTest {
 
     /** Human decision 2026-11-23: a policy rejection is a security event and raises an alert. */
     @Test
-    @Tag("SEC-12")
-    void SEC12_aFetchRejectedByPolicyRaisesASecurityAlert() throws IOException {
+    @Tag("OBS-28")
+    void OBS28_aFetchRejectedByPolicyRaisesASecurityAlert() throws IOException {
         String monitoring = module("monitoring");
         String rejected = block(monitoring,
                 "resource \"google_monitoring_alert_policy\" \"fetch_policy_rejected\"");
