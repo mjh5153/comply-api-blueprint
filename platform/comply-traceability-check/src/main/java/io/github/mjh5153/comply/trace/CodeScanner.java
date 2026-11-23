@@ -16,6 +16,9 @@ import java.util.stream.Stream;
 /** Finds @Implements annotations and "implements:" comments; returns ID -> [path:line]. */
 public final class CodeScanner {
     private static final Pattern ANNOTATION = Pattern.compile("@Implements\\(\\s*\\{?([^)}]*)\\}?\\s*\\)");
+    private static final Pattern ANNOTATION_START = Pattern.compile("@Implements\\(");
+    /** An annotation that has not closed after this many lines is reported, never dropped. */
+    private static final int MAX_ANNOTATION_LINES = 20;
     private static final Pattern COMMENT = Pattern.compile("(?:--|#|<!--)\\s*implements:\\s*"
                     + "([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*(?:\\s*,\\s*[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)*)");
     private static final Pattern QUOTED = Pattern.compile("\"([^\"]+)\"");
@@ -61,7 +64,11 @@ public final class CodeScanner {
         for (int i = 0; i < lines.size(); i++) {
             List<String> ids = new ArrayList<>();
             if (java) {
-                Matcher a = ANNOTATION.matcher(lines.get(i));
+                String text = lines.get(i);
+                if (ANNOTATION_START.matcher(text).find() && !ANNOTATION.matcher(text).find()) {
+                    text = joinOpenAnnotation(relative, lines, i);
+                }
+                Matcher a = ANNOTATION.matcher(text);
                 while (a.find()) {
                     Matcher q = QUOTED.matcher(a.group(1));
                     while (q.find()) {
@@ -82,5 +89,19 @@ public final class CodeScanner {
                 locations.computeIfAbsent(id, k -> new ArrayList<>()).add(relative + ":" + (i + 1));
             }
         }
+    }
+
+    /** Joins the lines of an annotation that opens on line {@code start} until it closes; fails if it never does. */
+    private static String joinOpenAnnotation(String relative, List<String> lines, int start) {
+        StringBuilder joined = new StringBuilder(lines.get(start));
+        int last = Math.min(lines.size(), start + MAX_ANNOTATION_LINES);
+        for (int j = start + 1; j < last; j++) {
+            joined.append(' ').append(lines.get(j));
+            if (ANNOTATION.matcher(joined).find()) {
+                return joined.toString();
+            }
+        }
+        throw new IllegalStateException(relative + ":" + (start + 1)
+                + ": annotation does not close within " + MAX_ANNOTATION_LINES + " lines");
     }
 }
