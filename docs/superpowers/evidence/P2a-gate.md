@@ -56,6 +56,8 @@ Re-scan at HEAD 30ae1fd: 0 findings, full history, all refs.
 - Identical bytes from two requests share one artifact key; each request still gets its own row.
 - The absence alert (no completed run for 84600 s) is silent until the first completed run, because a metric-absence condition has no time series before then (Task 11 review, noted in the runbook). After the first deployment, confirm one run completed.
 - Application logs carry `level`, not `severity`, so Cloud Logging shows them as DEFAULT severity (Task 11 review finding; a mapping in `logback-json.xml` is not done).
+- Final review M-2 (before first deployment): the run log is written at run end only, and the job timeout (1800 s) is below the worst case (2100 s), so a task killed at its timeout loses its log entries.
+- Final review M-3 (before first deployment): no alert on `source_check_unrecorded`.
 - The `.terraform.lock.hcl` changes in `infra/terraform/env/dev` and `env/prod` are left uncommitted pending a human decision.
 
 ## Still open (human-owned)
