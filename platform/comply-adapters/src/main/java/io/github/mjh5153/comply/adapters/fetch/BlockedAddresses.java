@@ -43,6 +43,9 @@ public final class BlockedAddresses {
             cidr("::", 128), cidr("::1", 128), cidr("fe80::", 10), cidr("fec0::", 10), cidr("fc00::", 7),
             cidr("ff00::", 8));
     private static final Cidr V4_COMPATIBLE = cidr("::", 96);
+    // Built from bytes: InetAddress.getByName("::ffff:0:0") would return a 4-byte IPv4 address.
+    private static final Cidr V4_MAPPED = new Cidr(new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff,
+            0, 0, 0, 0}, 96);
     private static final Cidr NAT64 = cidr("64:ff9b::", 96);
     private static final Cidr SIX_TO_FOUR = cidr("2002::", 16);
 
@@ -57,7 +60,7 @@ public final class BlockedAddresses {
             }
         }
         if (address instanceof Inet6Address) {
-            if (V4_COMPATIBLE.contains(bytes) || NAT64.contains(bytes)) {
+            if (V4_COMPATIBLE.contains(bytes) || V4_MAPPED.contains(bytes) || NAT64.contains(bytes)) {
                 return isBlocked(v4(Arrays.copyOfRange(bytes, 12, 16)));
             }
             if (SIX_TO_FOUR.contains(bytes)) {

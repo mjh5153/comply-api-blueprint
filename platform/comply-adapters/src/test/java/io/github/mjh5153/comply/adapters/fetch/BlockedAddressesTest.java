@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.List;
 import okhttp3.Dns;
@@ -12,6 +13,19 @@ import org.junit.jupiter.api.Test;
 
 @Implements({"ING-07", "SEC-13"})
 class BlockedAddressesTest {
+
+    private static InetAddress mapped(int a, int b, int c, int d) throws Exception {
+        byte[] bytes = new byte[16];
+        bytes[10] = (byte) 0xff;
+        bytes[11] = (byte) 0xff;
+        bytes[12] = (byte) a;
+        bytes[13] = (byte) b;
+        bytes[14] = (byte) c;
+        bytes[15] = (byte) d;
+        InetAddress address = Inet6Address.getByAddress("www.ecfr.gov", bytes, -1);
+        assertThat(address).isInstanceOf(Inet6Address.class);
+        return address;
+    }
 
     @Test
     @Tag("ING-07")
@@ -28,6 +42,11 @@ class BlockedAddressesTest {
                 "2606:4700:4700::1111", "64:ff9b::808:808")) {
             assertThat(BlockedAddresses.isBlocked(InetAddress.getByName(allowed))).as(allowed).isFalse();
         }
+        // InetAddress.getByName turns ::ffff:a.b.c.d into an Inet4Address; a resolver can still hand back the
+        // Inet6Address form, so build it directly.
+        assertThat(BlockedAddresses.isBlocked(mapped(0xa9, 0xfe, 0xa9, 0xfe))).as("::ffff:a9fe:a9fe").isTrue();
+        assertThat(BlockedAddresses.isBlocked(mapped(0x7f, 0x00, 0x00, 0x01))).as("::ffff:7f00:1").isTrue();
+        assertThat(BlockedAddresses.isBlocked(mapped(0xcb, 0x00, 0x71, 0x0a))).as("::ffff:cb00:710a").isFalse();
         for (String name : List.of("localhost", "LOCALHOST.", "x.localhost", "metadata.google.internal",
                 "anything.internal")) {
             assertThat(BlockedAddresses.isBlockedName(name)).as(name).isTrue();
