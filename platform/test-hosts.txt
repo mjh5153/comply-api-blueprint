@@ -1,0 +1,4 @@
+# Hosts file for every test JVM (-Djdk.net.hosts.file in the parent pom): only localhost resolves, so a test
+# that slips past the TlsUpstreams stub cannot resolve, and so cannot reach, a real registry host.
+# localhost stays because Testcontainers, WireMock and the Postgres/fake-gcs ITs connect through it.
+127.0.0.1 localhost

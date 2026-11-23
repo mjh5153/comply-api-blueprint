@@ -38,6 +38,8 @@
         <wiremock.version>3.13.2</wiremock.version>
         <google-cloud-libraries-bom.version>26.94.0</google-cloud-libraries-bom.version>
         <comply.phase>P1</comply.phase>
+        <!-- Read by surefire and failsafe. Test JVMs resolve only localhost; see test-hosts.txt. -->
+        <argLine>-Djdk.net.hosts.file=${project.basedir}/../test-hosts.txt</argLine>
         <comply.gate>false</comply.gate>
     </properties>
 
