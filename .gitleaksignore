@@ -28,3 +28,39 @@
 03fa35e674f7adbf6937c5e38ec74ab19446409f:SPRING_INTERVIEW_QUESTIONS.md:property-password-literal:1433
 5db1024fa8f0325d6ffba26887dd2b98ae26d2a9:src/main/java/com/init_spring_bean_mvn/demo/persistence/JavaDatabaseConnections.java:property-password-literal:49
 d1d5db73d30f8e7058752df16bb0e15eebfc2cf6:bootstrap.sh:property-password-literal:16
+
+# Phase 2a: IngestionJobIT builds a JDBC URL from the Testcontainers-generated password (no literal). Human decision 2026-11-23.
+84980421863e881922f6902892f354af2208fe19:platform/comply-ingestion/src/test/java/io/github/mjh5153/comply/runtime/ingestion/IngestionJobIT.java:property-password-literal:152
+de69698077a55b7cacd85d3f07e244ba969937b9:platform/comply-ingestion/src/test/java/io/github/mjh5153/comply/runtime/ingestion/IngestionJobIT.java:property-password-literal:69
+
+# CI: the step that runs gitleaks itself. Human decision 2026-11-23.
+141ec7ac6b39cf2b6332ada7b904d9b95e79b8cb:.github/workflows/ci.yml:property-password-literal:55
+
+# Phase 1: RepositoryHygieneTest plants fake secrets on purpose to prove the hygiene check catches them. Human decision 2026-11-23.
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:60
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:62
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:73
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:74
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:75
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:77
+826321e041644504fa242571d18b6cd4d2802e1c:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/RepositoryHygieneTest.java:property-password-literal:78
+
+# Phase 1: Terraform Secret Manager name/id references, not values. Human decision 2026-11-23.
+f0262bdb9475bccccd97adc9e9d5f9326db7a341:infra/terraform/modules/cloudrun-service/main.tf:property-password-literal:117
+f0262bdb9475bccccd97adc9e9d5f9326db7a341:infra/terraform/modules/secrets/main.tf:property-password-literal:24
+
+# Phase 1: hygiene allowlist lines that describe the Terraform references above. Human decision 2026-11-23.
+f0262bdb9475bccccd97adc9e9d5f9326db7a341:platform/comply-traceability-check/src/test/resources/hygiene-allowlist.txt:property-password-literal:5
+f0262bdb9475bccccd97adc9e9d5f9326db7a341:platform/comply-traceability-check/src/test/resources/hygiene-allowlist.txt:property-password-literal:6
+
+# Phase 1: test marker strings that prove raw input and tokens are never logged. Human decision 2026-11-23.
+977255f8ca75a3cb6898a1787791fe42eb601b94:platform/comply-api/src/test/java/io/github/mjh5153/comply/runtime/api/TomcatRawInputLoggingIT.java:generic-api-key:52
+4d26b5f97aa6cc63b142244b0fe5580520d9d148:platform/comply-api/src/test/java/io/github/mjh5153/comply/runtime/api/ObservabilityIT.java:generic-api-key:195
+
+# Phase 1: test database passwords generated at runtime (UUID). Human decision 2026-11-23.
+9456f5825f957ef79f6c44a849fe6b0c50964311:platform/comply-adapters/src/test/java/io/github/mjh5153/comply/adapters/jdbc/testing/PostgresTestDatabase.java:property-password-literal:40
+53a0571a31ab22bb08524dc2cfea794e1a75459a:platform/comply-adapters/src/test/java/io/github/mjh5153/comply/adapters/jdbc/testing/PostgresTestDatabase.java:property-password-literal:61
+
+# This file: fingerprint lines for two ignored prototype documents. Human decision 2026-11-23.
+49a79e65ba89f8ff9ad8995dab8c789cca7309f9:.gitleaksignore:property-password-literal:26
+49a79e65ba89f8ff9ad8995dab8c789cca7309f9:.gitleaksignore:property-password-literal:28
