@@ -79,4 +79,13 @@ class SourceCheckTest {
                 "line one\nline two " + "x".repeat(1000), 500, 1, REGISTRY, AT, AT, AT);
         assertThat(longDetail.failureDetail()).hasSize(500).doesNotContain("\n");
     }
+
+    @Test
+    @Tag("DEC-TIME")
+    void DECTIME_aFailureDetailHasNoNulOrOtherNonPrintableCharacterAndFitsTheColumn() {
+        SourceCheck dirty = SourceCheck.failed(SOURCE, "catalog", DAY, URI_164, FailureClass.UPSTREAM_ERROR,
+                "bad\u0000value\u0085\u2028caf\u00e9\ud800" + "x".repeat(900), 200, 1, REGISTRY, AT, AT, AT);
+
+        assertThat(dirty.failureDetail()).hasSize(500).matches("[\\x20-\\x7E]+");
+    }
 }

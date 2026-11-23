@@ -36,8 +36,10 @@ import java.util.Optional;
 
 /**
  * One request of one source on one scheduled date (P2a spec §4, steps 3 to 6). Every path ends in exactly one
- * recorded outcome; fetch and store failures become FAILED rows with their class, and only a failure to record
- * escapes as an exception (DEC-ACK).
+ * recorded outcome. A fetch, store or manifest failure becomes a FAILED row with its class, and so does any other
+ * RuntimeException raised while fetching or storing: its row names only the exception class, never its message
+ * (STORAGE_ERROR when it came from the store phase, otherwise UPSTREAM_ERROR). Only a failure to read the last
+ * stored check or to record the outcome escapes as an exception (DEC-ACK).
  */
 @Implements({"FR-02", "FR-03", "ING-04", "ING-12", "ING-16", "REL-08", "OBS-17", "OBS-18"})
 public final class CheckSource {
@@ -83,6 +85,7 @@ public final class CheckSource {
         private URI uri;
         private FetchStats stats = FetchStats.none();
         private int contentAttempts;
+        private boolean storing;
 
         Attempt(SourceDefinition source, SourceRequest request, LocalDate day, RecordedInstant startedAt,
                 Optional<StoredCheck> last) {
@@ -108,6 +111,9 @@ public final class CheckSource {
             } catch (IOException e) {
                 return failed(FailureClass.UPSTREAM_ERROR, "unreadable response: " + e.getClass().getSimpleName(),
                         null, Math.max(1, contentAttempts));
+            } catch (RuntimeException e) {
+                return failed(storing ? FailureClass.STORAGE_ERROR : FailureClass.UPSTREAM_ERROR,
+                        e.getClass().getSimpleName(), null, Math.max(1, contentAttempts));
             }
         }
 
@@ -162,6 +168,7 @@ public final class CheckSource {
                             startedAt, now());
                 }
                 ArtifactKey key = new ArtifactKey(source.authority(), source.sourceId(), sha256);
+                storing = true;
                 store.putArtifact(key, result.content());
                 store.putManifest(key, RetrievalManifest.of(source.sourceId(), request.key(), uri, result,
                         retrievedAt, stated, registryHash, FETCHER_VERSION));

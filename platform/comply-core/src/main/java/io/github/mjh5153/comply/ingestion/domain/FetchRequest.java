@@ -20,18 +20,13 @@ public record FetchRequest(URI uri, AllowRule allow, List<String> mimeTypes, int
         if (maxRequestsPerMinute < 1 || maxRequestsPerMinute > 600) {
             throw new IllegalArgumentException("maxRequestsPerMinute must be between 1 and 600");
         }
-        requireHeaderValue("etag", etag);
-        requireHeaderValue("lastModified", lastModified);
+        // A stored validator that is no longer sendable is dropped, never sent (ING-16).
+        etag = ValidatorValue.orNull(etag);
+        lastModified = ValidatorValue.orNull(lastModified);
     }
 
     public static FetchRequest of(SourceDefinition source, URI uri, String etag, String lastModified) {
         return new FetchRequest(uri, source.allow(), source.mimeTypes(), source.maxRequestsPerMinute(), etag,
                 lastModified);
-    }
-
-    private static void requireHeaderValue(String field, String value) {
-        if (value != null && (value.length() > 512 || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)) {
-            throw new IllegalArgumentException(field + " must be a single header line of at most 512 characters");
-        }
     }
 }

@@ -72,4 +72,24 @@ class IngestionRunTest {
         assertThat(result.reports()).extracting(r -> r.check().sourceId()).containsExactly(Sources.nist().sourceId());
         assertThat(lock.held).isEmpty();
     }
+
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_aRuntimeExceptionForOneRequestIsRecordedFailedAndTheSourcesLaterRequestsStillRun() {
+        FakeFetcher partly = new FakeFetcher()
+                .throwsRuntime(Sources.VERSIONS_162, new IllegalStateException("boom"))
+                .ok(Sources.VERSIONS_164, "2026-10-01", "application/json", null)
+                .ok(Sources.full164("2026-10-01"), "<part/>", "application/xml", null);
+        IngestionRun partlyRun = new IngestionRun(SourceRegistry.of(List.of(Sources.ecfrTwoParts())),
+                new CheckSource(partly, new FakeStore(), checks, new FakeMetadata(), CLOCK, Sources.REGISTRY),
+                checks, lock, (source, report) -> telemetry.add(report));
+
+        IngestionRun.Result result = partlyRun.run(DAY);
+
+        assertThat(result.allRecorded()).isTrue();
+        assertThat(result.reports()).extracting(r -> r.check().requestKey() + ":" + r.check().outcome())
+                .containsExactly("part-162:FAILED", "part-164:CHANGED_STORED");
+        assertThat(telemetry).hasSize(2);
+        assertThat(lock.held).as("the lock is released").isEmpty();
+    }
 }

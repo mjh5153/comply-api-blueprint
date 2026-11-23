@@ -192,4 +192,43 @@ class SecureFetcherLimitsTest {
         assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).failureClass())
                 .isEqualTo(FailureClass.TRANSIENT);
     }
+
+    @Test
+    @Tag("ING-10")
+    @Tag("SEC-15")
+    void ING10_SEC15_anOutOfRangeStatusIsAnUpstreamErrorWithoutAnHttpStatus() {
+        serve(aResponse().withStatus(999));
+
+        var failure = failureOf(fetcher(FetchLimits.production()), request("x?part=164"));
+
+        assertThat(failure.failureClass()).isEqualTo(FailureClass.UPSTREAM_ERROR);
+        assertThat(failure.httpStatus()).isNull();
+        assertThat(failure.getMessage()).isEqualTo("HTTP status out of range");
+    }
+
+    @Test
+    @Tag("ING-10")
+    @Tag("SEC-15")
+    void ING10_SEC15_failureDetailsNameOnlyFixedReasonsNeverHeaderValuesOrRedirectTargets() throws Exception {
+        String hostile = "HOSTILE-7f3a";
+        serve(aResponse().withStatus(200).withHeader("Content-Type", "text/" + hostile).withBody("x"));
+        assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).getMessage())
+                .isEqualTo("Content-Type not allowed");
+
+        upstreams.reset();
+        serve(xml().withHeader("Content-Encoding", hostile).withBody("x"));
+        assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).getMessage())
+                .isEqualTo("unsupported Content-Encoding");
+
+        upstreams.reset();
+        serve(aResponse().withStatus(302).withHeader("Location", "https://evil.example/" + hostile));
+        assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).getMessage())
+                .doesNotContain(hostile).doesNotContain("evil.example")
+                .isEqualTo("target not permitted by the allow rule");
+
+        upstreams.reset();
+        serve(aResponse().withStatus(302).withHeader("Location", "http://[" + hostile + "/"));
+        assertThat(failureOf(fetcher(FetchLimits.production()), request("x?part=164")).getMessage())
+                .doesNotContain(hostile);
+    }
 }

@@ -10,6 +10,8 @@ public record FetchResult(int httpStatus, URI finalUri, String etag, String last
     public FetchResult {
         Objects.requireNonNull(finalUri, "finalUri");
         Objects.requireNonNull(stats, "stats");
+        etag = ValidatorValue.orNull(etag);
+        lastModified = ValidatorValue.orNull(lastModified);
         if (httpStatus == 200 && content == null) {
             throw new IllegalArgumentException("a 200 result needs content");
         }

@@ -168,17 +168,19 @@ public final class SecureFetcher implements SourceFetcher {
                 if (status != 200) {
                     tally.retryAfter = RetryPolicy.parseRetryAfter(response.header("Retry-After"), clock.instant())
                             .orElse(null);
+                    if (status < 100 || status > 599) {
+                        throw failure(FailureClass.UPSTREAM_ERROR, "HTTP status out of range", null, null);
+                    }
                     throw failure(FailureClassifier.forStatus(status), "HTTP " + status, status, null);
                 }
                 String mediaType = mediaType(response.header("Content-Type"));
                 if (mediaType == null || !request.mimeTypes().contains(mediaType)) {
-                    throw failure(FailureClass.LIMIT_EXCEEDED, "content type " + mediaType
-                            + " is not one of " + request.mimeTypes(), status, null);
+                    throw failure(FailureClass.LIMIT_EXCEEDED, "Content-Type not allowed", status, null);
                 }
                 String declared = response.header("Content-Length");
                 if (declaredLengthExceeds(declared, limits.maxCompressedBytes())) {
-                    throw failure(FailureClass.LIMIT_EXCEEDED, "declared length " + declared.trim()
-                            + " exceeds " + limits.maxCompressedBytes(), status, null);
+                    throw failure(FailureClass.LIMIT_EXCEEDED, "declared Content-Length exceeds the limit", status,
+                            null);
                 }
                 StagedContent content = stage(response.body(), mediaType, response.header("Content-Encoding"),
                         status, tally);
@@ -186,7 +188,7 @@ public final class SecureFetcher implements SourceFetcher {
                         FetchStats.none());
             } catch (IOException e) {
                 boolean pastDeadline = !clock.instant().isBefore(deadline);
-                throw failure(classify(e, pastDeadline), e.getClass().getSimpleName() + ": " + e.getMessage(), null,
+                throw failure(classify(e, pastDeadline), e.getClass().getSimpleName(), null,
                         e);
             }
         }
@@ -203,15 +205,15 @@ public final class SecureFetcher implements SourceFetcher {
             throw failure(FailureClass.POLICY_REJECTED, "IP literal hosts are not allowed", null, null);
         }
         if (!request.allow().permits(uri)) {
-            throw failure(FailureClass.POLICY_REJECTED, "not permitted by the allow rule: " + uri, null, null);
+            throw failure(FailureClass.POLICY_REJECTED, "target not permitted by the allow rule", null, null);
         }
         HttpUrl url = HttpUrl.parse(uri.toString());
         if (url == null) {
-            throw failure(FailureClass.POLICY_REJECTED, "not a valid HTTP URL: " + uri, null, null);
+            throw failure(FailureClass.POLICY_REJECTED, "target is not a valid HTTP URL", null, null);
         }
         URI sent = url.uri();
         if (!request.allow().permits(sent)) {
-            throw failure(FailureClass.POLICY_REJECTED, "not permitted by the allow rule once normalized: " + sent,
+            throw failure(FailureClass.POLICY_REJECTED, "target not permitted by the allow rule once normalized",
                     null, null);
         }
         return url;
@@ -263,8 +265,7 @@ public final class SecureFetcher implements SourceFetcher {
         switch (encoding) {
             case "identity", "" -> decoded = compressed;
             case "gzip", "x-gzip" -> decoded = openGzip(compressed, transport);
-            default -> throw failure(FailureClass.UPSTREAM_ERROR, "unsupported Content-Encoding " + encoding,
-                    status, null);
+            default -> throw failure(FailureClass.UPSTREAM_ERROR, "unsupported Content-Encoding", status, null);
         }
         LimitedInputStream limited = new LimitedInputStream(decoded, limits.maxDecompressedBytes(),
                 "decompressed body");

@@ -14,9 +14,13 @@ import java.util.Optional;
 final class FakeStore implements RawArtifactStore {
     final Map<String, Object> objects = new LinkedHashMap<>();
     boolean failManifestWrites;
+    RuntimeException failArtifactWritesWith;
 
     @Override
     public StoreWrite putArtifact(ArtifactKey key, StagedContent content) {
+        if (failArtifactWritesWith != null) {
+            throw failArtifactWritesWith;
+        }
         return objects.putIfAbsent(key.artifactName(), content.sha256()) == null
                 ? StoreWrite.CREATED : StoreWrite.ALREADY_PRESENT;
     }

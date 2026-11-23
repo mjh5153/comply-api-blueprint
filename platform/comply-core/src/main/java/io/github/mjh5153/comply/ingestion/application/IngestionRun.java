@@ -17,8 +17,9 @@ import java.util.Optional;
 
 /**
  * One run for one scheduled date: every enabled source with a due request, one source at a time, each under its
- * advisory lock (ING-04, ING-05). A source locked by another run is skipped and left to that run. A source whose
- * outcome could not be recorded marks the run as failed, and the remaining sources still run (DEC-ACK).
+ * advisory lock (ING-04, ING-05). A source locked by another run is skipped and left to that run. A request whose
+ * outcome could not be recorded marks the run as failed; the source's other requests and the remaining sources
+ * still run (DEC-ACK).
  */
 @Implements({"ING-04", "ING-05", "REL-01", "ARCH-12", "DEC-ACK", "AC-01"})
 public final class IngestionRun {
@@ -68,10 +69,15 @@ public final class IngestionRun {
                     // Re-read under the lock: another run may have finished this source in between.
                     for (SourceRequest request : due(source, scheduledDate)) {
                         current = source.sourceId().value() + "/" + request.key();
-                        checkSource.check(source, request, scheduledDate).ifPresent(report -> {
-                            reports.add(report);
-                            telemetry.recorded(source, report);
-                        });
+                        try {
+                            checkSource.check(source, request, scheduledDate).ifPresent(report -> {
+                                reports.add(report);
+                                telemetry.recorded(source, report);
+                            });
+                        } catch (RuntimeException e) {
+                            // Each request fails alone: only a failure to read or record lands here (DEC-ACK).
+                            unrecorded.add(current);
+                        }
                     }
                 }
             } catch (RuntimeException e) {

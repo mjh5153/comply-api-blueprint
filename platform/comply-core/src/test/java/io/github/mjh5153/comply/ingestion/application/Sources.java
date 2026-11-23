@@ -43,4 +43,23 @@ final class Sources {
                 List.of(new SourceRequest("part-164", RequestKind.ECFR_VERSIONED, VERSIONS_164,
                         "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=164")));
     }
+
+    static final URI VERSIONS_162 =
+            URI.create("https://www.ecfr.gov/api/versioner/v1/versions/title-45.json?part=162");
+
+    static URI full162(String date) {
+        return URI.create("https://www.ecfr.gov/api/versioner/v1/full/" + date + "/title-45.xml?part=162");
+    }
+
+    /** The eCFR source with two parts, so one request can fail while a later one still runs. */
+    static SourceDefinition ecfrTwoParts() {
+        return new SourceDefinition(SourceId.of("ecfr-title45-hipaa"), "ecfr", true, "platform-team",
+                Duration.ofDays(1), Duration.ofDays(2), License.PUBLIC_DOMAIN_US_GOV, "ecfr-full-xml", 6,
+                List.of("application/json", "application/xml"),
+                new AllowRule("www.ecfr.gov", 443, "/api/versioner/v1/", List.of("part=162", "part=164")),
+                List.of(new SourceRequest("part-162", RequestKind.ECFR_VERSIONED, VERSIONS_162,
+                                "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=162"),
+                        new SourceRequest("part-164", RequestKind.ECFR_VERSIONED, VERSIONS_164,
+                                "https://www.ecfr.gov/api/versioner/v1/full/{date}/title-45.xml?part=164")));
+    }
 }

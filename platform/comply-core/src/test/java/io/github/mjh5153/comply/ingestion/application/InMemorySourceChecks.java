@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Same semantics as JdbcSourceCheckRepository (verified there against PostgreSQL). Can be made to fail. */
-final class InMemorySourceChecks implements SourceCheckRepository {
+class InMemorySourceChecks implements SourceCheckRepository {
     final List<SourceCheck> rows = new ArrayList<>();
     SourceId failRecordsFor;
 

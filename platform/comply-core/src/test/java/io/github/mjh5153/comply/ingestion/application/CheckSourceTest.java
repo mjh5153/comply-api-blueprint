@@ -187,4 +187,76 @@ class CheckSourceTest {
         assertThat(recovered.consecutiveFailures()).isZero();
         assertThat(recovered.stale()).isFalse();
     }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_aValidatorOverFiveHundredTwelveOrNotPrintableAsciiIsRecordedAsNullAndNeverSentBack() {
+        String longEtag = "\"" + "a".repeat(512) + "\"";
+        fetcher.okWithValidators(Sources.NIST_URI, "{\"catalog\":{}}", "text/plain", longEtag,
+                "Fri, 20 Nov 2026 00:00:00\u0007 GMT");
+
+        SourceCheck first = check(Sources.nist(), DAY.minusDays(1)).check();
+
+        assertThat(first.outcome()).isEqualTo(CheckOutcome.CHANGED_STORED);
+        assertThat(first.etag()).isNull();
+        assertThat(first.lastModified()).isNull();
+
+        fetcher.okWithValidators(Sources.NIST_URI, "{\"catalog\":{\"v\":2}}", "text/plain", "caf\u00e9", null);
+        SourceCheck second = check(Sources.nist(), DAY).check();
+
+        assertThat(second.outcome()).isEqualTo(CheckOutcome.CHANGED_STORED);
+        assertThat(second.etag()).isNull();
+        assertThat(fetcher.requests.get(1).etag()).isNull();
+        assertThat(fetcher.requests.get(1).lastModified()).isNull();
+    }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_aPreviouslyStoredBadValidatorIsNotSentOnTheNextRequest() {
+        fetcher.ok(Sources.NIST_URI, "{\"catalog\":{}}", "text/plain", null);
+        InMemorySourceChecks stored = new InMemorySourceChecks() {
+            @Override
+            public java.util.Optional<io.github.mjh5153.comply.ingestion.domain.StoredCheck> lastStored(
+                    io.github.mjh5153.comply.shared.domain.SourceId sourceId, String requestKey) {
+                return java.util.Optional.of(new io.github.mjh5153.comply.ingestion.domain.StoredCheck(
+                        sha("older"), "\"caf\ufffd\"", "bad\u0001date", SourcePublishedTime.unknown("none")));
+            }
+        };
+        CheckSource source = new CheckSource(fetcher, store, stored, metadata, CLOCK, Sources.REGISTRY);
+
+        CheckReport report = source.check(Sources.nist(), Sources.nist().requests().get(0), DAY).orElseThrow();
+
+        assertThat(report.check().outcome()).isEqualTo(CheckOutcome.CHANGED_STORED);
+        assertThat(fetcher.requests).singleElement().satisfies(request -> {
+            assertThat(request.etag()).isNull();
+            assertThat(request.lastModified()).isNull();
+        });
+    }
+
+    @Test
+    @Tag("OBS-17")
+    void OBS17_aRuntimeExceptionFromTheFetcherIsRecordedAsAnUpstreamErrorNamingOnlyTheClass() {
+        fetcher.throwsRuntime(Sources.NIST_URI, new IllegalArgumentException("secret https://evil.example/x"));
+
+        SourceCheck row = check(Sources.nist(), DAY).check();
+
+        assertThat(row.outcome()).isEqualTo(CheckOutcome.FAILED);
+        assertThat(row.failureClass()).isEqualTo(FailureClass.UPSTREAM_ERROR);
+        assertThat(row.failureDetail()).isEqualTo("IllegalArgumentException");
+        assertThat(checks.rows).containsExactly(row);
+    }
+
+    @Test
+    @Tag("REL-08")
+    void REL08_aRuntimeExceptionFromTheStoreIsRecordedAsAStorageErrorNamingOnlyTheClass() {
+        fetcher.ok(Sources.NIST_URI, "{\"catalog\":{}}", "text/plain", "\"n1\"");
+        store.failArtifactWritesWith = new IllegalStateException("bucket secret-bucket exploded");
+
+        SourceCheck row = check(Sources.nist(), DAY).check();
+
+        assertThat(row.outcome()).isEqualTo(CheckOutcome.FAILED);
+        assertThat(row.failureClass()).isEqualTo(FailureClass.STORAGE_ERROR);
+        assertThat(row.failureDetail()).isEqualTo("IllegalStateException");
+        assertThat(fetcher.served).allSatisfy(content -> assertThat(content.closed).isTrue());
+    }
 }

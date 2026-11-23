@@ -22,7 +22,17 @@ final class FakeFetcher implements SourceFetcher {
     final List<BytesStagedContent> served = new ArrayList<>();
 
     FakeFetcher ok(URI uri, String body, String contentType, String etag) {
-        answers.put(uri, new Ok(body, contentType, etag));
+        answers.put(uri, new Ok(body, contentType, etag, null));
+        return this;
+    }
+
+    FakeFetcher okWithValidators(URI uri, String body, String contentType, String etag, String lastModified) {
+        answers.put(uri, new Ok(body, contentType, etag, lastModified));
+        return this;
+    }
+
+    FakeFetcher throwsRuntime(URI uri, RuntimeException failure) {
+        answers.put(uri, failure);
         return this;
     }
 
@@ -47,14 +57,17 @@ final class FakeFetcher implements SourceFetcher {
         if (answer instanceof FetchFailedException failure) {
             throw failure;
         }
+        if (answer instanceof RuntimeException failure) {
+            throw failure;
+        }
         if (answer instanceof Ok ok) {
             BytesStagedContent content = new BytesStagedContent(ok.body(), ok.contentType());
             served.add(content);
-            return new FetchResult(200, request.uri(), ok.etag(), null, content, ONE_ATTEMPT);
+            return new FetchResult(200, request.uri(), ok.etag(), ok.lastModified(), content, ONE_ATTEMPT);
         }
         return new FetchResult(304, request.uri(), request.etag(), request.lastModified(), null, ONE_ATTEMPT);
     }
 
-    private record Ok(String body, String contentType, String etag) {
+    private record Ok(String body, String contentType, String etag, String lastModified) {
     }
 }

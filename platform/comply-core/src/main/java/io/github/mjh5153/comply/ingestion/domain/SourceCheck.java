@@ -49,6 +49,8 @@ public record SourceCheck(SourceId sourceId, String requestKey, LocalDate schedu
         if (finishedAt.value().isBefore(startedAt.value())) {
             throw new IllegalArgumentException("finishedAt is before startedAt");
         }
+        etag = ValidatorValue.orNull(etag);
+        lastModified = ValidatorValue.orNull(lastModified);
         failureDetail = failureDetail == null ? null : FetchFailedException.bounded(failureDetail);
     }
 

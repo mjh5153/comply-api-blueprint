@@ -202,4 +202,35 @@ class SecureFetcherPolicyTest {
         assertThat(upstreams.wireMock().getAllServeEvents()).hasSize(1);
         assertThat(upstreams.lookups()).hasSize(1);
     }
+
+    @Test
+    @Tag("ING-08")
+    @Tag("SEC-14")
+    void ING08_SEC14_anEtagOrLastModifiedThatIsTooLongOrNotPrintableAsciiIsDroppedFromTheResult() throws Exception {
+        String goodDate = "Fri, 20 Nov 2026 00:00:00 GMT";
+        String[][] cases = {
+                {"a".repeat(513), goodDate, "drop", "keep"},
+                {"caf\u00e9", goodDate, "drop", "keep"},
+                {"\"ok\"", "Fri, 20 Nov 2026 00:00:00\u0007 GMT", "keep", "drop"}};
+        for (String[] validators : cases) {
+            upstreams.reset();
+            upstreams.wireMock().stubFor(get(urlPathEqualTo("/api/versioner/v1/v"))
+                    .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/xml")
+                            .withHeader("ETag", validators[0]).withHeader("Last-Modified", validators[1])
+                            .withBody("<ok/>")));
+            try (FetchResult result = fetcher().fetch(request("v?part=160"))) {
+                assertThat(result.httpStatus()).isEqualTo(200);
+                if (validators[2].equals("drop")) {
+                    assertThat(result.etag()).isNull();
+                } else {
+                    assertThat(result.etag()).isEqualTo(validators[0]);
+                }
+                if (validators[3].equals("drop")) {
+                    assertThat(result.lastModified()).isNull();
+                } else {
+                    assertThat(result.lastModified()).isEqualTo(validators[1]);
+                }
+            }
+        }
+    }
 }

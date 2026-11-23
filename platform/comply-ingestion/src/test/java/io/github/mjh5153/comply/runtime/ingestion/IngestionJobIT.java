@@ -1,26 +1,32 @@
 package io.github.mjh5153.comply.runtime.ingestion;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.mjh5153.comply.adapters.fetch.testing.TlsUpstreams;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
+import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.SourceId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
@@ -94,6 +100,43 @@ class IngestionJobIT {
                 .sql("select request_key, scheduled_date, outcome, failure_class, attempts, http_status"
                         + " from comply.source_check where source_id = ? order by scheduled_date, request_key")
                 .param(source.value()).query().listOfRows();
+    }
+
+    List<Map<String, Object>> validators(SourceId source) {
+        return JdbcClient.create(ingestion.dataSource())
+                .sql("select outcome, etag, last_modified from comply.source_check where source_id = ?"
+                        + " order by scheduled_date")
+                .param(source.value()).query().listOfRows();
+    }
+
+    void nistReplies(ResponseDefinitionBuilder reply) {
+        upstreams.wireMock().stubFor(get(urlPathEqualTo(UpstreamStubs.NIST_PATH)).atPriority(1).willReturn(reply));
+    }
+
+    static ResponseDefinitionBuilder nistBody() {
+        return aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                .withBody("{\"catalog\":{}}");
+    }
+
+    void assertNoValidatorsSentToNist() {
+        assertThat(upstreams.wireMock().findAll(getRequestedFor(urlPathEqualTo(UpstreamStubs.NIST_PATH))))
+                .isNotEmpty().allSatisfy(request -> {
+                    assertThat(request.containsHeader("If-None-Match")).isFalse();
+                    assertThat(request.containsHeader("If-Modified-Since")).isFalse();
+                });
+    }
+
+    void assertNistRecordedWithoutValidators() {
+        assertThat(runJob()).as("the job records a row and exits 0").isZero();
+        assertThat(validators(fixture.nist())).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("outcome", "CHANGED_STORED").containsEntry("etag", null)
+                .containsEntry("last_modified", null));
+        assertThat(rows(fixture.ecfr())).hasSize(3);
+        fixture.nextDay();
+        upstreams.wireMock().resetRequests();
+        assertThat(runJob()).isZero();
+        assertThat(validators(fixture.nist())).hasSize(2);
+        assertNoValidatorsSentToNist();
     }
 
     static List<JsonNode> events(CapturedOutput output, int from, String event) throws Exception {
@@ -291,8 +334,11 @@ class IngestionJobIT {
 
         assertThat(events(output, from, "ingestion_run_incomplete")).hasSize(1);
         assertThat(events(output, from, "ingestion_run_completed")).isEmpty();
-        assertThat(events(output, from, "source_check_unrecorded")).singleElement().satisfies(event -> assertThat(
-                event.path("check").asText()).isEqualTo(fixture.ecfr().value() + "/part-160"));
+        // Human decision 2026-11-23, "Record FAILED, continue": each request fails alone, so the source's later
+        // requests are tried too (and here also cannot be recorded) instead of being skipped after the first.
+        assertThat(events(output, from, "source_check_unrecorded")).extracting(event -> event.path("check").asText())
+                .containsExactlyInAnyOrder(fixture.ecfr().value() + "/part-160", fixture.ecfr().value() + "/part-162",
+                        fixture.ecfr().value() + "/part-164");
         assertThat(rows(fixture.nist())).singleElement()
                 .satisfies(row -> assertThat(row).containsEntry("outcome", "CHANGED_STORED"));
         assertThat(rows(fixture.ecfr())).isEmpty();
@@ -303,6 +349,71 @@ class IngestionJobIT {
         assertThat(events(output, rerun, "ingestion_run_completed")).hasSize(1);
         assertThat(rows(fixture.ecfr())).hasSize(3);
         assertThat(rows(fixture.nist())).hasSize(1);
+    }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_anEtagOfFiveHundredAndThirteenCharactersIsDroppedAndTheRunRecordsARowAndExitsZero() {
+        nistReplies(nistBody().withHeader("ETag", "\"" + "a".repeat(511) + "\""));
+
+        assertNistRecordedWithoutValidators();
+    }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_aNonAsciiEtagIsDroppedAndTheRunRecordsARowAndExitsZero() {
+        nistReplies(nistBody().withHeader("ETag", "\"caf\u00e9\""));
+
+        assertNistRecordedWithoutValidators();
+    }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_aControlCharacterInLastModifiedIsDroppedAndTheRunRecordsARowAndExitsZero() {
+        nistReplies(nistBody().withHeader("Last-Modified", "Fri, 20 Nov 2026 00:00:00\u0007 GMT"));
+
+        assertNistRecordedWithoutValidators();
+    }
+
+    @Test
+    @Tag("ING-16")
+    void ING16_aPreviouslyStoredBadValidatorIsNotSentAndTheRunRecordsARowAndExitsZero() {
+        String requestKey = fixture.registry.enabled().stream().filter(s -> s.sourceId().equals(fixture.nist()))
+                .findFirst().orElseThrow().requests().get(0).key();
+        ContentHash older = ContentHash.of("older".getBytes(StandardCharsets.UTF_8));
+        JdbcClient.create(ingestion.dataSource()).sql("""
+                insert into comply.source_check (id, source_id, request_key, scheduled_date, request_uri, outcome,
+                  sha256, bytes, http_status, etag, last_modified, attempts, registry_hash, retrieved_at, started_at,
+                  finished_at)
+                values (?, ?, ?, ?, 'https://raw.githubusercontent.com/older', 'CHANGED_STORED',
+                  cast(? as comply.content_hash), 5, 200, ?, ?, 1, cast(? as comply.content_hash), now(), now(),
+                  now())""")
+                .params(UUID.randomUUID(), fixture.nist().value(), requestKey, fixture.day().minusDays(1),
+                        older.value(), "\"caf\ufffd\"", "bad\u0001date", older.value())
+                .update();
+
+        assertThat(runJob()).as("the job records a row and exits 0").isZero();
+
+        assertNoValidatorsSentToNist();
+        assertThat(validators(fixture.nist())).last().satisfies(row -> assertThat(row)
+                .containsEntry("outcome", "CHANGED_STORED"));
+    }
+
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_anOutOfRangeStatusForOnePartIsRecordedFailedAndTheOtherPartsStillRun() {
+        upstreams.wireMock().stubFor(get(urlPathEqualTo(UpstreamStubs.VERSIONS_PATH))
+                .withQueryParam("part", equalTo("160")).atPriority(1).willReturn(aResponse().withStatus(999)));
+
+        assertThat(runJob()).as("an unexpected upstream answer is a recorded outcome, so the run succeeds").isZero();
+
+        assertThat(rows(fixture.ecfr())).hasSize(3);
+        assertThat(rows(fixture.ecfr()).get(0)).containsEntry("request_key", "part-160")
+                .containsEntry("outcome", "FAILED").containsEntry("failure_class", "UPSTREAM_ERROR");
+        assertThat(rows(fixture.ecfr()).subList(1, 3)).allSatisfy(row -> assertThat(row)
+                .containsEntry("outcome", "CHANGED_STORED"));
+        assertThat(rows(fixture.nist())).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("outcome", "CHANGED_STORED"));
     }
 
     /**
