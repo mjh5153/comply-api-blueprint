@@ -18,7 +18,7 @@ Deviations, each with its decision (log: `.superpowers/sdd/2026-11-07-comply-cra
 - Task 1 (human decision 2026-11-22, "Fix both"): `AllowRule` rejects `;` in the raw path, and `SourceRegistryLoader` fails on a duplicate classpath file name. Both go beyond the plan text.
 - Task 3 (review finding, controller-accepted): `BlockedAddresses` also blocks IPv4-mapped IPv6 addresses (`::ffff:0:0/96`) delivered as `Inet6Address`; the spec's SEC-13 governs over the plan.
 - Task 4 (human decision 2026-11-23, "Fix both"): a `Content-Length` above `Long.MAX_VALUE` is classified instead of escaping, and a mid-body connection cut stays `TRANSIENT`. Both plan-mandated code paths were changed.
-- Task 8 (human decision at the gate): the purpose-register disposition for `source_check` is provisional (POL-OPS-ATTEMPT, to be confirmed).
+- Task 8 (PENDING human decision at this gate): the purpose-register disposition for `source_check` is provisional (POL-OPS-ATTEMPT, to be confirmed).
 - Task 8 (controller adjudication): the DEC-TIME unknown reason is kept in the manifest, not in `source_check`; the spec requires only the sealed Known/Unknown types and separate source and system times.
 - Task 10 (human decision 2026-11-23): a `fetch_policy_rejected` security log event for `POLICY_REJECTED` (the plan had none); a network backstop (empty `jdk.net.hosts.file` in the test JVMs, `platform/test-hosts.txt`) plus a wider live-host regex; and a hardened SEC-09 ArchUnit rule (method references, non-vacuity pins on parameter types).
 - Task 11 (human decision 2026-11-23): new register row OBS-28 (Phase P2a) for the policy-rejection alert, with the tests retagged away from SEC-12. The P2a count became 57.
@@ -60,3 +60,6 @@ Re-scan at HEAD 30ae1fd: 0 findings, full history, all refs.
 ## Still open (human-owned)
 - Credential rotation before the first deployment (DEC-CRED).
 - The three deviations marked PENDING in `P1-gate.md`.
+
+## PROC-08: Phase 2a approval
+The human approved Phase 2a on 2026-11-23 at commit `b87c96e` ("Approve"), after the gate above. Not decided with the approval, so still open: the `source_check` purpose-register disposition (Task 8, PENDING), the uncommitted `.terraform.lock.hcl` changes, credential rotation before the first deployment (DEC-CRED) and the three PENDING P1 deviations. The final whole-branch review follows.
