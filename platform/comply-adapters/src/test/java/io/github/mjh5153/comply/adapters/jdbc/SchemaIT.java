@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.adapters.jdbc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
 import io.github.mjh5153.comply.shared.domain.TenantId;
@@ -19,10 +20,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@Implements({"DATA-06", "DEC-REGISTRY"})
 class SchemaIT {
 
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
-    static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history");
+    static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check");
     static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
@@ -71,7 +73,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);
@@ -381,6 +383,19 @@ class SchemaIT {
                   (audit_id, actor_ref, action, target_type, target_ref, outcome, occurred_at)
                 values (gen_random_uuid(), 'x', 'catalog.publish', 'catalog', 'x', 'SUCCEEDED', now())""").update())
                 .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("permission denied for table catalog_audit_event");
+    }
+
+    @Test
+    @Tag("DATA-06")
+    @Tag("DEC-REGISTRY")
+    void DATA06_DECREGISTRY_theDatabaseHoldsRunStateOnlyAndNoCopyOfTheSourceRegistry() {
+        assertThat(tables()).filteredOn(name -> name.contains("source") || name.contains("registry"))
+                .containsExactly("source_check");
+        List<String> columns = DB.admin().sql("""
+                select column_name from information_schema.columns
+                where table_schema = 'comply' and table_name = 'source_check'""").query(String.class).list();
+        assertThat(columns).doesNotContain("host", "path_prefix", "allow", "enabled", "license", "owner",
+                "max_requests_per_minute", "mime_types").doesNotContain("tenant_id");
     }
 
     @Test

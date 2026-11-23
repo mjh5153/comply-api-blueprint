@@ -1,4 +1,4 @@
-# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-27, DATA-30, DATA-41, DATA-44, DOM-05, NG-11, SEC-07
+# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-27, DATA-30, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
 # Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
 # with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
 version: 1
@@ -39,7 +39,10 @@ logAttributes:
   - duration_ms
   - error_type
 
-indexes: []
+indexes:
+  - name: source_check_by_request
+    table: source_check
+    accessPath: last stored check, last non-failed check and failure count per request (JdbcSourceCheckRepository.lastStored, history)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -68,6 +71,18 @@ accessPaths:
     columns: [audit_id]
     index: catalog_audit_event_pkey
     reader: JdbcAuditLog.append
+  - name: source check history by request
+    table: source_check
+    predicate: source_id = ? and request_key = ?
+    columns: [source_id, request_key]
+    index: source_check_by_request
+    reader: JdbcSourceCheckRepository.lastStored
+  - name: source check one outcome per day
+    table: source_check
+    predicate: (source_id, request_key, scheduled_date) conflict check
+    columns: [source_id, request_key, scheduled_date]
+    index: source_check_one_outcome_per_day
+    reader: JdbcSourceCheckRepository.record
 
 derivedCopies: []
 
@@ -153,3 +168,35 @@ classes:
       payload: {purpose: "references the consumer needs (bounded, no content)", missing: reject, unknown: reject, notApplicable: "reject: column is NOT NULL; an event with no references uses an empty JSON object by writer convention, not enforced by the schema", stale: not applicable}
       created_at: {purpose: drain ordering and lag metric, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       published_at: {purpose: drain bookkeeping, missing: store SQL NULL until published, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: source_check
+    table: comply.source_check
+    consumers: [per-request run state and same-day idempotency (ING-04, REL-01), conditional-request validators and same-content test (ING-16), staleness and consecutive-failure monitoring (OBS-17, OBS-18)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: scheduled_date is the UTC run date; retrieved_at, started_at and finished_at are system-recorded; source_stated_at comes only from the source and is NULL when the source states none (DEC-TIME)
+    lineage: inserted once per source, request and scheduled date by the ingestion job; never updated or deleted; the source registry itself is code and is not copied here (DEC-REGISTRY)
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      id: {purpose: row identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_id: {purpose: which registry source was checked, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      request_key: {purpose: which request of the source was checked, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scheduled_date: {purpose: one-outcome-per-day idempotency key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      request_uri: {purpose: what was requested (diagnosis), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      outcome: {purpose: result of the check (unchanged or stored or failed), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      failure_class: {purpose: classify a failed check for retry and alerting, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      failure_detail: {purpose: bounded single-line reason for a failed check, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      sha256: {purpose: same-content test against the stored artifact, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      bytes: {purpose: stored artifact size, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      http_status: {purpose: upstream response status for diagnosis, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      etag: {purpose: validator for the next conditional request, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      last_modified: {purpose: validator for the next conditional request, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      attempts: {purpose: retry accounting, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      registry_hash: {purpose: which registry version governed the check, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      retrieved_at: {purpose: system-recorded retrieval time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_stated_at: {purpose: source-stated publication or amendment time, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      started_at: {purpose: run window start, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      finished_at: {purpose: staleness and last-success monitoring, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
