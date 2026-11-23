@@ -9,17 +9,24 @@ import io.github.mjh5153.comply.ingestion.domain.FetchRequest;
 import io.github.mjh5153.comply.ingestion.domain.FetchResult;
 import io.github.mjh5153.comply.ingestion.domain.FetchStats;
 import io.github.mjh5153.comply.ingestion.domain.StagedContent;
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.net.Proxy;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipException;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLPeerUnverifiedException;
 import okhttp3.Authenticator;
@@ -40,8 +47,8 @@ import okhttp3.ResponseBody;
  * the User-Agent is fixed (ING-08, SEC-14). The body is staged as bytes and never parsed or followed for links
  * (SEC-16, NG-01, DEC-CRAWL-SCOPE).
  */
-@Implements({"ING-06", "ING-07", "ING-08", "SEC-09", "SEC-11", "SEC-12", "SEC-13", "SEC-14", "SEC-16", "NG-01",
-        "DEC-CRAWL-SCOPE"})
+@Implements({"ING-06", "ING-07", "ING-08", "ING-10", "SEC-09", "SEC-11", "SEC-12", "SEC-13", "SEC-14", "SEC-15", "SEC-16",
+        "NG-01", "DEC-CRAWL-SCOPE"})
 public final class SecureFetcher implements SourceFetcher {
     public static final String VERSION = "secure-fetcher/1";
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
@@ -136,11 +143,25 @@ public final class SecureFetcher implements SourceFetcher {
                 if (status != 200) {
                     throw failure(FailureClassifier.forStatus(status), "HTTP " + status, status, null);
                 }
-                StagedContent content = stage(response.body(), response.header("Content-Type"), tally);
+                String mediaType = mediaType(response.header("Content-Type"));
+                if (mediaType == null || !request.mimeTypes().contains(mediaType)) {
+                    throw failure(FailureClass.LIMIT_EXCEEDED, "content type " + mediaType
+                            + " is not one of " + request.mimeTypes(), status, null);
+                }
+                String declared = response.header("Content-Length");
+                if (declared != null && declared.trim().matches("^[0-9]{1,19}$")
+                        && Long.parseLong(declared.trim()) > limits.maxCompressedBytes()) {
+                    throw failure(FailureClass.LIMIT_EXCEEDED, "declared length " + declared.trim()
+                            + " exceeds " + limits.maxCompressedBytes(), status, null);
+                }
+                StagedContent content = stage(response.body(), mediaType, response.header("Content-Encoding"),
+                        status, tally);
                 return new FetchResult(200, uri, response.header("ETag"), response.header("Last-Modified"), content,
                         FetchStats.none());
             } catch (IOException e) {
-                throw failure(classify(e), e.getClass().getSimpleName() + ": " + e.getMessage(), null, e);
+                boolean pastDeadline = !clock.instant().isBefore(deadline);
+                throw failure(classify(e, pastDeadline), e.getClass().getSimpleName() + ": " + e.getMessage(), null,
+                        e);
             }
         }
     }
@@ -185,7 +206,7 @@ public final class SecureFetcher implements SourceFetcher {
         Request.Builder builder = new Request.Builder().url(url).get()
                 .header("User-Agent", userAgent)
                 .header("Accept", String.join(", ", request.mimeTypes()))
-                .header("Accept-Encoding", "identity");
+                .header("Accept-Encoding", "gzip");
         if (request.etag() != null) {
             builder.header("If-None-Match", request.etag());
         }
@@ -206,17 +227,59 @@ public final class SecureFetcher implements SourceFetcher {
         }
     }
 
-    private StagedContent stage(ResponseBody body, String contentType, Tally tally) throws IOException {
-        TempFileStagedContent staged = TempFileStagedContent.stage(tempDir, body.byteStream(), contentType, null);
-        tally.compressedBytes = staged.compressedBytes();
-        return staged;
+    private StagedContent stage(ResponseBody body, String mediaType, String contentEncoding, int status, Tally tally)
+            throws IOException, FetchFailedException {
+        String encoding = contentEncoding == null ? "identity" : contentEncoding.trim().toLowerCase(Locale.ROOT);
+        LimitedInputStream compressed = new LimitedInputStream(body.byteStream(), limits.maxCompressedBytes(),
+                "compressed body");
+        InputStream decoded;
+        switch (encoding) {
+            case "identity", "" -> decoded = compressed;
+            case "gzip", "x-gzip" -> decoded = new GZIPInputStream(compressed);
+            default -> throw failure(FailureClass.UPSTREAM_ERROR, "unsupported Content-Encoding " + encoding,
+                    status, null);
+        }
+        LimitedInputStream limited = new LimitedInputStream(decoded, limits.maxDecompressedBytes(),
+                "decompressed body");
+        try {
+            return TempFileStagedContent.stage(tempDir, limited, mediaType, compressed::count);
+        } finally {
+            tally.compressedBytes = compressed.count();
+        }
     }
 
-    static FailureClass classify(Throwable error) {
+    static String mediaType(String contentType) {
+        if (contentType == null) {
+            return null;
+        }
+        int semicolon = contentType.indexOf(';');
+        String type = (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).trim()
+                .toLowerCase(Locale.ROOT);
+        return type.isEmpty() ? null : type;
+    }
+
+    static FailureClass classify(Throwable error, boolean pastDeadline) {
         for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof LimitExceededException) {
+                return FailureClass.LIMIT_EXCEEDED;
+            }
             if (t instanceof BlockedAddressException || t instanceof SSLPeerUnverifiedException
                     || t instanceof SSLHandshakeException) {
                 return FailureClass.POLICY_REJECTED;
+            }
+            if (t instanceof ZipException || t instanceof EOFException) {
+                return FailureClass.UPSTREAM_ERROR;
+            }
+        }
+        if (pastDeadline) {
+            return FailureClass.LIMIT_EXCEEDED;
+        }
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof SocketTimeoutException) {
+                return FailureClass.TRANSIENT;
+            }
+            if (t instanceof InterruptedIOException) {
+                return FailureClass.LIMIT_EXCEEDED;
             }
         }
         return FailureClass.TRANSIENT;
