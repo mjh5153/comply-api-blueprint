@@ -8,6 +8,7 @@ import io.github.mjh5153.comply.ingestion.domain.FetchFailedException;
 import io.github.mjh5153.comply.ingestion.domain.FetchRequest;
 import io.github.mjh5153.comply.ingestion.domain.FetchResult;
 import io.github.mjh5153.comply.ingestion.domain.FetchStats;
+import io.github.mjh5153.comply.ingestion.domain.RetryPolicy;
 import io.github.mjh5153.comply.ingestion.domain.StagedContent;
 import java.io.EOFException;
 import java.io.FilterInputStream;
@@ -47,25 +48,30 @@ import okhttp3.ResponseBody;
  * is sent; redirects are followed by hand, at most {@code maxRedirects} times (ING-06, SEC-11, SEC-12). DNS answers
  * are validated once and used as-is (SEC-13, ING-07). No proxy, cookies, credentials, cache or automatic retries;
  * the User-Agent is fixed (ING-08, SEC-14). The body is staged as bytes and never parsed or followed for links
- * (SEC-16, NG-01, DEC-CRAWL-SCOPE).
+ * (SEC-16, NG-01, DEC-CRAWL-SCOPE). Only TRANSIENT failures are retried, at most three attempts in all, with full
+ * jitter and Retry-After as a floor, and never past the total time budget (REL-03, REL-04, REL-05).
  */
 @Implements({"ING-06", "ING-07", "ING-08", "ING-10", "SEC-09", "SEC-11", "SEC-12", "SEC-13", "SEC-14", "SEC-15", "SEC-16",
-        "NG-01", "DEC-CRAWL-SCOPE"})
+        "NG-01", "DEC-CRAWL-SCOPE", "REL-03", "REL-04", "REL-05"})
 public final class SecureFetcher implements SourceFetcher {
     public static final String VERSION = "secure-fetcher/1";
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
 
     private final OkHttpClient client;
     private final FetchLimits limits;
+    private final RetryPolicy retryPolicy;
     private final HostRateLimiter rateLimiter;
+    private final Sleeper sleeper;
     private final Clock clock;
     private final String userAgent;
     private final Path tempDir;
 
-    public SecureFetcher(FetcherNetwork network, FetchLimits limits, HostRateLimiter rateLimiter, Clock clock,
-            String userAgent, Path tempDir) {
+    public SecureFetcher(FetcherNetwork network, FetchLimits limits, RetryPolicy retryPolicy,
+            HostRateLimiter rateLimiter, Sleeper sleeper, Clock clock, String userAgent, Path tempDir) {
         this.limits = Objects.requireNonNull(limits, "limits");
+        this.retryPolicy = Objects.requireNonNull(retryPolicy, "retryPolicy");
         this.rateLimiter = Objects.requireNonNull(rateLimiter, "rateLimiter");
+        this.sleeper = Objects.requireNonNull(sleeper, "sleeper");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.userAgent = Objects.requireNonNull(userAgent, "userAgent");
         this.tempDir = Objects.requireNonNull(tempDir, "tempDir");
@@ -96,6 +102,7 @@ public final class SecureFetcher implements SourceFetcher {
         int retries;
         int rateLimitedWaits;
         long compressedBytes;
+        Duration retryAfter;
 
         FetchStats stats(Instant started, Instant now) {
             return new FetchStats(attempts, retries, rateLimitedWaits, compressedBytes, Duration.between(started, now));
@@ -107,17 +114,33 @@ public final class SecureFetcher implements SourceFetcher {
         Instant started = clock.instant();
         Instant deadline = started.plus(limits.total());
         Tally tally = new Tally();
-        try {
-            FetchResult result = once(request, deadline, tally);
-            return new FetchResult(result.httpStatus(), result.finalUri(), result.etag(), result.lastModified(),
-                    result.content(), tally.stats(started, clock.instant()));
-        } catch (FetchFailedException e) {
-            throw e.withStats(tally.stats(started, clock.instant()));
+        while (true) {
+            try {
+                FetchResult result = once(request, deadline, tally);
+                return new FetchResult(result.httpStatus(), result.finalUri(), result.etag(), result.lastModified(),
+                        result.content(), tally.stats(started, clock.instant()));
+            } catch (FetchFailedException e) {
+                if (!retryPolicy.shouldRetry(e.failureClass(), tally.attempts)) {
+                    throw e.withStats(tally.stats(started, clock.instant()));
+                }
+                Duration wait = retryPolicy.backoff(tally.retries + 1, tally.retryAfter);
+                if (!clock.instant().plus(wait).isBefore(deadline)) {
+                    throw e.withStats(tally.stats(started, clock.instant()));
+                }
+                try {
+                    sleeper.sleep(wait);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e.withStats(tally.stats(started, clock.instant()));
+                }
+                tally.retries++;
+            }
         }
     }
 
     private FetchResult once(FetchRequest request, Instant deadline, Tally tally) throws FetchFailedException {
         tally.attempts++;
+        tally.retryAfter = null;
         URI uri = request.uri();
         for (int hop = 0; ; hop++) {
             HttpUrl url = checkAllowed(request, uri);
@@ -143,6 +166,8 @@ public final class SecureFetcher implements SourceFetcher {
                             FetchStats.none());
                 }
                 if (status != 200) {
+                    tally.retryAfter = RetryPolicy.parseRetryAfter(response.header("Retry-After"), clock.instant())
+                            .orElse(null);
                     throw failure(FailureClassifier.forStatus(status), "HTTP " + status, status, null);
                 }
                 String mediaType = mediaType(response.header("Content-Type"));

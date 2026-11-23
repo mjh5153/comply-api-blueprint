@@ -4,11 +4,13 @@ import io.github.mjh5153.comply.ingestion.domain.AllowRule;
 import io.github.mjh5153.comply.ingestion.domain.FetchFailedException;
 import io.github.mjh5153.comply.ingestion.domain.FetchRequest;
 import io.github.mjh5153.comply.ingestion.domain.FetchResult;
+import io.github.mjh5153.comply.ingestion.domain.RetryPolicy;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Random;
 
 /** Shared builders for fetcher tests. Only {@link #fetcher} knows the SecureFetcher constructor. */
 final class FetcherFixtures {
@@ -29,9 +31,17 @@ final class FetcherFixtures {
         return new FetchLimits(Duration.ofSeconds(2), Duration.ofSeconds(2), Duration.ofSeconds(5), 1024, 4096, 3);
     }
 
+    /** One attempt, real clock and sleeps: the Task 3 and 4 tests need no retries. */
     static SecureFetcher fetcher(FetcherNetwork network, FetchLimits limits, Path tempDir) {
-        return new SecureFetcher(network, limits, new HostRateLimiter(Clock.systemUTC(), Sleeper.system()),
-                Clock.systemUTC(), USER_AGENT, tempDir);
+        return fetcher(network, limits, new RetryPolicy(1, Duration.ofSeconds(1), Duration.ofSeconds(30),
+                new Random(0)), Sleeper.system(), Clock.systemUTC(), tempDir);
+    }
+
+    /** The rate limiter keeps the real clock so its short waits do not show up as retry waits. */
+    static SecureFetcher fetcher(FetcherNetwork network, FetchLimits limits, RetryPolicy policy, Sleeper sleeper,
+            Clock clock, Path tempDir) {
+        return new SecureFetcher(network, limits, policy, new HostRateLimiter(Clock.systemUTC(), Sleeper.system()),
+                sleeper, clock, USER_AGENT, tempDir);
     }
 
     static FetchFailedException failureOf(SecureFetcher fetcher, FetchRequest request) {
