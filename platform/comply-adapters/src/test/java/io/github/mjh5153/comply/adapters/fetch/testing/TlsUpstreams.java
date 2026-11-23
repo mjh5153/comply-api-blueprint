@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.adapters.fetch.testing;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.common.Slf4jNotifier;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.fetch.FetcherNetwork;
@@ -68,6 +69,7 @@ public final class TlsUpstreams implements AutoCloseable {
                     .dynamicHttpsPort()
                     .bindAddress("127.0.0.1")
                     .gzipDisabled(true)
+                    .notifier(new Slf4jNotifier(false))
                     .keystoreType("PKCS12")
                     .keystorePath(keystore.toString())
                     .keystorePassword(new String(PASSWORD))

@@ -22,6 +22,11 @@
             <artifactId>comply-adapters</artifactId>
         </dependency>
         <dependency>
+            <!-- OBS-04..06: in-process meters; the version comes from the Spring Boot BOM. -->
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
@@ -30,6 +35,17 @@
             <groupId>io.github.mjh5153.comply</groupId>
             <artifactId>comply-adapters</artifactId>
             <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- The adapters test-jar (TlsUpstreams) needs these at test time; test-jar dependencies are not transitive. -->
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp-tls</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

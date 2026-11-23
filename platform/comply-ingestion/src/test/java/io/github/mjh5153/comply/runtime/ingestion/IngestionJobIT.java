@@ -4,16 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.mjh5153.comply.adapters.fetch.testing.TlsUpstreams;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
+import io.github.mjh5153.comply.shared.domain.SourceId;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +39,28 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class IngestionJobIT {
 
     static final ObjectMapper JSON = new ObjectMapper();
+    static TlsUpstreams upstreams;
+    IngestionFixture fixture;
+    Login ingestion;
+
+    @BeforeAll
+    static void startUpstreams() {
+        upstreams = TlsUpstreams.start();
+    }
+
+    @AfterAll
+    static void stopUpstreams() {
+        upstreams.close();
+    }
+
+    @BeforeEach
+    void freshFixture() {
+        upstreams.reset();
+        UpstreamStubs.stubAll(upstreams.wireMock());
+        fixture = new IngestionFixture(upstreams);
+        IngestionTestBeans.use(fixture);
+        ingestion = PostgresTestDatabase.get().loginAs("ingestion_rw");
+    }
 
     /** Every path under the module directory (recursively), except build output under target/. */
     static List<Path> workingDirectory() throws Exception {
@@ -39,11 +71,39 @@ class IngestionJobIT {
         }
     }
 
-    /** The job as Cloud Run starts it: connection settings arrive as configuration, here as the ingestion_rw login. */
+    /**
+     * The job as Cloud Run starts it: connection settings arrive as configuration, here as the ingestion_rw login.
+     * IngestionTestBeans keeps it off live hosts and off Google Cloud (TEST-16, PRE-06).
+     */
     static SpringApplicationBuilder job(Login login) {
-        return new SpringApplicationBuilder(ComplyIngestionApplication.class)
+        return new SpringApplicationBuilder(ComplyIngestionApplication.class, IngestionTestBeans.class)
                 .properties("COMPLY_DB_URL=" + login.url(), "COMPLY_DB_USER=" + login.username(),
                         "COMPLY_DB_PASSWORD=" + login.password());
+    }
+
+    /** Runs the job to the end and returns its exit status. */
+    int runJob(String... args) {
+        return SpringApplication.exit(job(ingestion).run(args));
+    }
+
+    List<Map<String, Object>> rows(SourceId source) {
+        return JdbcClient.create(ingestion.dataSource())
+                .sql("select request_key, scheduled_date, outcome, failure_class, attempts, http_status"
+                        + " from comply.source_check where source_id = ? order by scheduled_date, request_key")
+                .param(source.value()).query().listOfRows();
+    }
+
+    static List<JsonNode> events(CapturedOutput output, int from, String event) throws Exception {
+        List<JsonNode> found = new ArrayList<>();
+        for (String line : output.getOut().substring(from).split("\\R")) {
+            if (!line.isBlank()) {
+                JsonNode json = JSON.readTree(line);
+                if (event.equals(json.path("event").asText())) {
+                    found.add(json);
+                }
+            }
+        }
+        return found;
     }
 
     @Test
@@ -52,7 +112,6 @@ class IngestionJobIT {
     @Tag("OBS-01")
     void TF06_TF11_OBS01_ingestionJobRunsToCompletionWithJsonStdoutLogsAndNoLocalState(CapturedOutput output)
             throws Exception {
-        Login ingestion = PostgresTestDatabase.get().loginAs("ingestion_rw");
         List<Path> before = workingDirectory();
         int from = output.getOut().length();
         int errFrom = output.getErr().length();
@@ -83,15 +142,17 @@ class IngestionJobIT {
     @Test
     @Tag("TF-06")
     void TF06_aJobThatCannotReachItsDatabaseExitsNonZeroInsteadOfCompleting(CapturedOutput output) throws Exception {
-        Login good = PostgresTestDatabase.get().loginAs("ingestion_rw");
+        Login good = ingestion;
         List<Path> before = workingDirectory();
-
-        int success = ComplyIngestionApplication.execute("--COMPLY_DB_URL=" + good.url(),
-                "--COMPLY_DB_USER=" + good.username(), "--COMPLY_DB_PASSWORD=" + good.password());
-        int badCredentials = ComplyIngestionApplication.execute("--COMPLY_DB_URL=" + good.url(),
-                "--COMPLY_DB_USER=" + good.username(), "--COMPLY_DB_PASSWORD=wrong-" + good.password());
-        int unreachable = ComplyIngestionApplication.execute("--COMPLY_DB_URL=jdbc:postgresql://127.0.0.1:1/none",
-                "--COMPLY_DB_USER=" + good.username(), "--COMPLY_DB_PASSWORD=" + good.password());
+        int success = ComplyIngestionApplication.execute(List.of(IngestionTestBeans.class),
+                "--COMPLY_DB_URL=" + good.url(), "--COMPLY_DB_USER=" + good.username(),
+                "--COMPLY_DB_PASSWORD=" + good.password());
+        int badCredentials = ComplyIngestionApplication.execute(List.of(IngestionTestBeans.class),
+                "--COMPLY_DB_URL=" + good.url(), "--COMPLY_DB_USER=" + good.username(),
+                "--COMPLY_DB_PASSWORD=wrong-" + good.password());
+        int unreachable = ComplyIngestionApplication.execute(List.of(IngestionTestBeans.class),
+                "--COMPLY_DB_URL=jdbc:postgresql://127.0.0.1:1/none", "--COMPLY_DB_USER=" + good.username(),
+                "--COMPLY_DB_PASSWORD=" + good.password());
 
         assertThat(success).as("control: the same entry point succeeds with valid credentials").isZero();
         assertThat(badCredentials).isNotZero();
@@ -104,7 +165,7 @@ class IngestionJobIT {
     @Test
     @Tag("SEC-03")
     void SEC03_theIngestionSessionIsNeitherSuperuserNorBypassRlsAndIsAnIngestionRwMember() {
-        try (ConfigurableApplicationContext context = job(PostgresTestDatabase.get().loginAs("ingestion_rw")).run()) {
+        try (ConfigurableApplicationContext context = job(ingestion).run()) {
             JdbcClient jdbc = JdbcClient.create(context.getBean(DataSource.class));
 
             Map<String, Object> role = jdbc.sql("select rolsuper, rolbypassrls,"
@@ -119,7 +180,7 @@ class IngestionJobIT {
     @Test
     @Tag("TF-08")
     void TF08_theIngestionConnectionPoolIsBoundedAtTwoOnTheLiveDataSource() throws Exception {
-        try (ConfigurableApplicationContext context = job(PostgresTestDatabase.get().loginAs("ingestion_rw")).run()) {
+        try (ConfigurableApplicationContext context = job(ingestion).run()) {
             HikariDataSource hikari = context.getBean(DataSource.class).unwrap(HikariDataSource.class);
 
             assertThat(context.getEnvironment().getProperty("spring.datasource.hikari.maximum-pool-size", Integer.class))
@@ -127,5 +188,198 @@ class IngestionJobIT {
             assertThat(hikari.getMaximumPoolSize()).isEqualTo(2);
             assertThat(hikari.getConnectionTimeout()).isEqualTo(3000);
         }
+    }
+
+    /** REL-08: a manifest that could not be written leaves a FAILED row, and the next run completes the pair. */
+    @Test
+    @Tag("REL-08")
+    void REL08_aFailedManifestWriteIsRecordedAsFailedAndTheNextRunStoresTheManifest() {
+        fixture.store.failManifestWrites(true);
+        assertThat(runJob()).as("FAILED rows are recorded outcomes, so the run itself succeeds (DEC-ACK)").isZero();
+        assertThat(rows(fixture.ecfr())).hasSize(3).allSatisfy(row -> assertThat(row)
+                .containsEntry("outcome", "FAILED").containsEntry("failure_class", "STORAGE_ERROR"));
+        assertThat(rows(fixture.nist())).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("outcome", "FAILED").containsEntry("failure_class", "STORAGE_ERROR"));
+        assertThat(fixture.store.objectNames()).noneMatch(name -> name.endsWith("manifest.json"));
+
+        fixture.store.failManifestWrites(false);
+        fixture.nextDay();
+        assertThat(runJob()).isZero();
+
+        assertThat(rows(fixture.ecfr()).subList(3, 6))
+                .allSatisfy(row -> assertThat(row).containsEntry("outcome", "CHANGED_STORED"));
+        assertThat(rows(fixture.nist()).get(1)).containsEntry("outcome", "CHANGED_STORED");
+        assertThat(fixture.store.objectNames().stream().filter(name -> name.endsWith("manifest.json"))).hasSize(4);
+        assertThat(fixture.store.objectNames().stream().filter(name -> name.endsWith("/artifact"))).hasSize(4);
+    }
+
+    /** FR-02: an unchanged eCFR amendment date means the full XML is not downloaded again. */
+    @Test
+    @Tag("FR-02")
+    void FR02_anUnchangedAmendmentDateSkipsTheEcfrContentDownload() {
+        assertThat(runJob()).isZero();
+        assertThat(UpstreamStubs.contentRequests(upstreams.wireMock())).isEqualTo(3);
+
+        fixture.nextDay();
+        assertThat(runJob()).isZero();
+
+        assertThat(UpstreamStubs.contentRequests(upstreams.wireMock())).as("no second download").isEqualTo(3);
+        assertThat(rows(fixture.ecfr()).subList(3, 6)).allSatisfy(row -> assertThat(row)
+                .containsEntry("outcome", "UNCHANGED").containsEntry("attempts", 0));
+    }
+
+    /** ING-04: one row per request per scheduled date; a same-day rerun asks nothing; the next date checks again. */
+    @Test
+    @Tag("ING-04")
+    void ING04_eachRequestIsCheckedOncePerScheduledDate() {
+        assertThat(runJob()).isZero();
+        int requestsAfterFirstRun = upstreams.wireMock().getAllServeEvents().size();
+        assertThat(rows(fixture.ecfr())).hasSize(3);
+        assertThat(rows(fixture.nist())).hasSize(1);
+
+        assertThat(runJob()).isZero();
+        assertThat(upstreams.wireMock().getAllServeEvents()).as("same-day rerun").hasSize(requestsAfterFirstRun);
+        assertThat(rows(fixture.ecfr()).size() + rows(fixture.nist()).size()).isEqualTo(4);
+
+        fixture.nextDay();
+        assertThat(runJob()).isZero();
+        assertThat(rows(fixture.ecfr()).size() + rows(fixture.nist()).size()).isEqualTo(8);
+        assertThat(rows(fixture.nist()).get(1).get("scheduled_date").toString())
+                .isEqualTo(fixture.day().toString());
+    }
+
+    /**
+     * REL-01, ARCH-12: retries and overlapping executions converge on one row per request. Two jobs started together
+     * share the database; the advisory lock and the unique key leave exactly one recorded outcome per request, and
+     * neither job reports a failure for what the other one did.
+     */
+    @Test
+    @Tag("REL-01")
+    @Tag("ARCH-12")
+    void REL01_ARCH12_retriedAndOverlappingRunsConvergeOnOneRowPerRequest() throws Exception {
+        fixture.failRecordsFor.add(fixture.nist());
+        assertThat(runJob()).as("an unrecorded outcome fails the run, so Cloud Run retries it").isEqualTo(1);
+        fixture.failRecordsFor.clear();
+        assertThat(runJob()).as("the retry").isZero();
+        assertThat(rows(fixture.nist())).hasSize(1);
+        assertThat(rows(fixture.ecfr())).hasSize(3);
+
+        fixture.nextDay();
+        CompletableFuture<Integer> first = CompletableFuture.supplyAsync(this::runJob);
+        CompletableFuture<Integer> second = CompletableFuture.supplyAsync(this::runJob);
+
+        assertThat(first.get()).isZero();
+        assertThat(second.get()).isZero();
+        assertThat(rows(fixture.nist())).hasSize(2);
+        assertThat(rows(fixture.ecfr())).hasSize(6);
+    }
+
+    /**
+     * DEC-ACK: FAILED is a recorded outcome, but an outcome that could not be recorded at all fails the run (exit 1),
+     * names the check, and leaves the other sources recorded. The rerun completes.
+     */
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_anUnrecordedOutcomeFailsTheRunAndTheRerunCompletesIt(CapturedOutput output) throws Exception {
+        fixture.failRecordsFor.add(fixture.ecfr());
+        int from = output.getOut().length();
+
+        assertThat(runJob()).isEqualTo(1);
+
+        assertThat(events(output, from, "ingestion_run_incomplete")).hasSize(1);
+        assertThat(events(output, from, "ingestion_run_completed")).isEmpty();
+        assertThat(events(output, from, "source_check_unrecorded")).singleElement().satisfies(event -> assertThat(
+                event.path("check").asText()).isEqualTo(fixture.ecfr().value() + "/part-160"));
+        assertThat(rows(fixture.nist())).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("outcome", "CHANGED_STORED"));
+        assertThat(rows(fixture.ecfr())).isEmpty();
+
+        fixture.failRecordsFor.clear();
+        int rerun = output.getOut().length();
+        assertThat(runJob()).isZero();
+        assertThat(events(output, rerun, "ingestion_run_completed")).hasSize(1);
+        assertThat(rows(fixture.ecfr())).hasSize(3);
+        assertThat(rows(fixture.nist())).hasSize(1);
+    }
+
+    /**
+     * AC-01: a run fetches only what the registry names, from the registry hosts, at the registry rate, with the
+     * project User-Agent and conditional requests, and is idempotent for its date. Arguments cannot add a URL.
+     */
+    @Test
+    @Tag("AC-01")
+    void AC01_aRunFetchesOnlyRegistryRequestsPolitelyAndIdempotently() {
+        assertThat(runJob("--url=https://example.org/")).isZero();
+
+        assertThat(upstreams.lookups()).isNotEmpty().allSatisfy(host -> assertThat(host)
+                .isIn("raw.githubusercontent.com", "www.ecfr.gov"));
+        assertThat(upstreams.connections()).isNotEmpty().allSatisfy((InetSocketAddress address) -> {
+            assertThat(address.getAddress().getHostAddress()).isEqualTo(TlsUpstreams.TEST_ADDRESS);
+            assertThat(address.getPort()).isEqualTo(443);
+        });
+        List<LoggedRequest> requests = upstreams.wireMock().getAllServeEvents().stream()
+                .map(event -> event.getRequest()).toList();
+        assertThat(requests).hasSize(7).allSatisfy(request -> {
+            assertThat(request.getUrl()).matches(url -> url.startsWith("/usnistgov/oscal-content/v1.6.0/")
+                    || url.startsWith("/api/versioner/v1/"), "on the registry allow list");
+            assertThat(request.getHeader("User-Agent")).startsWith("ComplyIngestion/")
+                    .endsWith("(+https://github.com/mjh5153/comply-api-blueprint)");
+        });
+        assertThat(fixture.sleeps).as("six eCFR requests at 6 per minute: five waits of 10 s")
+                .containsExactly(Duration.ofSeconds(10), Duration.ofSeconds(10), Duration.ofSeconds(10),
+                        Duration.ofSeconds(10), Duration.ofSeconds(10));
+
+        assertThat(runJob()).isZero();
+        assertThat(upstreams.wireMock().getAllServeEvents()).as("same-day rerun is a no-op").hasSize(7);
+
+        fixture.nextDay();
+        assertThat(runJob()).isZero();
+        assertThat(upstreams.wireMock().getAllServeEvents().stream().map(event -> event.getRequest())
+                .filter(request -> request.getUrl().startsWith(UpstreamStubs.NIST_PATH))
+                .map(request -> request.getHeader("If-None-Match")))
+                .as("day 1 unconditional, day 2 conditional").containsExactlyInAnyOrder(null, UpstreamStubs.NIST_ETAG);
+        assertThat(rows(fixture.nist()).get(1)).containsEntry("outcome", "UNCHANGED").containsEntry("http_status", 304);
+    }
+
+    /**
+     * OBS-04, OBS-05, OBS-06: per-source check counts by outcome, a last-success gauge only for sources that
+     * succeeded, fetch bytes, duration, retries and rate-limited waits; the log carries failures and staleness.
+     */
+    @Test
+    @Tag("OBS-04")
+    @Tag("OBS-05")
+    @Tag("OBS-06")
+    void OBS04_OBS05_OBS06_checksAndFetchesAreMeasuredPerSource(CapturedOutput output) throws Exception {
+        UpstreamStubs.nistUnavailable(upstreams.wireMock());
+        int from = output.getOut().length();
+
+        ConfigurableApplicationContext context = job(ingestion).run();
+        MeterRegistry meters = context.getBean(MeterRegistry.class);
+        String nist = fixture.nist().value();
+        String ecfr = fixture.ecfr().value();
+
+        assertThat(meters.get("comply.source.checks").tags("source_id", nist, "outcome", "failed").counter().count())
+                .isEqualTo(1.0);
+        assertThat(meters.get("comply.fetch.retries").tag("source_id", nist).counter().count()).isEqualTo(2.0);
+        assertThat(meters.find("comply.source.last.success.timestamp").tag("source_id", nist).gauge()).isNull();
+        assertThat(meters.get("comply.source.checks").tags("source_id", ecfr, "outcome", "changed_stored")
+                .counter().count()).isEqualTo(3.0);
+        assertThat(meters.get("comply.source.last.success.timestamp").tag("source_id", ecfr).gauge().value())
+                .isGreaterThanOrEqualTo(IngestionFixture.START.getEpochSecond());
+        assertThat(meters.get("comply.fetch.bytes").tag("source_id", ecfr).counter().count()).isPositive();
+        assertThat(meters.get("comply.fetch.duration").tag("source_id", ecfr).timer().count()).isEqualTo(3);
+        assertThat(meters.get("comply.fetch.rate.limited").tag("source_id", ecfr).counter().count()).isEqualTo(5.0);
+        assertThat(SpringApplication.exit(context)).as("FAILED is a recorded outcome").isZero();
+
+        assertThat(events(output, from, "source_check_recorded"))
+                .filteredOn(event -> event.path("source_id").asText().equals(nist)).singleElement()
+                .satisfies(event -> {
+                    assertThat(event.path("level").asText()).isEqualTo("WARN");
+                    assertThat(event.path("outcome").asText()).isEqualTo("FAILED");
+                    assertThat(event.path("failure_class").asText()).isEqualTo("TRANSIENT");
+                    assertThat(event.path("http_status").asInt()).isEqualTo(503);
+                    assertThat(event.path("consecutive_failures").asInt()).isEqualTo(1);
+                    assertThat(event.path("stale").asBoolean()).isTrue();
+                });
     }
 }

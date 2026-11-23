@@ -32,7 +32,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02"})
+@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02", "SEC-09", "NG-02"})
 class ArchitectureTest {
 
     static final String ROOT = "io.github.mjh5153.comply";
@@ -266,6 +266,35 @@ class ArchitectureTest {
                 .check(classes);
         classes().that().haveFullyQualifiedName(ROOT + ".adapters.store.GcsRawArtifactStore")
                 .should().dependOnClassesThat().resideInAPackage("com.google.cloud.storage..")
+                .check(classes);
+    }
+
+    /**
+     * SEC-09, NG-02: no URL reaches the fetcher except through a registry definition. Only the check flow builds
+     * fetch requests (from a SourceDefinition) and only it calls the fetcher; the runtimes never touch requests.
+     */
+    @Test
+    @Tag("SEC-09")
+    @Tag("NG-02")
+    void SEC09_NG02_fetchesAreBuiltOnlyFromRegistryDefinitionsByTheCheckFlow() {
+        String application = ROOT + ".ingestion.application";
+        String fetchRequest = ROOT + ".ingestion.domain.FetchRequest";
+        noClasses().that().resideOutsideOfPackage(application + "..")
+                .should().callMethod(application + ".port.SourceFetcher", "fetch", fetchRequest)
+                .orShould().callMethod(ROOT + ".adapters.fetch.SecureFetcher", "fetch", fetchRequest)
+                .orShould().callMethod(fetchRequest, "of", ROOT + ".ingestion.domain.SourceDefinition",
+                        "java.net.URI", "java.lang.String", "java.lang.String")
+                .check(classes);
+        noClasses().that().doNotHaveFullyQualifiedName(fetchRequest)
+                .should().callConstructor(fetchRequest, "java.net.URI", ROOT + ".ingestion.domain.AllowRule",
+                        "java.util.List", "int", "java.lang.String", "java.lang.String")
+                .check(classes);
+        noClasses().that().resideInAPackage(RUNTIMES)
+                .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
+                .check(classes);
+        // Non-vacuity: the flow these rules protect exists and does call the fetcher port.
+        classes().that().haveFullyQualifiedName(application + ".CheckSource")
+                .should().dependOnClassesThat().haveFullyQualifiedName(application + ".port.SourceFetcher")
                 .check(classes);
     }
 }
