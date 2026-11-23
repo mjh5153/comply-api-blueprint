@@ -1,4 +1,4 @@
-# implements: OBS-15
+# implements: OBS-15, OBS-17, OBS-18, SEC-12
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -105,6 +105,109 @@ resource "google_monitoring_alert_policy" "restarts" {
       duration        = "0s"
       aggregations {
         alignment_period   = "300s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+}
+
+# The ingestion job is short-lived and never scraped: these alerts read the one JSON log entry it writes per check
+# (source_check_recorded) and per run (ingestion_run_completed). Cloud Run puts each stdout line in jsonPayload.
+
+# OBS-18: the same request failed on two scheduled checks in a row.
+resource "google_monitoring_alert_policy" "source_failing" {
+  project               = var.project_id
+  display_name          = "comply: source check failed twice in a row"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "consecutive_failures >= 2"
+    condition_matched_log {
+      filter = "resource.type=\"cloud_run_job\" AND jsonPayload.event=\"source_check_recorded\" AND jsonPayload.consecutive_failures>=2"
+      label_extractors = {
+        source_id = "EXTRACT(jsonPayload.source_id)"
+      }
+    }
+  }
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "604800s"
+  }
+}
+
+# OBS-17: the last non-failed check of a source is older than its freshnessPolicy.
+resource "google_monitoring_alert_policy" "source_stale" {
+  project               = var.project_id
+  display_name          = "comply: source data is stale"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "stale = true"
+    condition_matched_log {
+      filter = "resource.type=\"cloud_run_job\" AND jsonPayload.event=\"source_check_recorded\" AND jsonPayload.stale=true"
+      label_extractors = {
+        source_id = "EXTRACT(jsonPayload.source_id)"
+      }
+    }
+  }
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "604800s"
+  }
+}
+
+# SEC-12 (human decision 2026-11-23): a fetch rejected by the security policy is a security event (the runner logs
+# fetch_policy_rejected with security=true) and is alerted on.
+resource "google_monitoring_alert_policy" "fetch_policy_rejected" {
+  project               = var.project_id
+  display_name          = "comply: fetch rejected by security policy"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "fetch_policy_rejected"
+    condition_matched_log {
+      filter = "resource.type=\"cloud_run_job\" AND jsonPayload.event=\"fetch_policy_rejected\" AND jsonPayload.security=true"
+      label_extractors = {
+        source_id = "EXTRACT(jsonPayload.source_id)"
+      }
+    }
+  }
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "604800s"
+  }
+}
+
+resource "google_logging_metric" "ingestion_runs_completed" {
+  project = var.project_id
+  name    = "comply_ingestion_runs_completed"
+  filter  = "resource.type=\"cloud_run_job\" AND jsonPayload.event=\"ingestion_run_completed\""
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+# A job that never runs, or never completes, writes no check entries: this catches it. 84600s (23.5 h) is the
+# longest absence window Cloud Monitoring allows; runs are every 8 h.
+resource "google_monitoring_alert_policy" "ingestion_absent" {
+  project               = var.project_id
+  display_name          = "comply: no completed ingestion run for 23.5 hours"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "ingestion_run_completed absent"
+    condition_absent {
+      filter   = "resource.type = \"cloud_run_job\" AND metric.type = \"logging.googleapis.com/user/${google_logging_metric.ingestion_runs_completed.name}\""
+      duration = "84600s"
+      aggregations {
+        alignment_period   = "3600s"
         per_series_aligner = "ALIGN_SUM"
       }
     }

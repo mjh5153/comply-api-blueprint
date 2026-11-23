@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -22,6 +22,10 @@ variable "api_image" {
 }
 
 variable "scan_worker_image" {
+  type = string
+}
+
+variable "ingestion_image" {
   type = string
 }
 
@@ -166,6 +170,43 @@ module "scan_worker" {
   env_from_sm = {
     COMPLY_DB_PASSWORD = module.secrets.ids["comply-db-worker-credential"]
   }
+}
+
+module "raw_bucket" {
+  source       = "../gcs-raw"
+  project_id   = var.project_id
+  region       = var.region
+  name         = "${var.project_id}-comply-raw"
+  writer_email = module.iam.emails["ingestion"]
+  depends_on   = [module.services]
+}
+
+# The ingestion job: no ingress at all (it is started through the Admin API by the scheduler).
+module "ingestion_job" {
+  source                = "../cloudrun-job"
+  project_id            = var.project_id
+  region                = var.region
+  name                  = "comply-ingestion"
+  image                 = var.ingestion_image
+  service_account_email = module.iam.emails["ingestion"]
+  subnetwork_id         = module.network.subnetwork_id
+  env = {
+    COMPLY_DB_URL     = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
+    COMPLY_DB_USER    = "comply_ingestion"
+    COMPLY_RAW_BUCKET = module.raw_bucket.name
+  }
+  env_from_sm = {
+    COMPLY_DB_PASSWORD = module.secrets.ids["comply-db-ingestion-credential"]
+  }
+}
+
+module "ingestion_schedule" {
+  source                = "../scheduler"
+  project_id            = var.project_id
+  region                = var.region
+  job_name              = module.ingestion_job.name
+  service_account_email = module.iam.emails["scheduler"]
+  depends_on            = [module.services]
 }
 
 module "monitoring" {

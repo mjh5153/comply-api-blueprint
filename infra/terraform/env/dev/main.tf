@@ -32,6 +32,10 @@ variable "scan_worker_image" {
   type = string
 }
 
+variable "ingestion_image" {
+  type = string
+}
+
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -44,6 +48,7 @@ module "stack" {
   github_repository         = var.github_repository
   api_image                 = var.api_image
   scan_worker_image         = var.scan_worker_image
+  ingestion_image           = var.ingestion_image
   sql_tier                  = "db-custom-1-3840"
   sql_availability_type     = "ZONAL"
   sql_deletion_protection   = false

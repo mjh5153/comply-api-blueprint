@@ -80,6 +80,12 @@ class InfraPolicyTest {
         assertThat(stackBlock).containsPattern("(?m)^\\s*" + key + "\\s*=\\s*var\\." + variable + "\\s*$");
     }
 
+    /** {@code key = value} on a line of its own, whatever alignment terraform fmt chose. */
+    static void assertSetting(String text, String key, String value) {
+        assertThat(text).containsPattern(
+                "(?m)^\\s*" + Pattern.quote(key) + "\\s*=\\s*" + Pattern.quote(value) + "\\s*$");
+    }
+
     static int poolSize(String runtime) throws IOException {
         String yaml = Files.readString(RepoPaths.platformRoot()
                 .resolve(runtime).resolve("src/main/resources/application.yaml"));
@@ -133,7 +139,7 @@ class InfraPolicyTest {
         String iam = module("iam");
         String all = allTerraform();
 
-        for (String account : List.of("api", "ingestion", "scan", "deploy", "publisher")) {
+        for (String account : List.of("api", "ingestion", "scan", "deploy", "publisher", "scheduler")) {
             assertThat(iam).containsPattern("(?m)^\\s*" + account + "\\s*=\\s*\\[");
         }
         assertThat(all).doesNotContain("google_service_account_key", "roles/owner", "roles/editor");
@@ -177,10 +183,105 @@ class InfraPolicyTest {
                 "run.googleapis.com/container/cpu/utilizations",
                 "run.googleapis.com/container/memory/utilizations",
                 "logging.googleapis.com/user/comply_container_failures");
-        assertThat(monitoring.split("resource \"google_monitoring_alert_policy\"", -1)).hasSize(5);
+        assertThat(monitoring.split("resource \"google_monitoring_alert_policy\"", -1)).hasSize(9);
         // ADR-011: the alert must be able to fire inside the budget (prod peak 36 of 50), so 60%, not 80%
         assertThat(monitoring).contains("threshold_value = floor(var.max_connections * 0.6)");
         assertThat((int) Math.floor(intSetting(env("prod"), "max_connections") * 0.6))
                 .as("alert threshold is below the prod budgeted peak").isLessThan(connectionBudget("prod"));
+    }
+
+    @Test
+    @Tag("GCP-06")
+    void GCP06_theRawBucketIsPrivateCreateOnlyAndNeverDeletesEvidence() throws IOException {
+        String bucket = module("gcs-raw");
+        String all = allTerraform();
+        String rule = block(bucket, "lifecycle_rule {");
+
+        assertSetting(bucket, "uniform_bucket_level_access", "true");
+        assertSetting(bucket, "public_access_prevention", "\"enforced\"");
+        assertSetting(bucket, "force_destroy", "false");
+        assertSetting(block(bucket, "versioning {"), "enabled", "false");
+        assertSetting(rule, "age", "365");
+        assertSetting(rule, "type", "\"SetStorageClass\"");
+        assertSetting(rule, "storage_class", "\"NEARLINE\"");
+        assertSetting(bucket, "role", "\"roles/storage.objectCreator\"");
+        assertThat(all.split("resource \"google_storage_bucket_iam", -1)).as("one bucket grant").hasSize(2);
+        assertThat(all).doesNotContain("\"Delete\"", "roles/storage.admin", "roles/storage.objectAdmin",
+                "roles/storage.objectUser", "\"allUsers\"", "\"allAuthenticatedUsers\"");
+        assertSetting(block(module("comply-stack"), "module \"raw_bucket\""), "writer_email",
+                "module.iam.emails[\"ingestion\"]");
+        assertThat(module("project-services")).contains("\"storage.googleapis.com\"");
+    }
+
+    @Test
+    @Tag("GCP-02")
+    void GCP02_aSchedulerStartsTheSingleTaskIngestionJobEveryEightHours() throws IOException {
+        String job = module("cloudrun-job");
+        String schedule = module("scheduler");
+        String stack = module("comply-stack");
+        String ingestion = block(stack, "module \"ingestion_job\"");
+        String trigger = block(stack, "module \"ingestion_schedule\"");
+
+        assertSetting(job, "task_count", "1");
+        assertSetting(job, "parallelism", String.valueOf(INGESTION_PARALLELISM));
+        assertSetting(job, "max_retries", "3");
+        assertSetting(job, "timeout", "\"1800s\"");
+        assertThat(job).contains("@sha256:[0-9a-f]{64}$");
+        assertSetting(schedule, "schedule", "\"0 */8 * * *\"");
+        assertSetting(schedule, "time_zone", "\"Etc/UTC\"");
+        assertSetting(schedule, "role", "\"roles/run.invoker\"");
+        assertThat(schedule).contains("oauth_token", "/jobs/${var.job_name}:run");
+        assertSetting(ingestion, "service_account_email", "module.iam.emails[\"ingestion\"]");
+        assertSetting(ingestion, "COMPLY_DB_USER", "\"comply_ingestion\"");
+        assertSetting(ingestion, "COMPLY_RAW_BUCKET", "module.raw_bucket.name");
+        assertSetting(ingestion, "COMPLY_DB_PASSWORD", "module.secrets.ids[\"comply-db-ingestion-credential\"]");
+        assertSetting(trigger, "job_name", "module.ingestion_job.name");
+        assertSetting(trigger, "service_account_email", "module.iam.emails[\"scheduler\"]");
+        assertSetting(module("iam"), "scheduler", "[]");
+        assertThat(module("project-services")).contains("\"cloudscheduler.googleapis.com\"");
+        for (String name : List.of("dev", "prod")) {
+            assertSetting(block(env(name), "module \"stack\""), "ingestion_image", "var.ingestion_image");
+        }
+    }
+
+    @Test
+    @Tag("OBS-17")
+    @Tag("OBS-18")
+    void OBS17_OBS18_runLogAlertsCoverRepeatedFailuresStaleSourcesAndMissingRuns() throws IOException {
+        String monitoring = module("monitoring");
+        String failing = block(monitoring, "resource \"google_monitoring_alert_policy\" \"source_failing\"");
+        String stale = block(monitoring, "resource \"google_monitoring_alert_policy\" \"source_stale\"");
+        String absent = block(monitoring, "resource \"google_monitoring_alert_policy\" \"ingestion_absent\"");
+        String completed = block(monitoring, "resource \"google_logging_metric\" \"ingestion_runs_completed\"");
+        String runner = Files.readString(RepoPaths.platformRoot().resolve("comply-ingestion/src/main/java/io/github/"
+                + "mjh5153/comply/runtime/ingestion/IngestionRunner.java"));
+
+        assertThat(failing).contains("condition_matched_log", "jsonPayload.event=\\\"source_check_recorded\\\"",
+                "jsonPayload.consecutive_failures>=2", "EXTRACT(jsonPayload.source_id)");
+        assertThat(stale).contains("condition_matched_log", "jsonPayload.event=\\\"source_check_recorded\\\"",
+                "jsonPayload.stale=true", "EXTRACT(jsonPayload.source_id)");
+        assertThat(completed).contains("jsonPayload.event=\\\"ingestion_run_completed\\\"");
+        assertThat(absent).contains("condition_absent",
+                "logging.googleapis.com/user/${google_logging_metric.ingestion_runs_completed.name}");
+        assertSetting(absent, "duration", "\"84600s\"");
+        // The alerts match what the job actually logs.
+        assertThat(runner).contains("\"source_check_recorded\"", "\"consecutive_failures\"", "\"stale\"",
+                "\"source_id\"", "\"ingestion_run_completed\"");
+    }
+
+    /** Human decision 2026-11-23: a policy rejection is a security event and raises an alert. */
+    @Test
+    @Tag("SEC-12")
+    void SEC12_aFetchRejectedByPolicyRaisesASecurityAlert() throws IOException {
+        String monitoring = module("monitoring");
+        String rejected = block(monitoring,
+                "resource \"google_monitoring_alert_policy\" \"fetch_policy_rejected\"");
+        String runner = Files.readString(RepoPaths.platformRoot().resolve("comply-ingestion/src/main/java/io/github/"
+                + "mjh5153/comply/runtime/ingestion/IngestionRunner.java"));
+
+        assertThat(rejected).contains("condition_matched_log", "jsonPayload.event=\\\"fetch_policy_rejected\\\"",
+                "jsonPayload.security=true", "EXTRACT(jsonPayload.source_id)");
+        assertThat(rejected).containsPattern("(?m)^\\s*notification_channels\\s*=\\s*var\\.notification_channels\\s*$");
+        assertThat(runner).contains("\"fetch_policy_rejected\"", "\"security\"", "\"source_id\"");
     }
 }

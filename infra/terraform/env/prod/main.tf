@@ -32,6 +32,10 @@ variable "scan_worker_image" {
   type = string
 }
 
+variable "ingestion_image" {
+  type = string
+}
+
 variable "notification_channels" {
   type    = list(string)
   default = []
@@ -49,6 +53,7 @@ module "stack" {
   github_repository         = var.github_repository
   api_image                 = var.api_image
   scan_worker_image         = var.scan_worker_image
+  ingestion_image           = var.ingestion_image
   sql_tier                  = "db-custom-2-7680"
   sql_availability_type     = "REGIONAL"
   sql_deletion_protection   = true

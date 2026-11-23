@@ -1,4 +1,4 @@
-# implements: SEC-21, GCP-10, GCP-11
+# implements: SEC-21, GCP-10, GCP-11, GCP-02
 # One service account per workload; predefined least-privilege roles only; no keys are ever created.
 terraform {
   required_providers {
@@ -17,6 +17,8 @@ locals {
     scan      = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
     publisher = ["roles/logging.logWriter"]
     deploy    = ["roles/run.developer"]
+    # Holds no project role; its only grant is run.invoker on the ingestion job (modules/scheduler).
+    scheduler = []
   }
   bindings = flatten([
     for account, roles in local.roles : [for role in roles : { account = account, role = role }]
