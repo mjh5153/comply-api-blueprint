@@ -1,13 +1,23 @@
 package io.github.mjh5153.comply.ingestion.application.port;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.shared.domain.ContentHash;
+import io.github.mjh5153.comply.ingestion.domain.ArtifactKey;
+import io.github.mjh5153.comply.ingestion.domain.ArtifactStoreException;
+import io.github.mjh5153.comply.ingestion.domain.RetrievalManifest;
+import io.github.mjh5153.comply.ingestion.domain.StagedContent;
+import io.github.mjh5153.comply.ingestion.domain.StoreWrite;
 import java.util.Optional;
 
-/** Content-addressed, create-only raw store (GCS adapter in Phase 2). */
-@Implements({"TF-04", "DATA-36"})
+/**
+ * Content-addressed, create-only raw store. Every write is "create if absent": an existing object under the same key
+ * is never replaced and is reported as ALREADY_PRESENT, which is a success because the key is the content hash
+ * (ING-13, ING-17, DATA-09, AC-02). The manifest is written after the artifact.
+ */
+@Implements({"TF-04", "DATA-36", "ING-13", "ING-17", "DATA-09", "AC-02"})
 public interface RawArtifactStore {
-    ContentHash putIfAbsent(byte[] content, String mediaType);
+    StoreWrite putArtifact(ArtifactKey key, StagedContent content) throws ArtifactStoreException;
 
-    Optional<byte[]> get(ContentHash hash);
+    StoreWrite putManifest(ArtifactKey key, RetrievalManifest manifest) throws ArtifactStoreException;
+
+    Optional<byte[]> read(String objectName) throws ArtifactStoreException;
 }
