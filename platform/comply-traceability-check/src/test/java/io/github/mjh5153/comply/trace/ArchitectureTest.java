@@ -25,6 +25,7 @@ import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -279,15 +280,22 @@ class ArchitectureTest {
     void SEC09_NG02_fetchesAreBuiltOnlyFromRegistryDefinitionsByTheCheckFlow() {
         String application = ROOT + ".ingestion.application";
         String fetchRequest = ROOT + ".ingestion.domain.FetchRequest";
+        String sourceFetcher = application + ".port.SourceFetcher";
+        // The exact signatures the rules below pin. The non-vacuity checks at the end use the same lists, so a
+        // signature change fails the build instead of leaving every rule matching nothing.
+        List<String> fetchParams = List.of(fetchRequest);
+        List<String> ofParams = List.of(ROOT + ".ingestion.domain.SourceDefinition", "java.net.URI",
+                "java.lang.String", "java.lang.String");
+        List<String> constructorParams = List.of("java.net.URI", ROOT + ".ingestion.domain.AllowRule",
+                "java.util.List", "int", "java.lang.String", "java.lang.String");
         noClasses().that().resideOutsideOfPackage(application + "..")
-                .should().callMethod(application + ".port.SourceFetcher", "fetch", fetchRequest)
-                .orShould().callMethod(ROOT + ".adapters.fetch.SecureFetcher", "fetch", fetchRequest)
-                .orShould().callMethod(fetchRequest, "of", ROOT + ".ingestion.domain.SourceDefinition",
-                        "java.net.URI", "java.lang.String", "java.lang.String")
+                .should().callMethod(sourceFetcher, "fetch", fetchParams.toArray(String[]::new))
+                .orShould().callMethod(ROOT + ".adapters.fetch.SecureFetcher", "fetch",
+                        fetchParams.toArray(String[]::new))
+                .orShould().callMethod(fetchRequest, "of", ofParams.toArray(String[]::new))
                 .check(classes);
         noClasses().that().doNotHaveFullyQualifiedName(fetchRequest)
-                .should().callConstructor(fetchRequest, "java.net.URI", ROOT + ".ingestion.domain.AllowRule",
-                        "java.util.List", "int", "java.lang.String", "java.lang.String")
+                .should().callConstructor(fetchRequest, constructorParams.toArray(String[]::new))
                 .check(classes);
         noClasses().that().resideInAPackage(RUNTIMES)
                 .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
@@ -309,7 +317,7 @@ class ArchitectureTest {
                 .check(classes);
         // Inside the application package only the check flow (CheckSource and its inner classes) uses them.
         noClasses().that().resideInAPackage(application + "..")
-                .and().resideOutsideOfPackage(application + ".port..")
+                .and().doNotHaveFullyQualifiedName(sourceFetcher)
                 .and().haveNameNotMatching(application.replace(".", "\\.") + "\\.CheckSource(\\$.*)?")
                 .should().dependOnClassesThat().haveFullyQualifiedName(fetchRequest)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(application + ".port.SourceFetcher")
@@ -322,13 +330,22 @@ class ArchitectureTest {
                 .toList();
         org.assertj.core.api.Assertions.assertThat(checkFlow).as("CheckSource and its inner classes").isNotEmpty();
         org.assertj.core.api.Assertions.assertThat(checkFlow)
-                .as("the check flow calls SourceFetcher.fetch")
+                .as("the check flow calls SourceFetcher.fetch(FetchRequest)")
                 .anyMatch(c -> c.getMethodCallsFromSelf().stream().anyMatch(call ->
-                        call.getTargetOwner().getName().equals(application + ".port.SourceFetcher")
-                                && call.getName().equals("fetch")));
+                        call.getTargetOwner().getName().equals(sourceFetcher) && call.getName().equals("fetch")
+                                && parameterNames(call.getTarget().getRawParameterTypes()).equals(fetchParams)));
         org.assertj.core.api.Assertions.assertThat(checkFlow)
-                .as("the check flow builds requests with FetchRequest.of")
+                .as("the check flow builds requests with FetchRequest.of(SourceDefinition, URI, String, String)")
                 .anyMatch(c -> c.getMethodCallsFromSelf().stream().anyMatch(call ->
-                        call.getTargetOwner().getName().equals(fetchRequest) && call.getName().equals("of")));
+                        call.getTargetOwner().getName().equals(fetchRequest) && call.getName().equals("of")
+                                && parameterNames(call.getTarget().getRawParameterTypes()).equals(ofParams)));
+        org.assertj.core.api.Assertions.assertThat(classes.get(fetchRequest).getConstructors())
+                .as("FetchRequest still has the constructor the private-constructor rule pins")
+                .anyMatch(constructor -> parameterNames(constructor.getRawParameterTypes())
+                        .equals(constructorParams));
+    }
+
+    private static List<String> parameterNames(List<JavaClass> types) {
+        return types.stream().map(JavaClass::getName).toList();
     }
 }

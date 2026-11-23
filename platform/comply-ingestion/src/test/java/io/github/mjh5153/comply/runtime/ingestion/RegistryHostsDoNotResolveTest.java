@@ -31,6 +31,8 @@ class RegistryHostsDoNotResolveTest {
                 hosts.add(matcher.group(1));
             }
         }
+        // Proves the checked-in hosts file was loaded: this name exists nowhere else.
+        assertThat(InetAddress.getByName("comply-test-hosts-sentinel.invalid").getHostAddress()).isEqualTo("127.0.0.1");
         assertThat(hosts).as("hosts read from the production registry").contains("www.ecfr.gov");
         for (String host : hosts) {
             assertThatThrownBy(() -> InetAddress.getByName(host)).as(host).isInstanceOf(UnknownHostException.class);

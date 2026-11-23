@@ -18,5 +18,7 @@ class NoLiveDnsTest {
     void TEST16_PRE06_aRealRegistryHostDoesNotResolveInTheTestJvm() throws Exception {
         assertThatThrownBy(() -> InetAddress.getByName("www.ecfr.gov")).isInstanceOf(UnknownHostException.class);
         assertThat(InetAddress.getByName("localhost").isLoopbackAddress()).isTrue();
+        // Proves the checked-in hosts file was loaded: this name exists nowhere else.
+        assertThat(InetAddress.getByName("comply-test-hosts-sentinel.invalid").getHostAddress()).isEqualTo("127.0.0.1");
     }
 }
