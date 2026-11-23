@@ -255,4 +255,17 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAPackage("okhttp3..")
                 .check(classes);
     }
+
+    @Test
+    @Tag("CUR-02")
+    void CUR02_onlyTheStorePackageUsesTheGcsClient() {
+        noClasses().that().resideInAPackage(ROOT + "..")
+                .and().resideOutsideOfPackage(ROOT + ".adapters.store..")
+                .and().resideOutsideOfPackage(ROOT + ".runtime..")
+                .should().dependOnClassesThat().resideInAPackage("com.google.cloud.storage..")
+                .check(classes);
+        classes().that().haveFullyQualifiedName(ROOT + ".adapters.store.GcsRawArtifactStore")
+                .should().dependOnClassesThat().resideInAPackage("com.google.cloud.storage..")
+                .check(classes);
+    }
 }
