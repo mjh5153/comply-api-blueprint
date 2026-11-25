@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/canonical/1/run.schema.json",
+  "title": "Canonical normalization run metadata (canonical/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["parserId", "parserVersion", "canonicalSchemaVersion", "unitCount", "unitsByKind", "sourcePublished",
+    "sourceEffective", "editionNote"],
+  "properties": {
+    "parserId": {"enum": ["oscal-catalog-json", "ecfr-full-xml"]},
+    "parserVersion": {"type": "integer", "minimum": 1},
+    "canonicalSchemaVersion": {"const": "canonical/1"},
+    "unitCount": {"type": "integer", "minimum": 1},
+    "unitsByKind": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+    "sourcePublished": {"$ref": "#/definitions/sourceTime"},
+    "sourceEffective": {"$ref": "#/definitions/sourceTime"},
+    "editionNote": {"type": ["string", "null"]}
+  },
+  "definitions": {
+    "sourceTime": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["known", "value"],
+          "properties": {"known": {"const": true}, "value": {"type": "string", "format": "date-time"}}},
+        {"type": "object", "additionalProperties": false, "required": ["known", "reason"],
+          "properties": {"known": {"const": false}, "reason": {"type": "string", "minLength": 1}}}
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"parserId": {"const": "ecfr-full-xml"}}},
+      "then": {"properties": {"editionNote": {"const": "eCFR editorial compilation; not the official legal edition"}}},
+      "else": {"properties": {"editionNote": {"type": "null"}}}
+    }
+  ]
+}

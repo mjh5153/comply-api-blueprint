@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/canonical/1/nist-unit.schema.json",
+  "title": "Canonical NIST SP 800-53 unit (canonical/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["locator", "parentLocator", "ordinal", "kind", "body"],
+  "properties": {
+    "locator": {"type": "string", "pattern": "^nist:[A-Za-z0-9][A-Za-z0-9._/~-]*$", "maxLength": 512},
+    "parentLocator": {"type": ["string", "null"], "pattern": "^nist:", "maxLength": 512},
+    "ordinal": {"type": "integer", "minimum": 1},
+    "kind": {"enum": ["CONTROL", "CONTROL_ENHANCEMENT", "PARAMETER", "PART"]},
+    "body": {"type": "object"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"enum": ["CONTROL", "CONTROL_ENHANCEMENT"]}}},
+      "then": {"properties": {"body": {
+        "required": ["id", "title", "withdrawn"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "withdrawn": {"type": "boolean"},
+          "group": {"type": "string", "minLength": 1}
+        }
+      }}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "PARAMETER"}}},
+      "then": {"properties": {"body": {"required": ["id"], "properties": {"id": {"type": "string", "minLength": 1}}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "PART"}}},
+      "then": {"properties": {"body": {
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "minLength": 1}, "prose": {"type": "string"}},
+        "not": {"required": ["parts"]}
+      }}}
+    }
+  ]
+}
