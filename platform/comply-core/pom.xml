@@ -50,6 +50,7 @@
                                         <exclude>io.github.mjh5153.comply:comply-api</exclude>
                                         <exclude>io.github.mjh5153.comply:comply-ingestion</exclude>
                                         <exclude>io.github.mjh5153.comply:comply-scan-worker</exclude>
+                                        <exclude>io.github.mjh5153.comply:comply-observability</exclude>
                                     </excludes>
                                     <message>comply-core must stay framework-free (ARCH-01, ARCH-06)</message>
                                 </bannedDependencies>

@@ -40,7 +40,7 @@ class ArchitectureTest {
     static final String[] CORE_PACKAGES = {
         ROOT + ".shared..", ROOT + ".tenancy..", ROOT + ".catalog..", ROOT + ".rules..",
         ROOT + ".ingestion..", ROOT + ".review..", ROOT + ".scan..", ROOT + ".inference..",
-        ROOT + ".audit..", ROOT + ".lifecycle.."
+        ROOT + ".audit..", ROOT + ".lifecycle..", ROOT + ".normalization.."
     };
     static final String ADAPTERS = ROOT + ".adapters..";
     static final String RUNTIMES = ROOT + ".runtime..";
