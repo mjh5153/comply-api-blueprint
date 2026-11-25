@@ -1,5 +1,6 @@
 package io.github.mjh5153.comply.adapters.store;
 
+import com.google.cloud.storage.Blob;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
@@ -13,6 +14,7 @@ import io.github.mjh5153.comply.ingestion.domain.StagedContent;
 import io.github.mjh5153.comply.ingestion.domain.StoreWrite;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.Channels;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -21,7 +23,7 @@ import java.util.Optional;
  * already exists under this content-hash key and counts as success (ING-13, ING-17, DATA-09, AC-02). Only the content
  * type is set as object metadata; the database row is the run record (DATA-08).
  */
-@Implements({"ING-13", "ING-17", "DATA-08", "DATA-09", "AC-02"})
+@Implements({"ING-13", "ING-17", "DATA-08", "DATA-09", "AC-02", "ING-14"})
 public final class GcsRawArtifactStore implements RawArtifactStore {
     private static final int PRECONDITION_FAILED = 412;
     private static final int NOT_FOUND = 404;
@@ -69,6 +71,21 @@ public final class GcsRawArtifactStore implements RawArtifactStore {
                 return Optional.empty();
             }
             throw new ArtifactStoreException("cannot read " + objectName + ": HTTP " + e.getCode(), e);
+        }
+    }
+
+    /** Streams the object in chunks; the whole artifact is never held in memory (ING-14). */
+    @Override
+    public Optional<InputStream> open(String objectName) throws ArtifactStoreException {
+        try {
+            Blob blob = storage.get(BlobId.of(bucket, objectName));
+            if (blob == null) {
+                return Optional.empty();
+            }
+            // Pinned to the generation just looked up, so the stream cannot mix two objects.
+            return Optional.of(Channels.newInputStream(storage.reader(blob.getBlobId())));
+        } catch (StorageException e) {
+            throw new ArtifactStoreException("cannot open " + objectName + ": HTTP " + e.getCode(), e);
         }
     }
 

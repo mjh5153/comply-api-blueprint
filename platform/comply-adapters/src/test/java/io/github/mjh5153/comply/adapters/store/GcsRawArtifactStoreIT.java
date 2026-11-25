@@ -11,8 +11,10 @@ import com.google.cloud.storage.StorageException;
 import com.google.cloud.storage.StorageOptions;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.store.testing.RawArtifactStoreContract;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -22,7 +24,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /** The GCS adapter against fake-gcs-server. No cloud project, credentials or network beyond the container. */
-@Implements({"ING-13", "ING-17", "DATA-08", "DATA-09", "AC-02"})
+@Implements({"ING-13", "ING-17", "DATA-08", "DATA-09", "AC-02", "ING-14"})
 class GcsRawArtifactStoreIT {
     static final String BUCKET = "comply-raw-test";
     static GenericContainer<?> fakeGcs;
@@ -78,5 +80,22 @@ class GcsRawArtifactStoreIT {
     @Tag("AC-02")
     void ING13_ING17_DATA08_DATA09_AC02_theGcsStorePassesTheStoreContract() throws Exception {
         RawArtifactStoreContract.verify(new GcsRawArtifactStore(storage, BUCKET), dir);
+    }
+
+    @Test
+    @Tag("ING-14")
+    void ING14_openStreamsAStoredObjectAndAMissingObjectIsEmpty() throws Exception {
+        GcsRawArtifactStore store = new GcsRawArtifactStore(storage, BUCKET);
+        byte[] content = "x".repeat(3 * 1024 * 1024).getBytes(StandardCharsets.UTF_8);
+        storage.create(BlobInfo.newBuilder(BlobId.of(BUCKET, "probe/open")).build(), content);
+
+        Optional<InputStream> opened = store.open("probe/open");
+
+        assertThat(opened).isPresent();
+        try (InputStream in = opened.get()) {
+            assertThat(in).isNotInstanceOf(java.io.ByteArrayInputStream.class);
+            assertThat(in.readAllBytes()).isEqualTo(content);
+        }
+        assertThat(store.open("probe/absent")).isEmpty();
     }
 }

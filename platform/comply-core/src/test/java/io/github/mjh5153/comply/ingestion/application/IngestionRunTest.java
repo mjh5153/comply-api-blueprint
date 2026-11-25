@@ -92,4 +92,31 @@ class IngestionRunTest {
         assertThat(telemetry).hasSize(2);
         assertThat(lock.held).as("the lock is released").isEmpty();
     }
+
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_aTelemetryFailureNeverMarksARecordedCheckUnrecorded() {
+        IngestionRun brokenMeters = new IngestionRun(SourceRegistry.of(List.of(Sources.nist(), Sources.ecfr())),
+                new CheckSource(fetcher, new FakeStore(), checks, new FakeMetadata(), CLOCK, Sources.REGISTRY),
+                checks, lock, (source, report) -> {
+                    throw new IllegalStateException("meter registry broken");
+                });
+
+        IngestionRun.Result result = brokenMeters.run(DAY);
+
+        assertThat(result.allRecorded()).isTrue();
+        assertThat(result.reports()).hasSize(2);
+        assertThat(lock.held).isEmpty();
+    }
+
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_anUnrecordedCheckNamesTheExceptionClassOnly() {
+        checks.failRecordsFor = Sources.ecfr().sourceId();
+
+        IngestionRun.Result result = run.run(DAY);
+
+        assertThat(result.failures()).containsExactly(
+                new IngestionRun.Unrecorded("ecfr-title45-hipaa/part-164", "IllegalStateException"));
+    }
 }

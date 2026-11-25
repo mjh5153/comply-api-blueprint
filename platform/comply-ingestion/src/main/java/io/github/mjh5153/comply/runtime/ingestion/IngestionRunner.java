@@ -43,9 +43,10 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
         for (CheckReport report : result.reports()) {
             log(report);
         }
-        for (String check : result.unrecorded()) {
+        for (IngestionRun.Unrecorded failure : result.failures()) {
             LOG.error("source check unrecorded", kv("event", "source_check_unrecorded"),
-                    kv("scheduled_date", scheduledDate.toString()), kv("check", check));
+                    kv("scheduled_date", scheduledDate.toString()), kv("check", failure.check()),
+                    kv("error_type", failure.errorType()));
         }
         for (SourceId source : result.lockedElsewhere()) {
             LOG.info("source locked by another run", kv("event", "source_locked_elsewhere"),

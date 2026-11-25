@@ -38,21 +38,30 @@ public final class IngestionRun {
         this.telemetry = telemetry;
     }
 
-    public record Result(List<CheckReport> reports, List<String> unrecorded, List<SourceId> lockedElsewhere) {
+    /** A check whose outcome could not be recorded; {@code errorType} is a simple class name, never a message. */
+    public record Unrecorded(String check, String errorType) {
+    }
+
+    public record Result(List<CheckReport> reports, List<Unrecorded> failures, List<SourceId> lockedElsewhere) {
         public Result {
             reports = List.copyOf(reports);
-            unrecorded = List.copyOf(unrecorded);
+            failures = List.copyOf(failures);
             lockedElsewhere = List.copyOf(lockedElsewhere);
         }
 
+        /** The unrecorded checks as {@code <source>/<request>}. */
+        public List<String> unrecorded() {
+            return failures.stream().map(Unrecorded::check).toList();
+        }
+
         public boolean allRecorded() {
-            return unrecorded.isEmpty();
+            return failures.isEmpty();
         }
     }
 
     public Result run(LocalDate scheduledDate) {
         List<CheckReport> reports = new ArrayList<>();
-        List<String> unrecorded = new ArrayList<>();
+        List<Unrecorded> failures = new ArrayList<>();
         List<SourceId> lockedElsewhere = new ArrayList<>();
         for (SourceDefinition source : registry.enabled()) {
             String current = source.sourceId().value() + "/*";
@@ -69,22 +78,34 @@ public final class IngestionRun {
                     // Re-read under the lock: another run may have finished this source in between.
                     for (SourceRequest request : due(source, scheduledDate)) {
                         current = source.sourceId().value() + "/" + request.key();
+                        Optional<CheckReport> report;
                         try {
-                            checkSource.check(source, request, scheduledDate).ifPresent(report -> {
-                                reports.add(report);
-                                telemetry.recorded(source, report);
-                            });
+                            report = checkSource.check(source, request, scheduledDate);
                         } catch (RuntimeException e) {
                             // Each request fails alone: only a failure to read or record lands here (DEC-ACK).
-                            unrecorded.add(current);
+                            failures.add(new Unrecorded(current, e.getClass().getSimpleName()));
+                            continue;
                         }
+                        report.ifPresent(r -> {
+                            reports.add(r);
+                            observe(source, r);
+                        });
                     }
                 }
             } catch (RuntimeException e) {
-                unrecorded.add(current);
+                failures.add(new Unrecorded(current, e.getClass().getSimpleName()));
             }
         }
-        return new Result(reports, unrecorded, lockedElsewhere);
+        return new Result(reports, failures, lockedElsewhere);
+    }
+
+    /** The port must not throw; if it does anyway, the check stays recorded and the run's outcome is unchanged. */
+    private void observe(SourceDefinition source, CheckReport report) {
+        try {
+            telemetry.recorded(source, report);
+        } catch (RuntimeException e) {
+            // Deliberately ignored: metrics never decide whether an outcome was recorded (DEC-ACK).
+        }
     }
 
     private List<SourceRequest> due(SourceDefinition source, LocalDate scheduledDate) {
