@@ -10,6 +10,8 @@
 
 **Specs:** `docs/superpowers/specs/2026-11-23-phase-2b-normalize-design.md` (P2b, Gate A approved 2026-11-23, TEST-05 split), governed by `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (umbrella). Where they disagree the umbrella governs.
 
+**Status:** Approved at Gate B (human, 2026-11-24, "Approve"; decisions 1–35 as written, including the human items 1–7 and 19–21).
+
 ## Global Constraints
 
 - Java 17 language level: no pattern-matching `switch`, no record patterns; `instanceof` patterns are fine.
