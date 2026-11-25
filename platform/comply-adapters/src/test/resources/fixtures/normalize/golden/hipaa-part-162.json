@@ -1,0 +1,318 @@
+{
+  "run" : {
+    "canonicalSchemaVersion" : "canonical/1",
+    "editionNote" : "eCFR editorial compilation; not the official legal edition",
+    "parserId" : "ecfr-full-xml",
+    "parserVersion" : 1,
+    "sourceEffective" : {
+      "known" : true,
+      "value" : "2026-05-26T00:00:00Z"
+    },
+    "sourcePublished" : {
+      "known" : false,
+      "reason" : "eCFR states no publication time"
+    },
+    "unitCount" : 27,
+    "unitsByKind" : {
+      "APPLICABILITY" : 1,
+      "DEFINITION" : 21,
+      "NOTE" : 1,
+      "PART" : 1,
+      "SECTION" : 2,
+      "SUBPART" : 1
+    }
+  },
+  "units" : [
+    {
+      "body" : {
+        "authority" : "Authority: 42 U.S.C. 1320d—1320d-9 and secs. 1104 and 10109 of Pub. L. 111-148, 124 Stat. 146-154 and 915-917.",
+        "heading" : "PART 162—ADMINISTRATIVE REQUIREMENTS",
+        "part" : "162",
+        "source" : "Source: 65 FR 50367, Aug. 17, 2000, unless otherwise noted.",
+        "title" : "45"
+      },
+      "kind" : "PART",
+      "locator" : "ecfr:45/162",
+      "ordinal" : 1,
+      "parentLocator" : null
+    },
+    {
+      "body" : {
+        "heading" : "Subpart A—General Provisions",
+        "subpart" : "A"
+      },
+      "kind" : "SUBPART",
+      "locator" : "ecfr:45/162/A",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/162"
+    },
+    {
+      "body" : {
+        "heading" : "§ 162.100 Applicability.",
+        "section" : "162.100"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/162/A/162.100",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/162/A"
+    },
+    {
+      "body" : {
+        "text" : "Covered entities (as defined in § 160.103 of this subchapter) must comply with the applicable requirements of this part."
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/162/A/162.100(u1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/162/A/162.100"
+    },
+    {
+      "body" : {
+        "heading" : "§ 162.103 Definitions.",
+        "section" : "162.103"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/162/A/162.103",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/162/A"
+    },
+    {
+      "body" : {
+        "text" : "For purposes of this part, the following definitions apply:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(u1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Attachment information",
+        "term" : "Attachment information",
+        "text" : "Attachment information means documentation that enables the health plan to make a decision about health care that is not included in a health care claims or equivalent encounter information transaction, as described in § 162.1101."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Attachment-information)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Code set",
+        "term" : "Code set",
+        "text" : "Code set means any set of codes used to encode data elements, such as tables of terms, medical concepts, medical diagnostic codes, or medical procedure codes. A code set includes the codes and the descriptors of the codes."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Code-set)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Code set maintaining organization",
+        "term" : "Code set maintaining organization",
+        "text" : "Code set maintaining organization means an organization that creates and maintains the code sets adopted by the Secretary for use in the transactions for which standards are adopted in this part."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Code-set-maintaining-organization)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Covered health care provider",
+        "term" : "Covered health care provider",
+        "text" : "Covered health care provider means a health care provider that meets the definition at paragraph (3) of the definition of “covered entity” at § 160.103."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Covered-health-care-provider)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Data condition",
+        "term" : "Data condition",
+        "text" : "Data condition means the rule that describes the circumstances under which a covered entity must use a particular data element or segment."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Data-condition)",
+      "ordinal" : 6,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Data content",
+        "term" : "Data content",
+        "text" : "Data content means all the data elements and code sets inherent to a transaction, and not related to the format of the transaction. Data elements that are related to the format are not data content."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Data-content)",
+      "ordinal" : 7,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Data element",
+        "term" : "Data element",
+        "text" : "Data element means the smallest named unit of information in a transaction."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Data-element)",
+      "ordinal" : 8,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Data set",
+        "term" : "Data set",
+        "text" : "Data set means a semantically meaningful unit of information exchanged between two parties to a transaction."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Data-set)",
+      "ordinal" : 9,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Descriptor",
+        "term" : "Descriptor",
+        "text" : "Descriptor means the text defining a code."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Descriptor)",
+      "ordinal" : 10,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Designated standard maintenance organization (DSMO)",
+        "term" : "Designated standard maintenance organization (DSMO)",
+        "text" : "Designated standard maintenance organization (DSMO) means an organization designated by the Secretary under § 162.910(a)."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Designated-standard-maintenance-organization-DSMO)",
+      "ordinal" : 11,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Direct data entry",
+        "term" : "Direct data entry",
+        "text" : "Direct data entry means the direct entry of data (for example, using dumb terminals or web browsers) that is immediately transmitted into a health plan's computer."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Direct-data-entry)",
+      "ordinal" : 12,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Electronic signature",
+        "term" : "Electronic signature",
+        "text" : "Electronic signature means an electronic sound, symbol, or process, attached to, or logically associated with attachment information and executed by a person with the intent to sign the attachment information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Electronic-signature)",
+      "ordinal" : 13,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Format",
+        "term" : "Format",
+        "text" : "Format refers to those data elements that provide or control the enveloping or hierarchical structure, or assist in identifying data content of, a transaction."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Format)",
+      "ordinal" : 14,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "HCPCS",
+        "term" : "HCPCS",
+        "text" : "HCPCS stands for the Health [Care Financing Administration] Common Procedure Coding System."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:HCPCS)",
+      "ordinal" : 15,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Maintain",
+        "term" : "Maintain",
+        "text" : "Maintain or maintenance refers to activities necessary to support the use of a standard adopted by the Secretary, including technical corrections to an implementation specification, and enhancements or expansion of a code set. This term excludes the activities related to the adoption of a new standard or implementation specification, or modification to an adopted standard or implementation specification."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Maintain)",
+      "ordinal" : 16,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Maximum defined data",
+        "term" : "Maximum defined data",
+        "text" : "Maximum defined data set means all of the required data elements for a particular standard based on a specific implementation specification."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Maximum-defined-data)",
+      "ordinal" : 17,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Operating rules",
+        "term" : "Operating rules",
+        "text" : "Operating rules means the necessary business rules and guidelines for the electronic exchange of information that are not defined by a standard or its implementation specifications as adopted for purposes of this part."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Operating-rules)",
+      "ordinal" : 18,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Segment",
+        "term" : "Segment",
+        "text" : "Segment means a group of related data elements in a transaction."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Segment)",
+      "ordinal" : 19,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Stage 1 payment initiation",
+        "term" : "Stage 1 payment initiation",
+        "text" : "Stage 1 payment initiation means a health plan's order, instruction or authorization to its financial institution to make a health care claims payment using an electronic funds transfer (EFT) through the ACH Network."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Stage-1-payment-initiation)",
+      "ordinal" : 20,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "heading" : "Standard transaction",
+        "term" : "Standard transaction",
+        "text" : "Standard transaction means a transaction that complies with an applicable standard and associated operating rules adopted under this part."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/162/A/162.103(def:Standard-transaction)",
+      "ordinal" : 21,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    },
+    {
+      "body" : {
+        "element" : "CITA",
+        "text" : "[65 FR 50367, Aug. 17, 2000, as amended at 68 FR 8374, Feb. 20, 2003; 74 FR 3324, Jan. 16, 2009; 76 FR 40495, July 8, 2011; 77 FR 1589, Jan. 10, 2012; 77 FR 54719, Sept. 5, 2012; 84 FR 57629, Oct. 28, 2019; 91 FR 14404, Mar. 24, 2026]"
+      },
+      "kind" : "NOTE",
+      "locator" : "ecfr:45/162/A/162.103(cita)",
+      "ordinal" : 22,
+      "parentLocator" : "ecfr:45/162/A/162.103"
+    }
+  ]
+}

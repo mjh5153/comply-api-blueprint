@@ -1,0 +1,874 @@
+{
+  "run" : {
+    "canonicalSchemaVersion" : "canonical/1",
+    "editionNote" : "eCFR editorial compilation; not the official legal edition",
+    "parserId" : "ecfr-full-xml",
+    "parserVersion" : 1,
+    "sourceEffective" : {
+      "known" : true,
+      "value" : "2026-11-19T00:00:00Z"
+    },
+    "sourcePublished" : {
+      "known" : false,
+      "reason" : "eCFR states no publication time"
+    },
+    "unitCount" : 79,
+    "unitsByKind" : {
+      "APPLICABILITY" : 5,
+      "EXCEPTION" : 1,
+      "NOTE" : 2,
+      "PART" : 1,
+      "REQUIREMENT" : 64,
+      "SECTION" : 3,
+      "SUBPART" : 3
+    }
+  },
+  "units" : [
+    {
+      "body" : {
+        "authority" : "Authority: 42 U.S.C. 1302(a); 42 U.S.C. 1320d-1320d-9; sec. 264, Pub. L. 104-191, 110 Stat. 2033-2034 (42 U.S.C. 1320d-2(note)); and secs. 13400-13424, Pub. L. 111-5, 123 Stat. 258-279. Link to an amendment published at 91 FR 74962, Nov. 19, 2026.",
+        "heading" : "PART 164—SECURITY AND PRIVACY",
+        "part" : "164",
+        "source" : "Source: 65 FR 82802, Dec. 28, 2000, unless otherwise noted.",
+        "title" : "45"
+      },
+      "kind" : "PART",
+      "locator" : "ecfr:45/164",
+      "ordinal" : 1,
+      "parentLocator" : null
+    },
+    {
+      "body" : {
+        "heading" : "Subpart A—General Provisions",
+        "subpart" : "A"
+      },
+      "kind" : "SUBPART",
+      "locator" : "ecfr:45/164/A",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164"
+    },
+    {
+      "body" : {
+        "heading" : "§ 164.104 Applicability.",
+        "section" : "164.104"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/164/A/164.104",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/A"
+    },
+    {
+      "body" : {
+        "designator" : "(a)",
+        "text" : "Except as otherwise provided, the standards, requirements, and implementation specifications adopted under this part apply to the following entities:"
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/164/A/164.104(a)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/A/164.104"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "A health plan."
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/164/A/164.104(a)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/A/164.104(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "A health care clearinghouse."
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/164/A/164.104(a)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/A/164.104(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "A health care provider who transmits any health information in electronic form in connection with a transaction covered by this subchapter."
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/164/A/164.104(a)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/A/164.104(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(b)",
+        "text" : "Where provided, the standards, requirements, and implementation specifications adopted under this part apply to a business associate."
+      },
+      "kind" : "APPLICABILITY",
+      "locator" : "ecfr:45/164/A/164.104(b)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/A/164.104"
+    },
+    {
+      "body" : {
+        "element" : "CITA",
+        "text" : "[68 FR 8375, Feb. 20, 2003, as amended at 78 FR 5692, Jan. 25, 2013]"
+      },
+      "kind" : "NOTE",
+      "locator" : "ecfr:45/164/A/164.104(cita)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/A/164.104"
+    },
+    {
+      "body" : {
+        "heading" : "Subpart C—Security Standards for the Protection of Electronic Protected Health Information",
+        "subpart" : "C"
+      },
+      "kind" : "SUBPART",
+      "locator" : "ecfr:45/164/C",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164"
+    },
+    {
+      "body" : {
+        "heading" : "§ 164.308 Administrative safeguards.",
+        "section" : "164.308"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/164/C/164.308",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C"
+    },
+    {
+      "body" : {
+        "designator" : "(a)",
+        "text" : "A covered entity or business associate must, in accordance with § 164.306:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Security management process.",
+        "text" : "Standard: Security management process. Implement policies and procedures to prevent, detect, contain, and correct security violations."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specifications:",
+        "text" : "Implementation specifications:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "heading" : "Risk analysis (Required).",
+        "text" : "Risk analysis (Required). Conduct an accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of electronic protected health information held by the covered entity or business associate."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "heading" : "Risk management (Required).",
+        "text" : "Risk management (Required). Implement security measures sufficient to reduce risks and vulnerabilities to a reasonable and appropriate level to comply with § 164.306(a)."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "heading" : "Sanction policy (Required).",
+        "text" : "Sanction policy (Required). Apply appropriate sanctions against workforce members who fail to comply with the security policies and procedures of the covered entity or business associate."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(D)",
+        "heading" : "Information system activity review (Required).",
+        "text" : "Information system activity review (Required). Implement procedures to regularly review records of information system activity, such as audit logs, access reports, and security incident tracking reports."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(1)(ii)(D)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(1)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "heading" : "Standard: Assigned security responsibility.",
+        "text" : "Standard: Assigned security responsibility. Identify the security official who is responsible for the development and implementation of the policies and procedures required by this subpart for the covered entity or business associate."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Workforce security.",
+        "text" : "Standard: Workforce security. Implement policies and procedures to ensure that all members of its workforce have appropriate access to electronic protected health information, as provided under paragraph (a)(4) of this section, and to prevent those workforce members who do not have access under paragraph (a)(4) of this section from obtaining access to electronic protected health information."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(3)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specifications:",
+        "text" : "Implementation specifications:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(3)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "heading" : "Authorization and/or supervision (Addressable).",
+        "text" : "Authorization and/or supervision (Addressable). Implement procedures for the authorization and/or supervision of workforce members who work with electronic protected health information or in locations where it might be accessed."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(3)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "heading" : "Workforce clearance procedure (Addressable).",
+        "text" : "Workforce clearance procedure (Addressable). Implement procedures to determine that the access of a workforce member to electronic protected health information is appropriate."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(3)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "heading" : "Termination procedures (Addressable).",
+        "text" : "Termination procedures (Addressable). Implement procedures for terminating access to electronic protected health information when the employment of, or other arrangement with, a workforce member ends or as required by determinations made as specified in paragraph (a)(3)(ii)(B) of this section."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(3)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(3)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(4)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Information access management.",
+        "text" : "Standard: Information access management. Implement policies and procedures for authorizing access to electronic protected health information that are consistent with the applicable requirements of subpart E of this part."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(4)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specifications:",
+        "text" : "Implementation specifications:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(4)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "heading" : "Isolating health care clearinghouse functions (Required).",
+        "text" : "Isolating health care clearinghouse functions (Required). If a health care clearinghouse is part of a larger organization, the clearinghouse must implement policies and procedures that protect the electronic protected health information of the clearinghouse from unauthorized access by the larger organization."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(4)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "heading" : "Access authorization (Addressable).",
+        "text" : "Access authorization (Addressable). Implement policies and procedures for granting access to electronic protected health information, for example, through access to a workstation, transaction, program, process, or other mechanism."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(4)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "heading" : "Access establishment and modification (Addressable).",
+        "text" : "Access establishment and modification (Addressable). Implement policies and procedures that, based upon the covered entity's or the business associate's access authorization policies, establish, document, review, and modify a user's right of access to a workstation, transaction, program, or process."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(4)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(4)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(5)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Security awareness and training.",
+        "text" : "Standard: Security awareness and training. Implement a security awareness and training program for all members of its workforce (including management)."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specifications.",
+        "text" : "Implementation specifications. Implement:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "heading" : "Security reminders (Addressable).",
+        "text" : "Security reminders (Addressable). Periodic security updates."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "heading" : "Protection from malicious software (Addressable).",
+        "text" : "Protection from malicious software (Addressable). Procedures for guarding against, detecting, and reporting malicious software."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "heading" : "Log-in monitoring (Addressable).",
+        "text" : "Log-in monitoring (Addressable). Procedures for monitoring log-in attempts and reporting discrepancies."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(D)",
+        "heading" : "Password management (Addressable).",
+        "text" : "Password management (Addressable). Procedures for creating, changing, and safeguarding passwords."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(5)(ii)(D)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(5)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(6)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(6)",
+      "ordinal" : 6,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Security incident procedures.",
+        "text" : "Standard: Security incident procedures. Implement policies and procedures to address security incidents."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(6)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(6)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specification: Response and reporting (Required).",
+        "text" : "Implementation specification: Response and reporting (Required). Identify and respond to suspected or known security incidents; mitigate, to the extent practicable, harmful effects of security incidents that are known to the covered entity or business associate; and document security incidents and their outcomes."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(6)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(6)"
+    },
+    {
+      "body" : {
+        "designator" : "(7)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)",
+      "ordinal" : 7,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "heading" : "Standard: Contingency plan.",
+        "text" : "Standard: Contingency plan. Establish (and implement as needed) policies and procedures for responding to an emergency or other occurrence (for example, fire, vandalism, system failure, and natural disaster) that damages systems that contain electronic protected health information."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "heading" : "Implementation specifications:",
+        "text" : "Implementation specifications:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "heading" : "Data backup plan (Required).",
+        "text" : "Data backup plan (Required). Establish and implement procedures to create and maintain retrievable exact copies of electronic protected health information."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "heading" : "Disaster recovery plan (Required).",
+        "text" : "Disaster recovery plan (Required). Establish (and implement as needed) procedures to restore any loss of data."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "heading" : "Emergency mode operation plan (Required).",
+        "text" : "Emergency mode operation plan (Required). Establish (and implement as needed) procedures to enable continuation of critical business processes for protection of the security of electronic protected health information while operating in emergency mode."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(D)",
+        "heading" : "Testing and revision procedures (Addressable).",
+        "text" : "Testing and revision procedures (Addressable). Implement procedures for periodic testing and revision of contingency plans."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)(D)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(E)",
+        "heading" : "Applications and data criticality analysis (Addressable).",
+        "text" : "Applications and data criticality analysis (Addressable). Assess the relative criticality of specific applications and data in support of other contingency plan components."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(7)(ii)(E)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)(7)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(8)",
+        "heading" : "Standard: Evaluation.",
+        "text" : "Standard: Evaluation. Perform a periodic technical and nontechnical evaluation, based initially upon the standards implemented under this rule and, subsequently, in response to environmental or operational changes affecting the security of electronic protected health information, that establishes the extent to which a covered entity's or business associate's security policies and procedures meet the requirements of this subpart."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(a)(8)",
+      "ordinal" : 8,
+      "parentLocator" : "ecfr:45/164/C/164.308(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(b)",
+        "implicit" : true,
+        "text" : ""
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(b)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "heading" : "Business associate contracts and other arrangements.",
+        "text" : "Business associate contracts and other arrangements. A covered entity may permit a business associate to create, receive, maintain, or transmit electronic protected health information on the covered entity's behalf only if the covered entity obtains satisfactory assurances, in accordance with § 164.314(a), that the business associate will appropriately safeguard the information. A covered entity is not required to obtain such satisfactory assurances from a business associate that is a subcontractor."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(b)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/C/164.308(b)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "A business associate may permit a business associate that is a subcontractor to create, receive, maintain, or transmit electronic protected health information on its behalf only if the business associate obtains satisfactory assurances, in accordance with § 164.314(a), that the subcontractor will appropriately safeguard the information."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(b)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/C/164.308(b)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "heading" : "Implementation specifications: Written contract or other arrangement (Required).",
+        "text" : "Implementation specifications: Written contract or other arrangement (Required). Document the satisfactory assurances required by paragraph (b)(1) or (b)(2) of this section through a written contract or other arrangement with the business associate that meets the applicable requirements of § 164.314(a)."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/C/164.308(b)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308(b)"
+    },
+    {
+      "body" : {
+        "element" : "CITA",
+        "text" : "[68 FR 8376, Feb. 20, 2003, as amended at 78 FR 5694, Jan. 25, 2013]"
+      },
+      "kind" : "NOTE",
+      "locator" : "ecfr:45/164/C/164.308(cita)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/C/164.308"
+    },
+    {
+      "body" : {
+        "heading" : "Subpart D—Notification in the Case of Breach of Unsecured Protected Health Information",
+        "subpart" : "D"
+      },
+      "kind" : "SUBPART",
+      "locator" : "ecfr:45/164/D",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164"
+    },
+    {
+      "body" : {
+        "heading" : "§ 164.404 Notification to individuals.",
+        "section" : "164.404"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/164/D/164.404",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D"
+    },
+    {
+      "body" : {
+        "designator" : "(a)",
+        "heading" : "Standard",
+        "text" : "Standard"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(a)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "heading" : "General rule.",
+        "text" : "General rule. A covered entity shall, following the discovery of a breach of unsecured protected health information, notify each individual whose unsecured protected health information has been, or is reasonably believed by the covered entity to have been, accessed, acquired, used, or disclosed as a result of such breach."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(a)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "heading" : "Breaches treated as discovered.",
+        "text" : "Breaches treated as discovered. For purposes of paragraph (a)(1) of this section, §§ 164.406(a), and 164.408(a), a breach shall be treated as discovered by a covered entity as of the first day on which such breach is known to the covered entity, or, by exercising reasonable diligence would have been known to the covered entity. A covered entity shall be deemed to have knowledge of a breach if such breach is known, or by exercising reasonable diligence would have been known, to any person, other than the person committing the breach, who is a workforce member or agent of the covered entity (determined in accordance with the federal common law of agency)."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(a)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(a)"
+    },
+    {
+      "body" : {
+        "designator" : "(b)",
+        "heading" : "Implementation specification: Timeliness of notification.",
+        "text" : "Implementation specification: Timeliness of notification. Except as provided in § 164.412, a covered entity shall provide the notification required by paragraph (a) of this section without unreasonable delay and in no case later than 60 calendar days after discovery of a breach."
+      },
+      "kind" : "EXCEPTION",
+      "locator" : "ecfr:45/164/D/164.404(b)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404"
+    },
+    {
+      "body" : {
+        "designator" : "(c)",
+        "heading" : "Implementation specifications: Content of notification",
+        "text" : "Implementation specifications: Content of notification"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/D/164.404"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "heading" : "Elements.",
+        "text" : "Elements. The notification required by paragraph (a) of this section shall include, to the extent possible:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "text" : "A brief description of what happened, including the date of the breach and the date of the discovery of the breach, if known;"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "text" : "A description of the types of unsecured protected health information that were involved in the breach (such as whether full name, social security number, date of birth, home address, account number, diagnosis, disability code, or other types of information were involved);"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "text" : "Any steps individuals should take to protect themselves from potential harm resulting from the breach;"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(D)",
+        "text" : "A brief description of what the covered entity involved is doing to investigate the breach, to mitigate harm to individuals, and to protect against any further breaches; and"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)(D)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(E)",
+        "text" : "Contact procedures for individuals to ask questions or learn additional information, which shall include a toll-free telephone number, an e-mail address, Web site, or postal address."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(1)(E)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "heading" : "Plain language requirement.",
+        "text" : "Plain language requirement. The notification required by paragraph (a) of this section shall be written in plain language."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(c)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(c)"
+    },
+    {
+      "body" : {
+        "designator" : "(d)",
+        "heading" : "Implementation specifications: Methods of individual notification.",
+        "text" : "Implementation specifications: Methods of individual notification. The notification required by paragraph (a) of this section shall be provided in the following form:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/164/D/164.404"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "heading" : "Written notice.",
+        "text" : "Written notice. (i) Written notification by first-class mail to the individual at the last known address of the individual or, if the individual agrees to electronic notice and such agreement has not been withdrawn, by electronic mail. The notification may be provided in one or more mailings as information is available."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "If the covered entity knows the individual is deceased and has the address of the next of kin or personal representative of the individual (as specified under § 164.502(g)(4) of subpart E), written notification by first-class mail to either the next of kin or personal representative of the individual. The notification may be provided in one or more mailings as information is available."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(1)(ii)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "heading" : "Substitute notice.",
+        "text" : "Substitute notice. In the case in which there is insufficient or out-of-date contact information that precludes written notification to the individual under paragraph (d)(1)(i) of this section, a substitute form of notice reasonably calculated to reach the individual shall be provided. Substitute notice need not be provided in the case in which there is insufficient or out-of-date contact information that precludes written notification to the next of kin or personal representative of the individual under paragraph (d)(1)(ii)."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "In the case in which there is insufficient or out-of-date contact information for fewer than 10 individuals, then such substitute notice may be provided by an alternative form of written notice, telephone, or other means."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "In the case in which there is insufficient or out-of-date contact information for 10 or more individuals, then such substitute notice shall:"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "text" : "Be in the form of either a conspicuous posting for a period of 90 days on the home page of the Web site of the covered entity involved, or conspicuous notice in major print or broadcast media in geographic areas where the individuals affected by the breach likely reside; and"
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(2)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "text" : "Include a toll-free phone number that remains active for at least 90 days where an individual can learn whether the individual's unsecured protected health information may be included in the breach."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(2)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "heading" : "Additional notice in urgent situations.",
+        "text" : "Additional notice in urgent situations. In any case deemed by the covered entity to require urgency because of possible imminent misuse of unsecured protected health information, the covered entity may provide information to individuals by telephone or other means, as appropriate, in addition to notice provided under paragraph (d)(1) of this section."
+      },
+      "kind" : "REQUIREMENT",
+      "locator" : "ecfr:45/164/D/164.404(d)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/164/D/164.404(d)"
+    }
+  ]
+}

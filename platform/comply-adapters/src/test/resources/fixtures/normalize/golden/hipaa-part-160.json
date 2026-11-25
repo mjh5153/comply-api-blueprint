@@ -1,0 +1,1809 @@
+{
+  "run" : {
+    "canonicalSchemaVersion" : "canonical/1",
+    "editionNote" : "eCFR editorial compilation; not the official legal edition",
+    "parserId" : "ecfr-full-xml",
+    "parserVersion" : 1,
+    "sourceEffective" : {
+      "known" : true,
+      "value" : "2026-11-19T00:00:00Z"
+    },
+    "sourcePublished" : {
+      "known" : false,
+      "reason" : "eCFR states no publication time"
+    },
+    "unitCount" : 173,
+    "unitsByKind" : {
+      "DEFINITION" : 169,
+      "NOTE" : 1,
+      "PART" : 1,
+      "SECTION" : 1,
+      "SUBPART" : 1
+    }
+  },
+  "units" : [
+    {
+      "body" : {
+        "authority" : "Authority: 42 U.S.C. 1302(a); 42 U.S.C. 1320d-1320d-9; sec. 264, Pub. L. 104-191, 110 Stat. 2033-2034 (42 U.S.C. 1320d-2 (note)); 5 U.S.C. 552; secs. 13400-13424, Pub. L. 111-5, 123 Stat. 258-279; and sec. 1104 of Pub. L. 111-148, 124 Stat. 146-154. Link to an amendment published at 91 FR 74962, Nov. 19, 2026.",
+        "heading" : "PART 160—GENERAL ADMINISTRATIVE REQUIREMENTS",
+        "part" : "160",
+        "source" : "Source: 65 FR 82798, Dec. 28, 2000, unless otherwise noted.",
+        "title" : "45"
+      },
+      "kind" : "PART",
+      "locator" : "ecfr:45/160",
+      "ordinal" : 1,
+      "parentLocator" : null
+    },
+    {
+      "body" : {
+        "heading" : "Subpart A—General Provisions",
+        "subpart" : "A"
+      },
+      "kind" : "SUBPART",
+      "locator" : "ecfr:45/160/A",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160"
+    },
+    {
+      "body" : {
+        "heading" : "§ 160.103 Definitions.",
+        "section" : "160.103"
+      },
+      "kind" : "SECTION",
+      "locator" : "ecfr:45/160/A/160.103",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A"
+    },
+    {
+      "body" : {
+        "text" : "Except as otherwise provided, the following definitions apply to this subchapter:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(u1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Act",
+        "term" : "Act",
+        "text" : "Act means the Social Security Act."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Act)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Administrative simplification provision",
+        "term" : "Administrative simplification provision",
+        "text" : "Administrative simplification provision means any requirement or prohibition established by:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "42 U.S.C. 1320d-1320d-4, 1320d-7, 1320d-8, and 1320d-9;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Section 264 of Pub. L. 104-191;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "Sections 13400-13424 of Public Law 111-5; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)"
+    },
+    {
+      "body" : {
+        "designator" : "(4)",
+        "text" : "This subchapter."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)(4)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Administrative-simplification-provision)"
+    },
+    {
+      "body" : {
+        "heading" : "ALJ",
+        "term" : "ALJ",
+        "text" : "ALJ means Administrative Law Judge."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:ALJ)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "ANSI",
+        "term" : "ANSI",
+        "text" : "ANSI stands for the American National Standards Institute."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:ANSI)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "term" : "Business associate",
+        "text" : "Business associate"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)",
+      "ordinal" : 6,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Except as provided in paragraph (4) of this definition, business associate means, with respect to a covered entity, a person who:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "On behalf of such covered entity or of an organized health care arrangement (as defined in this section) in which the covered entity participates, but other than in the capacity of a member of the workforce of such covered entity or arrangement, creates, receives, maintains, or transmits protected health information for a function or activity regulated by this subchapter, including claims processing or administration, data analysis, processing or administration, utilization review, quality assurance, patient safety activities listed at 42 CFR 3.20, billing, benefit management, practice management, and repricing; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Provides, other than in the capacity of a member of the workforce of such covered entity, legal, actuarial, accounting, consulting, data aggregation (as defined in § 164.501 of this subchapter), management, administrative, accreditation, or financial services to or for such covered entity, or to or for an organized health care arrangement in which the covered entity participates, where the provision of the service involves the disclosure of protected health information from such covered entity or arrangement, or from another business associate of such covered entity or arrangement, to the person."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "A covered entity may be a business associate of another covered entity."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "heading" : "Business associate",
+        "text" : "Business associate includes:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "A Health Information Organization, E-prescribing Gateway, or other person that provides data transmission services with respect to protected health information to a covered entity and that requires access on a routine basis to such protected health information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "A person that offers a personal health record to one or more individuals on behalf of a covered entity."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "A subcontractor that creates, receives, maintains, or transmits protected health information on behalf of the business associate."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(3)"
+    },
+    {
+      "body" : {
+        "designator" : "(4)",
+        "heading" : "Business associate",
+        "text" : "Business associate does not include:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "A health care provider, with respect to disclosures by a covered entity to the health care provider concerning the treatment of the individual."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "A plan sponsor, with respect to disclosures by a group health plan (or by a health insurance issuer or HMO with respect to a group health plan) to the plan sponsor, to the extent that the requirements of § 164.504(f) of this subchapter apply and are met."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "A government agency, with respect to determining eligibility for, or enrollment in, a government health plan that provides public benefits and is administered by another government agency, or collecting protected health information for such purposes, to the extent such activities are authorized by law."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)"
+    },
+    {
+      "body" : {
+        "designator" : "(iv)",
+        "text" : "A covered entity participating in an organized health care arrangement that performs a function or activity as described by paragraph (1)(i) of this definition for or on behalf of such organized health care arrangement, or that provides a service as described in paragraph (1)(ii) of this definition to or for such organized health care arrangement by virtue of such activities or services."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)(iv)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Business-associate)(4)"
+    },
+    {
+      "body" : {
+        "heading" : "Civil money penalty",
+        "term" : "Civil money penalty",
+        "text" : "Civil money penalty or penalty means the amount determined under § 160.404 of this part and includes the plural of these terms."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Civil-money-penalty)",
+      "ordinal" : 7,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "CMS",
+        "term" : "CMS",
+        "text" : "CMS stands for Centers for Medicare & Medicaid Services within the Department of Health and Human Services."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:CMS)",
+      "ordinal" : 8,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Compliance date",
+        "term" : "Compliance date",
+        "text" : "Compliance date means the date by which a covered entity or business associate must comply with a standard, implementation specification, requirement, or modification adopted under this subchapter."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Compliance-date)",
+      "ordinal" : 9,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Covered entity",
+        "term" : "Covered entity",
+        "text" : "Covered entity means:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Covered-entity)",
+      "ordinal" : 10,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "A health plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Covered-entity)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Covered-entity)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "A health care clearinghouse."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Covered-entity)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Covered-entity)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "A health care provider who transmits any health information in electronic form in connection with a transaction covered by this subchapter."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Covered-entity)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Covered-entity)"
+    },
+    {
+      "body" : {
+        "heading" : "Disclosure",
+        "term" : "Disclosure",
+        "text" : "Disclosure means the release, transfer, provision of access to, or divulging in any manner of information outside the entity holding the information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Disclosure)",
+      "ordinal" : 11,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "EIN",
+        "term" : "EIN",
+        "text" : "EIN stands for the employer identification number assigned by the Internal Revenue Service, U.S. Department of the Treasury. The EIN is the taxpayer identifying number of an individual or other entity (whether or not an employer) assigned under one of the following:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:EIN)",
+      "ordinal" : 12,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "26 U.S.C. 6011(b), which is the portion of the Internal Revenue Code dealing with identifying the taxpayer in tax returns and statements, or corresponding provisions of prior law."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:EIN)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:EIN)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "26 U.S.C. 6109, which is the portion of the Internal Revenue Code dealing with identifying numbers in tax returns, statements, and other required documents."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:EIN)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:EIN)"
+    },
+    {
+      "body" : {
+        "heading" : "Electronic media",
+        "term" : "Electronic media",
+        "text" : "Electronic media means:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Electronic-media)",
+      "ordinal" : 13,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Electronic storage material on which data is or may be recorded electronically, including, for example, devices in computers (hard drives) and any removable/transportable digital memory medium, such as magnetic tape or disk, optical disk, or digital memory card;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Electronic-media)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Electronic-media)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Transmission media used to exchange information already in electronic storage media. Transmission media include, for example, the Internet, extranet or intranet, leased lines, dial-up lines, private networks, and the physical movement of removable/transportable electronic storage media. Certain transmissions, including of paper, via facsimile, and of voice, via telephone, are not considered to be transmissions via electronic media if the information being exchanged did not exist in electronic form immediately before the transmission."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Electronic-media)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Electronic-media)"
+    },
+    {
+      "body" : {
+        "heading" : "Electronic protected health information",
+        "term" : "Electronic protected health information",
+        "text" : "Electronic protected health information means information that comes within paragraphs (1)(i) or (1)(ii) of the definition of protected health information as specified in this section."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Electronic-protected-health-information)",
+      "ordinal" : 14,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Employer",
+        "term" : "Employer",
+        "text" : "Employer is defined as it is in 26 U.S.C. 3401(d)."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Employer)",
+      "ordinal" : 15,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Family member",
+        "term" : "Family member",
+        "text" : "Family member means, with respect to an individual:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)",
+      "ordinal" : 16,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "A dependent (as such term is defined in 45 CFR 144.103), of the individual; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Any other person who is a first-degree, second-degree, third-degree, or fourth-degree relative of the individual or of a dependent of the individual. Relatives by affinity (such as by marriage or adoption) are treated the same as relatives by consanguinity (that is, relatives who share a common biological ancestor). In determining the degree of the relationship, relatives by less than full consanguinity (such as half-siblings, who share only one parent) are treated the same as relatives by full consanguinity (such as siblings who share both parents)."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "First-degree relatives include parents, spouses, siblings, and children."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Second-degree relatives include grandparents, grandchildren, aunts, uncles, nephews, and nieces."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "Third-degree relatives include great-grandparents, great-grandchildren, great aunts, great uncles, and first cousins."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(2)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(iv)",
+        "text" : "Fourth-degree relatives include great-great grandparents, great-great grandchildren, and children of first cousins."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Family-member)(2)(iv)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Family-member)(2)"
+    },
+    {
+      "body" : {
+        "heading" : "Genetic information",
+        "term" : "Genetic information",
+        "text" : "Genetic information means:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)",
+      "ordinal" : 17,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Subject to paragraphs (2) and (3) of this definition, with respect to an individual, information about:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "The individual's genetic tests;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "The genetic tests of family members of the individual;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "The manifestation of a disease or disorder in family members of such individual; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iv)",
+        "text" : "Any request for, or receipt of, genetic services, or participation in clinical research which includes genetic services, by the individual or any family member of the individual."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)(iv)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Any reference in this subchapter to genetic information concerning an individual or family member of an individual shall include the genetic information of:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "A fetus carried by the individual or family member who is a pregnant woman; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Any embryo legally held by an individual or family member utilizing an assisted reproductive technology."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "Genetic information excludes information about the sex or age of any individual."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-information)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-information)"
+    },
+    {
+      "body" : {
+        "heading" : "Genetic services",
+        "term" : "Genetic services",
+        "text" : "Genetic services means:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-services)",
+      "ordinal" : 18,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "A genetic test;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-services)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-services)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Genetic counseling (including obtaining, interpreting, or assessing genetic information); or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-services)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-services)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "Genetic education."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-services)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Genetic-services)"
+    },
+    {
+      "body" : {
+        "heading" : "Genetic test",
+        "term" : "Genetic test",
+        "text" : "Genetic test means an analysis of human DNA, RNA, chromosomes, proteins, or metabolites, if the analysis detects genotypes, mutations, or chromosomal changes. Genetic test does not include an analysis of proteins or metabolites that is directly related to a manifested disease, disorder, or pathological condition."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Genetic-test)",
+      "ordinal" : 19,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Group health plan",
+        "term" : "Group health plan",
+        "text" : "Group health plan (also see definition of health plan in this section) means an employee welfare benefit plan (as defined in section 3(1) of the Employee Retirement Income and Security Act of 1974 (ERISA), 29 U.S.C. 1002(1)), including insured and self-insured plans, to the extent that the plan provides medical care (as defined in section 2791(a)(2) of the Public Health Service Act (PHS Act), 42 U.S.C. 300gg-91(a)(2)), including items and services paid for as medical care, to employees or their dependents directly or through insurance, reimbursement, or otherwise, that:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Group-health-plan)",
+      "ordinal" : 20,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Has 50 or more participants (as defined in section 3(7) of ERISA, 29 U.S.C. 1002(7)); or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Group-health-plan)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Group-health-plan)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Is administered by an entity other than the employer that established and maintains the plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Group-health-plan)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Group-health-plan)"
+    },
+    {
+      "body" : {
+        "heading" : "HHS",
+        "term" : "HHS",
+        "text" : "HHS stands for the Department of Health and Human Services."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:HHS)",
+      "ordinal" : 21,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Health care",
+        "term" : "Health care",
+        "text" : "Health care means care, services, or supplies related to the health of an individual. Health care includes, but is not limited to, the following:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care)",
+      "ordinal" : 22,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Preventive, diagnostic, therapeutic, rehabilitative, maintenance, or palliative care, and counseling, service, assessment, or procedure with respect to the physical or mental condition, or functional status, of an individual or that affects the structure or function of the body; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-care)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Sale or dispensing of a drug, device, equipment, or other item in accordance with a prescription."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-care)"
+    },
+    {
+      "body" : {
+        "heading" : "Health care clearinghouse",
+        "term" : "Health care clearinghouse",
+        "text" : "Health care clearinghouse means a public or private entity, including a billing service, repricing company, community health management information system or community health information system, and “value-added” networks and switches, that does either of the following functions:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care-clearinghouse)",
+      "ordinal" : 23,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Processes or facilitates the processing of health information received from another entity in a nonstandard format or containing nonstandard data content into standard data elements or a standard transaction."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care-clearinghouse)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-care-clearinghouse)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Receives a standard transaction from another entity and processes or facilitates the processing of health information into nonstandard format or nonstandard data content for the receiving entity."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care-clearinghouse)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-care-clearinghouse)"
+    },
+    {
+      "body" : {
+        "heading" : "Health care provider",
+        "term" : "Health care provider",
+        "text" : "Health care provider means a provider of services (as defined in section 1861(u) of the Act, 42 U.S.C. 1395x(u)), a provider of medical or health services (as defined in section 1861(s) of the Act, 42 U.S.C. 1395x(s)), and any other person or organization who furnishes, bills, or is paid for health care in the normal course of business."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-care-provider)",
+      "ordinal" : 24,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Health information",
+        "term" : "Health information",
+        "text" : "Health information means any information, including genetic information, whether oral or recorded in any form or medium, that:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-information)",
+      "ordinal" : 25,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Is created or received by a health care provider, health plan, public health authority, employer, life insurer, school or university, or health care clearinghouse; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-information)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Relates to the past, present, or future physical or mental health or condition of an individual; the provision of health care to an individual; or the past, present, or future payment for the provision of health care to an individual."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-information)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-information)"
+    },
+    {
+      "body" : {
+        "heading" : "Health insurance issuer",
+        "term" : "Health insurance issuer",
+        "text" : "Health insurance issuer (as defined in section 2791(b)(2) of the PHS Act, 42 U.S.C. 300gg-91(b)(2) and used in the definition of health plan in this section) means an insurance company, insurance service, or insurance organization (including an HMO) that is licensed to engage in the business of insurance in a State and is subject to State law that regulates insurance. Such term does not include a group health plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-insurance-issuer)",
+      "ordinal" : 26,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Health maintenance organization (HMO)",
+        "term" : "Health maintenance organization (HMO)",
+        "text" : "Health maintenance organization (HMO) (as defined in section 2791(b)(3) of the PHS Act, 42 U.S.C. 300gg-91(b)(3) and used in the definition of health plan in this section) means a federally qualified HMO, an organization recognized as an HMO under State law, or a similar organization regulated for solvency under State law in the same manner and to the same extent as such an HMO."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-maintenance-organization-HMO)",
+      "ordinal" : 27,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Health plan",
+        "term" : "Health plan",
+        "text" : "Health plan means an individual or group plan that provides, or pays the cost of, medical care (as defined in section 2791(a)(2) of the PHS Act, 42 U.S.C. 300gg-91(a)(2))."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)",
+      "ordinal" : 28,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "heading" : "Health plan",
+        "text" : "Health plan includes the following, singly or in combination:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "A group health plan, as defined in this section."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "A health insurance issuer, as defined in this section."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "An HMO, as defined in this section."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iv)",
+        "text" : "Part A or Part B of the Medicare program under title XVIII of the Act."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(iv)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(v)",
+        "text" : "The Medicaid program under title XIX of the Act, 42 U.S.C. 1396, et seq."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(v)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(vi)",
+        "text" : "The Voluntary Prescription Drug Benefit Program under Part D of title XVIII of the Act, 42 U.S.C. 1395w-101 through 1395w-152."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(vi)",
+      "ordinal" : 6,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(vii)",
+        "text" : "An issuer of a Medicare supplemental policy (as defined in section 1882(g)(1) of the Act, 42 U.S.C. 1395ss(g)(1))."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(vii)",
+      "ordinal" : 7,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(viii)",
+        "text" : "An issuer of a long-term care policy, excluding a nursing home fixed indemnity policy."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(viii)",
+      "ordinal" : 8,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ix)",
+        "text" : "An employee welfare benefit plan or any other arrangement that is established or maintained for the purpose of offering or providing health benefits to the employees of two or more employers."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(ix)",
+      "ordinal" : 9,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(x)",
+        "text" : "The health care program for uniformed services under title 10 of the United States Code."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(x)",
+      "ordinal" : 10,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xi)",
+        "text" : "The veterans health care program under 38 U.S.C. chapter 17."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xi)",
+      "ordinal" : 11,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xii)",
+        "text" : "The Indian Health Service program under the Indian Health Care Improvement Act, 25 U.S.C. 1601, et seq."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xii)",
+      "ordinal" : 12,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xiii)",
+        "text" : "The Federal Employees Health Benefits Program under 5 U.S.C. 8902, et seq."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xiii)",
+      "ordinal" : 13,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xiv)",
+        "text" : "An approved State child health plan under title XXI of the Act, providing benefits for child health assistance that meet the requirements of section 2103 of the Act, 42 U.S.C. 1397, et seq."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xiv)",
+      "ordinal" : 14,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xv)",
+        "text" : "The Medicare Advantage program under Part C of title XVIII of the Act, 42 U.S.C. 1395w-21 through 1395w-28."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xv)",
+      "ordinal" : 15,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xvi)",
+        "text" : "A high risk pool that is a mechanism established under State law to provide health insurance coverage or comparable coverage to eligible individuals."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xvi)",
+      "ordinal" : 16,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(xvii)",
+        "text" : "Any other individual or group plan, or combination of individual or group plans, that provides or pays for the cost of medical care (as defined in section 2791(a)(2) of the PHS Act, 42 U.S.C. 300gg-91(a)(2))."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)(xvii)",
+      "ordinal" : 17,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "heading" : "Health plan",
+        "text" : "Health plan excludes:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "Any policy, plan, or program to the extent that it provides, or pays for the cost of, excepted benefits that are listed in section 2791(c)(1) of the PHS Act, 42 U.S.C. 300gg-91(c)(1); and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "A government-funded program (other than one listed in paragraph (1)(i)-(xvi) of this definition):"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "text" : "Whose principal purpose is other than providing, or paying the cost of, health care; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "text" : "Whose principal activity is:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "The direct provision of health care to persons; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(B)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(B)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "The making of grants to fund the direct provision of health care to persons."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(B)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Health-plan)(2)(ii)(B)"
+    },
+    {
+      "body" : {
+        "heading" : "Implementation specification",
+        "term" : "Implementation specification",
+        "text" : "Implementation specification means specific requirements or instructions for implementing a standard."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Implementation-specification)",
+      "ordinal" : 29,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Individual",
+        "term" : "Individual",
+        "text" : "Individual means the person who is the subject of protected health information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individual)",
+      "ordinal" : 30,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Individually identifiable health information",
+        "term" : "Individually identifiable health information",
+        "text" : "Individually identifiable health information is information that is a subset of health information, including demographic information collected from an individual, and:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)",
+      "ordinal" : 31,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Is created or received by a health care provider, health plan, employer, or health care clearinghouse; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Relates to the past, present, or future physical or mental health or condition of an individual; the provision of health care to an individual; or the past, present, or future payment for the provision of health care to an individual; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "That identifies the individual; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "With respect to which there is a reasonable basis to believe the information can be used to identify the individual."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Individually-identifiable-health-information)(2)"
+    },
+    {
+      "body" : {
+        "heading" : "Manifestation",
+        "term" : "Manifestation",
+        "text" : "Manifestation or manifested means, with respect to a disease, disorder, or pathological condition, that an individual has been or could reasonably be diagnosed with the disease, disorder, or pathological condition by a health care professional with appropriate training and expertise in the field of medicine involved. For purposes of this subchapter, a disease, disorder, or pathological condition is not manifested if the diagnosis is based principally on genetic information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Manifestation)",
+      "ordinal" : 32,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Modify",
+        "term" : "Modify",
+        "text" : "Modify or modification refers to a change adopted by the Secretary, through regulation, to a standard or an implementation specification."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Modify)",
+      "ordinal" : 33,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Organized health care arrangement",
+        "term" : "Organized health care arrangement",
+        "text" : "Organized health care arrangement means:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)",
+      "ordinal" : 34,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "A clinically integrated care setting in which individuals typically receive health care from more than one health care provider;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "An organized system of health care in which more than one covered entity participates and in which the participating covered entities:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "Hold themselves out to the public as participating in a joint arrangement; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Participate in joint activities that include at least one of the following:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(A)",
+        "text" : "Utilization review, in which health care decisions by participating covered entities are reviewed by other participating covered entities or by a third party on their behalf;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)(A)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(B)",
+        "text" : "Quality assessment and improvement activities, in which treatment provided by participating covered entities is assessed by other participating covered entities or by a third party on their behalf; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)(B)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(C)",
+        "text" : "Payment activities, if the financial risk for delivering health care is shared, in part or in whole, by participating covered entities through the joint arrangement and if protected health information created or received by a covered entity is reviewed by other participating covered entities or by a third party on their behalf for the purpose of administering the sharing of financial risk."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)(C)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(2)(ii)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "A group health plan and a health insurance issuer or HMO with respect to such group health plan, but only with respect to protected health information created or received by such health insurance issuer or HMO that relates to individuals who are or who have been participants or beneficiaries in such group health plan;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)"
+    },
+    {
+      "body" : {
+        "designator" : "(4)",
+        "text" : "A group health plan and one or more other group health plans each of which are maintained by the same plan sponsor; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(4)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)"
+    },
+    {
+      "body" : {
+        "designator" : "(5)",
+        "text" : "The group health plans described in paragraph (4) of this definition and health insurance issuers or HMOs with respect to such group health plans, but only with respect to protected health information created or received by such health insurance issuers or HMOs that relates to individuals who are or have been participants or beneficiaries in any of such group health plans."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)(5)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Organized-health-care-arrangement)"
+    },
+    {
+      "body" : {
+        "heading" : "Person",
+        "term" : "Person",
+        "text" : "Person means a natural person (meaning a human being who is born alive), trust or estate, partnership, corporation, professional association or corporation, or other entity, public or private."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Person)",
+      "ordinal" : 35,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Protected health information",
+        "term" : "Protected health information",
+        "text" : "Protected health information means individually identifiable health information:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)",
+      "ordinal" : 36,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Except as provided in paragraph (2) of this definition, that is:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "Transmitted by electronic media;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Maintained in electronic media; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "Transmitted or maintained in any other form or medium."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Protected health information excludes individually identifiable health information:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "In education records covered by the Family Educational Rights and Privacy Act, as amended, 20 U.S.C. 1232g;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "In records described at 20 U.S.C. 1232g(a)(4)(B)(iv);"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "In employment records held by a covered entity in its role as employer; and"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)"
+    },
+    {
+      "body" : {
+        "designator" : "(iv)",
+        "text" : "Regarding a person who has been deceased for more than 50 years."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)(iv)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Protected-health-information)(2)"
+    },
+    {
+      "body" : {
+        "heading" : "Public health,",
+        "term" : "Public health",
+        "text" : "Public health, as used in the terms “public health surveillance,” “public health investigation,” and “public health intervention,” means population-level activities to prevent disease in and promote the health of populations. Such activities include identifying, monitoring, preventing, or mitigating ongoing or prospective threats to the health or safety of a population, which may involve the collection of protected health information. But such activities do not include those with any of the following purposes:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Public-health)",
+      "ordinal" : 37,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "To conduct a criminal, civil, or administrative investigation into any person for the mere act of seeking, obtaining, providing, or facilitating health care."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Public-health)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Public-health)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "To impose criminal, civil, or administrative liability on any person for the mere act of seeking, obtaining, providing, or facilitating health care."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Public-health)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Public-health)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "To identify any person for any of the activities described at paragraphs (1) or (2) of this definition."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Public-health)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Public-health)"
+    },
+    {
+      "body" : {
+        "heading" : "Reproductive health care",
+        "term" : "Reproductive health care",
+        "text" : "Reproductive health care means health care, as defined in this section, that affects the health of an individual in all matters relating to the reproductive system and to its functions and processes. This definition shall not be construed to set forth a standard of care for or regulate what constitutes clinically appropriate reproductive health care."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Reproductive-health-care)",
+      "ordinal" : 38,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Respondent",
+        "term" : "Respondent",
+        "text" : "Respondent means a covered entity or business associate upon which the Secretary has imposed, or proposes to impose, a civil money penalty."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Respondent)",
+      "ordinal" : 39,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Small health plan",
+        "term" : "Small health plan",
+        "text" : "Small health plan means a health plan with annual receipts of $5 million or less."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Small-health-plan)",
+      "ordinal" : 40,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Standard",
+        "term" : "Standard",
+        "text" : "Standard means a rule, condition, or requirement:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)",
+      "ordinal" : 41,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Describing the following information for products, systems, services, or practices:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Standard)"
+    },
+    {
+      "body" : {
+        "designator" : "(i)",
+        "text" : "Classification of components;"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)(1)(i)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Standard)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(ii)",
+        "text" : "Specification of materials, performance, or operations; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)(1)(ii)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Standard)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(iii)",
+        "text" : "Delineation of procedures; or"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)(1)(iii)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Standard)(1)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "With respect to the privacy of protected health information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Standard)"
+    },
+    {
+      "body" : {
+        "heading" : "Standard setting organization",
+        "term" : "Standard setting organization",
+        "text" : "Standard setting organization (SSO) means an organization accredited by the American National Standards Institute that develops and maintains standards for information transactions or data elements, or any other standard that is necessary for, or will facilitate the implementation of, this part."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Standard-setting-organization)",
+      "ordinal" : 42,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "State",
+        "term" : "State",
+        "text" : "State refers to one of the following:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:State)",
+      "ordinal" : 43,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "For a health plan established or regulated by Federal law, State has the meaning set forth in the applicable section of the United States Code for such health plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:State)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:State)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "For all other purposes, State means any of the several States, the District of Columbia, the Commonwealth of Puerto Rico, the Virgin Islands, Guam, American Samoa, and the Commonwealth of the Northern Mariana Islands."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:State)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:State)"
+    },
+    {
+      "body" : {
+        "heading" : "Subcontractor",
+        "term" : "Subcontractor",
+        "text" : "Subcontractor means a person to whom a business associate delegates a function, activity, or service, other than in the capacity of a member of the workforce of such business associate."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Subcontractor)",
+      "ordinal" : 44,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Trading partner agreement",
+        "term" : "Trading partner agreement",
+        "text" : "Trading partner agreement means an agreement related to the exchange of information in electronic transactions, whether the agreement is distinct or part of a larger agreement, between each party to the agreement. (For example, a trading partner agreement may specify, among other things, the duties and responsibilities of each party to the agreement in conducting a standard transaction.)"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Trading-partner-agreement)",
+      "ordinal" : 45,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Transaction",
+        "term" : "Transaction",
+        "text" : "Transaction means the transmission of information between two parties to carry out financial or administrative activities related to health care. It includes the following types of information transmissions:"
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)",
+      "ordinal" : 46,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "designator" : "(1)",
+        "text" : "Health care claims or equivalent encounter information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(1)",
+      "ordinal" : 1,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(2)",
+        "text" : "Health care payment and remittance advice."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(2)",
+      "ordinal" : 2,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(3)",
+        "text" : "Coordination of benefits."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(3)",
+      "ordinal" : 3,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(4)",
+        "text" : "Health care claim status."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(4)",
+      "ordinal" : 4,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(5)",
+        "text" : "Enrollment and disenrollment in a health plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(5)",
+      "ordinal" : 5,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(6)",
+        "text" : "Eligibility for a health plan."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(6)",
+      "ordinal" : 6,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(7)",
+        "text" : "Health plan premium payments."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(7)",
+      "ordinal" : 7,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(8)",
+        "text" : "Referral certification and authorization."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(8)",
+      "ordinal" : 8,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(9)",
+        "text" : "First report of injury."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(9)",
+      "ordinal" : 9,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(10)",
+        "text" : "Health care claims attachments."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(10)",
+      "ordinal" : 10,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(11)",
+        "text" : "Health care electronic funds transfers (EFT) and remittance advice."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(11)",
+      "ordinal" : 11,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "designator" : "(12)",
+        "text" : "Other transactions that the Secretary may prescribe by regulation."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Transaction)(12)",
+      "ordinal" : 12,
+      "parentLocator" : "ecfr:45/160/A/160.103(def:Transaction)"
+    },
+    {
+      "body" : {
+        "heading" : "Use",
+        "term" : "Use",
+        "text" : "Use means, with respect to individually identifiable health information, the sharing, employment, application, utilization, examination, or analysis of such information within an entity that maintains such information."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Use)",
+      "ordinal" : 47,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Violation",
+        "term" : "Violation",
+        "text" : "Violation or violate means, as the context may require, failure to comply with an administrative simplification provision."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Violation)",
+      "ordinal" : 48,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "heading" : "Workforce",
+        "term" : "Workforce",
+        "text" : "Workforce means employees, volunteers, trainees, and other persons whose conduct, in the performance of work for a covered entity or business associate, is under the direct control of such covered entity or business associate, whether or not they are paid by the covered entity or business associate."
+      },
+      "kind" : "DEFINITION",
+      "locator" : "ecfr:45/160/A/160.103(def:Workforce)",
+      "ordinal" : 49,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    },
+    {
+      "body" : {
+        "element" : "CITA",
+        "text" : "[65 FR 82798, Dec. 28, 2000, as amended at 67 FR 38019, May 31, 2002; 67 FR 53266, Aug. 14, 2002; 68 FR 8374, Feb. 20, 2003; 71 FR 8424, Feb. 16, 2006; 76 FR 40495, July 8, 2011; 77 FR 1589, Jan. 10, 2012; 78 FR 5687, Jan. 25, 2013; 89 FR 33062, Apr. 26, 2024; 91 FR 14404, Mar. 24, 2026]"
+      },
+      "kind" : "NOTE",
+      "locator" : "ecfr:45/160/A/160.103(cita)",
+      "ordinal" : 50,
+      "parentLocator" : "ecfr:45/160/A/160.103"
+    }
+  ]
+}
