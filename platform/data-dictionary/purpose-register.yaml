@@ -23,6 +23,7 @@ logAttributes:
   - tenant_ref
   - scan_id
   - source_id
+  - request_key
   - retrieval_id
   - artifact_hash
   - catalog_version
@@ -30,6 +31,7 @@ logAttributes:
   - context_version
   - scope_version
   - parser_version
+  - parser_id
   - engine_version
   - prompt_version
   - model_id
@@ -38,11 +40,17 @@ logAttributes:
   - http_status
   - duration_ms
   - error_type
+  - status
+  - failure_reason
+  - unit_count
 
 indexes:
   - name: source_check_by_request
     table: source_check
     accessPath: last stored check, last non-failed check and failure count per request (JdbcSourceCheckRepository.lastStored, history)
+  - name: normalization_run_reuse_key
+    table: normalization_run
+    accessPath: is this reuse key already normalized, and the one-success-per-key conflict target (JdbcNormalizationRepository.hasSucceeded, recordSuccess)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -83,8 +91,38 @@ accessPaths:
     columns: [source_id, request_key, scheduled_date]
     index: source_check_one_outcome_per_day
     reader: JdbcSourceCheckRepository.record
+  - name: normalization reuse check
+    table: normalization_run
+    predicate: content_hash = ? and parser_id = ? and parser_version = ? and canonical_schema_version = ? and status = 'SUCCEEDED'
+    columns: [content_hash, parser_id, parser_version, canonical_schema_version]
+    index: normalization_run_reuse_key
+    reader: JdbcNormalizationRepository.hasSucceeded
+  - name: normalized unit idempotent insert
+    table: normalized_unit
+    predicate: (run_id, locator) conflict check
+    columns: [run_id, locator]
+    index: normalized_unit_pkey
+    reader: JdbcNormalizationRepository.recordSuccess
+  - name: draft by run
+    table: catalog_draft
+    predicate: run_id = ?
+    columns: [run_id]
+    index: catalog_draft_run_id_key
+    reader: JdbcNormalizationRepository.draftFor
+  - name: draft compare-and-set
+    table: catalog_draft
+    predicate: draft_id = ? and version = ? and state = ?
+    columns: [draft_id]
+    index: catalog_draft_pkey
+    reader: JdbcNormalizationRepository.advanceDraft
 
-derivedCopies: []
+derivedCopies:
+  - name: normalization_run
+    rebuildFrom: raw artifact in the raw bucket (source_id, request_key, content_hash) and the parser at parser_version
+    purgeBy: disposition of POL-REG-EVIDENCE; rows are never updated, so a purge is a migration-owned operation
+  - name: normalized_unit
+    rebuildFrom: its run's raw artifact and parser version
+    purgeBy: with its run
 
 classes:
   - name: tenant
@@ -200,3 +238,72 @@ classes:
       source_stated_at: {purpose: source-stated publication or amendment time, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
       started_at: {purpose: run window start, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       finished_at: {purpose: staleness and last-success monitoring, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: normalization_run
+    table: comply.normalization_run
+    consumers: [normalize-once reuse by content and versions (INV-11, REL-07, DATA-40), lineage from units to the raw artifact (DATA-23), normalization outcome review (OBS-07)]
+    owner: platform-team
+    systemOfRecord: false
+    classification: derived
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: processed_at is system-recorded; source_published and source_effective come only from the source and are NULL when the source states none (NORM-02, INV-15)
+    lineage: inserted once per normalization attempt by the ingestion job from a CHANGED_STORED source_check artifact, joined by (source_id, request_key, content_hash); never updated or deleted (INV-12)
+    # Provisional, like source_check: needs the owner's confirmation (spec §3.5, §9).
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      run_id: {purpose: run identity and unit and draft join key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_id: {purpose: lineage to the registry source, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      request_key: {purpose: lineage to the request of the source, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      content_hash: {purpose: lineage to the raw artifact and reuse key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      parser_id: {purpose: which parser produced the units (reuse key), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      parser_version: {purpose: which parser version produced the units (reuse key), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      canonical_schema_version: {purpose: which canonical schema the units satisfy (reuse key), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      registry_hash: {purpose: which registry version governed the run, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: succeeded or failed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      failure_reason: {purpose: fixed reason for a failed run, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      unit_count: {purpose: completeness check of the stored units, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_published: {purpose: source-stated publication time, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      source_effective: {purpose: source-stated effective or amendment time, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      edition_note: {purpose: marks eCFR output as an editorial compilation (NORM-10), missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      processed_at: {purpose: system-recorded processing time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: normalized_unit
+    table: comply.normalized_unit
+    consumers: [AI proposal and human review of parsed units (Phase 3; AGT-02), canonical catalog content (NORM-01)]
+    owner: platform-team
+    systemOfRecord: false
+    classification: derived
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: no time of its own; times are on the run
+    lineage: inserted with its SUCCEEDED run in one transaction; unit to run by run_id (DATA-23); never updated or deleted (INV-12)
+    # Provisional, like source_check: needs the owner's confirmation (spec §3.5, §9).
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      run_id: {purpose: lineage to the run, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      locator: {purpose: stable address of the unit in its source, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      parent_locator: {purpose: hierarchy within the source, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      ordinal: {purpose: source order among siblings, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      kind: {purpose: unit type, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      body: {purpose: the unit's canonical content, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_draft
+    table: comply.catalog_draft
+    consumers: [review workflow state for one run's units (DATA-10, NORM-03, AGT-02)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: created_at is system-recorded; state is current workflow state only
+    lineage: inserted DRAFT_PARSED with its SUCCEEDED run; only state and version change, by compare-and-set; never deleted
+    # Provisional: POL-REG-EVIDENCE; a draft that is never published would fall under POL-OPS-ATTEMPT. The owner
+    # confirms both (spec §3.5, §9).
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      draft_id: {purpose: draft identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      run_id: {purpose: which run's units the draft governs, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      state: {purpose: workflow state, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
+      version: {purpose: compare-and-set guard, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
+      created_at: {purpose: system-recorded creation time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

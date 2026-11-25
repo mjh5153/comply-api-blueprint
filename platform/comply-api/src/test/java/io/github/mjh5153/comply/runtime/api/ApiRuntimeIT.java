@@ -88,7 +88,7 @@ class ApiRuntimeIT {
     void ARCH22_infoBindsBuildAndSchemaVersionsAndMigrationsUseSeparateCredentials() throws java.sql.SQLException {
         Map<String, Object> info = http.getForObject("/actuator/info", Map.class);
 
-        assertThat((Map<String, Object>) info.get("comply")).containsEntry("schemaVersion", "5");
+        assertThat((Map<String, Object>) info.get("comply")).containsEntry("schemaVersion", "6");
         assertThat(info).containsKey("build");
         String runtimeUser = jdbc.sql("select current_user").query(String.class).single();
         String migratorUser;

@@ -24,7 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SchemaIT {
 
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
-    static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check");
+    static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check",
+            "normalization_run", "normalized_unit", "catalog_draft");
     static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
@@ -73,7 +74,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);
