@@ -182,10 +182,10 @@ public final class NormalizationService {
             } catch (RuntimeException e) {
                 return recordFailure(runId, NormalizationFailure.INTERNAL_ERROR, e.getClass().getSimpleName());
             }
-            NormalizationRun run = NormalizationRun.succeeded(runId, source.sourceId(), requestKey, key,
-                    registry.hash(), document, RecordedInstant.now(clock));
             Optional<CatalogDraft> draft;
             try {
+                NormalizationRun run = NormalizationRun.succeeded(runId, source.sourceId(), requestKey, key,
+                        registry.hash(), document, RecordedInstant.now(clock));
                 draft = repository.recordSuccess(run, document);
             } catch (RuntimeException e) {
                 // The transaction rolled back. Reusing the run id means an ambiguous commit cannot also gain a

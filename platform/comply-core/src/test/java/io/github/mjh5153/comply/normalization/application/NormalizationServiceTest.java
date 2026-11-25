@@ -18,6 +18,7 @@ import io.github.mjh5153.comply.normalization.application.NormalizationFakes.Sto
 import io.github.mjh5153.comply.normalization.application.NormalizationFakes.TextParser;
 import io.github.mjh5153.comply.normalization.application.NormalizationFakes.TwoUnitBuilder;
 import io.github.mjh5153.comply.normalization.application.NormalizationFakes.Validator;
+import io.github.mjh5153.comply.normalization.application.port.NormalizationRepository;
 import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.CatalogDraft;
 import io.github.mjh5153.comply.normalization.domain.DocumentBuilder;
@@ -38,6 +39,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -212,6 +215,60 @@ class NormalizationServiceTest {
         assertThat(repository.runs).extracting(NormalizationRun::failureReason)
                 .containsExactly(NormalizationFailure.INTERNAL_ERROR, NormalizationFailure.INTERNAL_ERROR,
                         NormalizationFailure.ARTIFACT_UNREADABLE);
+        assertThat(repository.drafts).isEmpty();
+        assertThat(lock.held).isEmpty();
+    }
+
+    @Test
+    @Tag("ING-14")
+    void ING14_aRuntimeExceptionFromRecordSuccessIsRecordedAsOneFailedRunWithTheSameRunId() {
+        stored(nist(), "catalog", "{\"catalog\":1}", UNSTATED);
+        repository.failSuccesses = new IllegalStateException("database unavailable");
+        List<NormalizationRun> attempted = new ArrayList<>();
+        NormalizationRepository spy = new NormalizationRepository() {
+            @Override
+            public boolean hasSucceeded(ReuseKey key) {
+                return repository.hasSucceeded(key);
+            }
+
+            @Override
+            public Optional<CatalogDraft> recordSuccess(NormalizationRun run, NormalizedDocument document) {
+                attempted.add(run);
+                return repository.recordSuccess(run, document);
+            }
+
+            @Override
+            public void recordFailure(NormalizationRun run) {
+                repository.recordFailure(run);
+            }
+
+            @Override
+            public boolean advanceDraft(UUID draftId, long expectedVersion, DraftState from, DraftState to) {
+                return repository.advanceDraft(draftId, expectedVersion, from, to);
+            }
+
+            @Override
+            public Optional<CatalogDraft> draftFor(UUID runId) {
+                return repository.draftFor(runId);
+            }
+        };
+        NormalizationService service = new NormalizationService(SourceRegistry.of(List.of(nist())), checks, store,
+                lock, List.of(oscal, xml), List.of(nistBuilder, hipaaBuilder), validator, spy,
+                (source, requestKey, work) -> work.get(), CLOCK);
+
+        NormalizationService.Result result = service.run();
+
+        assertThat(result.reports()).extracting(NormalizationReport::outcome, NormalizationReport::failure,
+                NormalizationReport::errorType)
+                .containsExactly(tuple(NormalizationOutcome.FAILED, NormalizationFailure.INTERNAL_ERROR,
+                        "IllegalStateException"));
+        assertThat(attempted).hasSize(1);
+        assertThat(repository.runs).singleElement().satisfies(run -> {
+            assertThat(run.status()).isEqualTo(NormalizationStatus.FAILED);
+            assertThat(run.failureReason()).isEqualTo(NormalizationFailure.INTERNAL_ERROR);
+            assertThat(run.runId()).isEqualTo(attempted.get(0).runId());
+        });
+        assertThat(repository.units).isEmpty();
         assertThat(repository.drafts).isEmpty();
         assertThat(lock.held).isEmpty();
     }
