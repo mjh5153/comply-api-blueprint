@@ -86,6 +86,7 @@ These change or narrow the P2b spec. Items marked **human** need an explicit dec
 37. **human (2026-11-24, during Task 1). Excerpt size.** "Under 200 KB" in Task 1 means under 200 KiB (204,800 bytes); the trimmed `catalog-excerpt.json` is 201,319 bytes and stands.
 38. **human (2026-11-24, during Task 2). `BuildContext` placement.** ARCH-02 requires every class in `..application.port..` to be an interface, so `BuildContext` is a top-level record `io.github.mjh5153.comply.normalization.domain.BuildContext` (same components and checks), not a record nested in `DocumentBuilder`. ARCH-02 is unchanged. Code outside `normalization.domain` imports it; builders in that package use it unqualified. Also in Task 2: `CanonicalSchemaVersion` declares `FORMAT` before `CURRENT` so that `CURRENT` can be constructed.
 39. **human (2026-11-24, during Task 3). Builder layering and immutability.** ARCH-04 forbids `..domain..` from depending on `..application..`, and the builders live in `normalization.domain`, so `DocumentBuilder` is the domain interface `io.github.mjh5153.comply.normalization.domain.DocumentBuilder` (same methods); the other four ports stay in `normalization.application.port`. ARCH-05 requires every field in `..domain..` to be final, so `HipaaRecordBuilder`'s private `Section` state is immutable (a new value per change, or local variables in the build) with the same behaviour and the same tests; mutable holders such as `AtomicReference` are not used. The `Section` code shown in Task 3 is superseded by that redesign. `EcfrDesignators.Entry` and `EcfrDesignators.Placement` are records at `EcfrDesignators` level, not nested in `Path`. ArchitectureTest is unchanged.
+40. **human (2026-11-25, during Task 8). Failure table governs run construction.** The Task 8 failure table maps any other `RuntimeException` to `FAILED` / `INTERNAL_ERROR`, so `NormalizationService` builds the succeeded `NormalizationRun` (`NormalizationRun.succeeded(...)`, `RecordedInstant.now(clock)`) inside the `try` that wraps `recordSuccess`, not before it; a `RuntimeException` there is recorded as a FAILED run, never `UNRECORDED`. `NormalizationServiceTest` gains a test that a `RuntimeException` from `recordSuccess` gives `FAILED` / `INTERNAL_ERROR` with the simple class name.
 
 ## File Structure
 
@@ -6348,10 +6349,10 @@ public final class NormalizationService {
             } catch (RuntimeException e) {
                 return recordFailure(runId, NormalizationFailure.INTERNAL_ERROR, e.getClass().getSimpleName());
             }
-            NormalizationRun run = NormalizationRun.succeeded(runId, source.sourceId(), requestKey, key,
-                    registry.hash(), document, RecordedInstant.now(clock));
             Optional<CatalogDraft> draft;
             try {
+                NormalizationRun run = NormalizationRun.succeeded(runId, source.sourceId(), requestKey, key,
+                        registry.hash(), document, RecordedInstant.now(clock));
                 draft = repository.recordSuccess(run, document);
             } catch (RuntimeException e) {
                 // The transaction rolled back. Reusing the run id means an ambiguous commit cannot also gain a
