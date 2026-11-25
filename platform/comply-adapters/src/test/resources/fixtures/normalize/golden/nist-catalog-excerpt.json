@@ -1,0 +1,6299 @@
+{
+  "run" : {
+    "canonicalSchemaVersion" : "canonical/1",
+    "editionNote" : null,
+    "parserId" : "oscal-catalog-json",
+    "parserVersion" : 1,
+    "sourceEffective" : {
+      "known" : true,
+      "value" : "2026-10-22T11:30:00Z"
+    },
+    "sourcePublished" : {
+      "known" : false,
+      "reason" : "catalog states no published time"
+    },
+    "unitCount" : 291,
+    "unitsByKind" : {
+      "CONTROL" : 3,
+      "CONTROL_ENHANCEMENT" : 13,
+      "PARAMETER" : 35,
+      "PART" : 240
+    }
+  },
+  "units" : [
+    {
+      "body" : {
+        "last-modified" : "2026-10-22T11:30:00.00000-00:00",
+        "name" : "catalog",
+        "oscal-version" : "1.2.3",
+        "title" : "Electronic (OSCAL) Version of NIST SP 800-53 Rev 5.2.0 Controls and SP 800-53A Rev 5.2.0 Assessment Procedures",
+        "uuid" : "d3880008-f544-4620-8f66-aaa4dfeb1202",
+        "version" : "5.2.0"
+      },
+      "kind" : "PART",
+      "locator" : "nist:catalog",
+      "ordinal" : 1,
+      "parentLocator" : null
+    },
+    {
+      "body" : {
+        "class" : "family",
+        "id" : "ac",
+        "name" : "group",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "AC"
+          }
+        ],
+        "title" : "Access Control"
+      },
+      "kind" : "PART",
+      "locator" : "nist:group/ac",
+      "ordinal" : 1,
+      "parentLocator" : "nist:catalog"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53",
+        "group" : "ac",
+        "id" : "ac-1",
+        "links" : [
+          {
+            "href" : "#27847491-5ce1-4f6a-a1e4-9e483782f0ef",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#c7ac44e8-10db-4b64-b2b9-9e32ec1efed0",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#08b07465-dbdc-48d6-8a0b-37279602ac16",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#cec037f3-8aba-4c97-84b4-4082f9e515d2",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#4c0ec2ee-a0d6-428a-9043-4504bc3ade6f",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#7f473f21-fdbf-4a6c-81a1-0ab95919609d",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#ia-1",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pm-9",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pm-24",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ps-8",
+            "rel" : "related"
+          },
+          {
+            "href" : "#si-12",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-01"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-01"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          },
+          {
+            "name" : "contributes-to-assurance",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "true"
+          }
+        ],
+        "title" : "Policy and Procedures",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL",
+      "locator" : "nist:ac-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:group/ac"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_prm_1",
+        "label" : "organization-defined personnel or roles",
+        "props" : [
+          {
+            "name" : "aggregates",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "ac-01_odp.01"
+          },
+          {
+            "name" : "aggregates",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "ac-01_odp.02"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-1_prm_1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "personnel or roles to whom the access control policy is to be disseminated is/are defined;"
+          }
+        ],
+        "id" : "ac-01_odp.01",
+        "label" : "personnel or roles",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.01",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "personnel or roles to whom the access control procedures are to be disseminated is/are defined;"
+          }
+        ],
+        "id" : "ac-01_odp.02",
+        "label" : "personnel or roles",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.02",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "id" : "ac-01_odp.03",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[03]"
+          }
+        ],
+        "select" : {
+          "choice" : [
+            "organization-level",
+            "mission/business process-level",
+            "system-level"
+          ],
+          "how-many" : "one-or-more"
+        }
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.03",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "an official to manage the access control policy and procedures is defined;"
+          }
+        ],
+        "id" : "ac-01_odp.04",
+        "label" : "official",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_3"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[04]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.04",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "the frequency at which the current access control policy is reviewed and updated is defined;"
+          }
+        ],
+        "id" : "ac-01_odp.05",
+        "label" : "frequency",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_4"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[05]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.05",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "events that would require the current access control policy to be reviewed and updated are defined;"
+          }
+        ],
+        "id" : "ac-01_odp.06",
+        "label" : "events",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_5"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[06]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.06",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "the frequency at which the current access control procedures are reviewed and updated is defined;"
+          }
+        ],
+        "id" : "ac-01_odp.07",
+        "label" : "frequency",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_6"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[07]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.07",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "events that would require procedures to be reviewed and updated are defined;"
+          }
+        ],
+        "id" : "ac-01_odp.08",
+        "label" : "events",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-1_prm_7"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01_ODP[08]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-1/ac-01_odp.08",
+      "ordinal" : 9,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt",
+        "name" : "statement"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt",
+      "ordinal" : 10,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "a."
+          }
+        ],
+        "prose" : "Develop, document, and disseminate to {{ insert: param, ac-1_prm_1 }}:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.a.1",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "1."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-01_odp.03 }} access control policy that:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.a.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_smt.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.a.1.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(a)"
+          }
+        ],
+        "prose" : "Addresses purpose, scope, roles, responsibilities, management commitment, coordination among organizational entities, and compliance; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.a.1.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_smt.a.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.a.1.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(b)"
+          }
+        ],
+        "prose" : "Is consistent with applicable laws, executive orders, directives, regulations, policies, standards, and guidelines; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.a.1.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_smt.a.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.a.2",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "2."
+          }
+        ],
+        "prose" : "Procedures to facilitate the implementation of the access control policy and the associated access controls;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.a.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_smt.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "b."
+          }
+        ],
+        "prose" : "Designate an {{ insert: param, ac-01_odp.04 }} to manage the development, documentation, and dissemination of the access control policy and procedures; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.c",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "c."
+          }
+        ],
+        "prose" : "Review and update the current access control:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-1/ac-1_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.c.1",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "1."
+          }
+        ],
+        "prose" : "Policy {{ insert: param, ac-01_odp.05 }} and following {{ insert: param, ac-01_odp.06 }} ; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.c.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_smt.c"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_smt.c.2",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "2."
+          }
+        ],
+        "prose" : "Procedures {{ insert: param, ac-01_odp.07 }} and following {{ insert: param, ac-01_odp.08 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_smt.c.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_smt.c"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_gdn",
+        "name" : "guidance",
+        "prose" : "Access control policy and procedures address the controls in the AC family that are implemented within systems and organizations. The risk management strategy is an important factor in establishing such policies and procedures. Policies and procedures contribute to security and privacy assurance. Therefore, it is important that security and privacy programs collaborate on the development of access control policy and procedures. Security and privacy program policies and procedures at the organization level are preferable, in general, and may obviate the need for mission- or system-specific policies and procedures. The policy can be included as part of the general security and privacy policy or be represented by multiple policies reflecting the complex nature of organizations. Procedures can be established for security and privacy programs, for mission or business processes, and for systems, if needed. Procedures describe how the policies or controls are implemented and can be directed at the individual or role that is the object of the procedure. Procedures can be documented in system security and privacy plans or in one or more separate documents. Events that may precipitate an update to access control policy and procedures include assessment or audit findings, security incidents or breaches, or changes in laws, executive orders, directives, regulations, policies, standards, and guidelines. Simply restating controls does not constitute an organizational policy or procedure."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_gdn",
+      "ordinal" : 11,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj",
+        "links" : [
+          {
+            "href" : "#ac-1_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj",
+      "ordinal" : 12,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a-1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.[01]"
+          }
+        ],
+        "prose" : "an access control policy is developed and documented;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a-2",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.[02]"
+          }
+        ],
+        "prose" : "the access control policy is disseminated to {{ insert: param, ac-01_odp.01 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a-3",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.[03]"
+          }
+        ],
+        "prose" : "access control procedures to facilitate the implementation of the access control policy and associated controls are developed and documented;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a-3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a-4",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.[04]"
+          }
+        ],
+        "prose" : "the access control procedures are disseminated to {{ insert: param, ac-01_odp.02 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a-4",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[01]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses purpose;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-2",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[02]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses scope;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-3",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[03]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses roles;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-4",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[04]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses responsibilities;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-4",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-5",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[05]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses management commitment;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-5",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-6",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[06]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses coordination among organizational entities;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-6",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.a-7",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(a)[07]"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy addresses compliance;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.a-7",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.a.1.b",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.a.1.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01a.01(b)"
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.03 }} access control policy is consistent with applicable laws, Executive Orders, directives, regulations, policies, standards, and guidelines;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.a.1.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.a.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.b",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01b."
+          }
+        ],
+        "prose" : "the {{ insert: param, ac-01_odp.04 }} is designated to manage the development, documentation, and dissemination of the access control policy and procedures;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-1/ac-1_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.01"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.1-1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.01[01]"
+          }
+        ],
+        "prose" : "the current access control policy is reviewed and updated {{ insert: param, ac-01_odp.05 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.1-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.1-2",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.01[02]"
+          }
+        ],
+        "prose" : "the current access control policy is reviewed and updated following {{ insert: param, ac-01_odp.06 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.1-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.2",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.02"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.2-1",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.02[01]"
+          }
+        ],
+        "prose" : "the current access control procedures are reviewed and updated {{ insert: param, ac-01_odp.07 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.2-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_obj.c.2-2",
+        "links" : [
+          {
+            "href" : "#ac-1_smt.c.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01c.02[02]"
+          }
+        ],
+        "prose" : "the current access control procedures are reviewed and updated following {{ insert: param, ac-01_odp.08 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_obj.c.2-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-1/ac-1_obj.c.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_asm-examine",
+      "ordinal" : 13,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy and procedures\n\nsystem security plan\n\nprivacy plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-1_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-01-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_asm-interview",
+      "ordinal" : 14,
+      "parentLocator" : "nist:ac-1"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with access control responsibilities\n\norganizational personnel with information security with information security and privacy responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-1/ac-1_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-1/ac-1_asm-interview"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53",
+        "group" : "ac",
+        "id" : "ac-2",
+        "links" : [
+          {
+            "href" : "#2956e175-f674-43f4-b1b9-e074ad9fc39c",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#388a3aa2-5d85-4bad-b8a3-77db80d63c4f",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#53df282b-8b3f-483a-bad1-6a8b8ac00114",
+            "rel" : "reference"
+          },
+          {
+            "href" : "#ac-3",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-5",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-6",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-17",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-18",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-20",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ac-24",
+            "rel" : "related"
+          },
+          {
+            "href" : "#au-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#au-12",
+            "rel" : "related"
+          },
+          {
+            "href" : "#cm-5",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ia-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ia-4",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ia-5",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ia-8",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ma-3",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ma-5",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pe-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pl-4",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ps-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ps-4",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ps-5",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ps-7",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pt-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#pt-3",
+            "rel" : "related"
+          },
+          {
+            "href" : "#sc-7",
+            "rel" : "related"
+          },
+          {
+            "href" : "#sc-12",
+            "rel" : "related"
+          },
+          {
+            "href" : "#sc-13",
+            "rel" : "related"
+          },
+          {
+            "href" : "#sc-37",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          }
+        ],
+        "title" : "Account Management",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL",
+      "locator" : "nist:ac-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:group/ac"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "prerequisites and criteria for group and role membership are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.01",
+        "label" : "prerequisites and criteria",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "attributes (as required) for each account are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.02",
+        "label" : "attributes (as required)",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "personnel or roles required to approve requests to create accounts is/are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.03",
+        "label" : "personnel or roles",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_3"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[03]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.03",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "policy, procedures, prerequisites, and criteria for account creation, enabling, modification, disabling, and removal are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.04",
+        "label" : "policy, procedures, prerequisites, and criteria",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_4"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[04]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.04",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "personnel or roles to be notified is/are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.05",
+        "label" : "personnel or roles",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_5"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[05]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.05",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period within which to notify account managers when accounts are no longer required is defined;"
+          }
+        ],
+        "id" : "ac-02_odp.06",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_6"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[06]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.06",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period within which to notify account managers when users are terminated or transferred is defined; "
+          }
+        ],
+        "id" : "ac-02_odp.07",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_7"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[07]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.07",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period within which to notify account managers when system usage or the need to know changes for an individual is defined;"
+          }
+        ],
+        "id" : "ac-02_odp.08",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_8"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[08]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.08",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "attributes needed to authorize system access (as required) are defined;"
+          }
+        ],
+        "id" : "ac-02_odp.09",
+        "label" : "attributes (as required)",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_9"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[09]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.09",
+      "ordinal" : 9,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "the frequency of account review is defined;"
+          }
+        ],
+        "id" : "ac-02_odp.10",
+        "label" : "frequency",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2_prm_10"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02_ODP[10]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2/ac-02_odp.10",
+      "ordinal" : 10,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt",
+        "name" : "statement"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt",
+      "ordinal" : 11,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "a."
+          }
+        ],
+        "prose" : "Define and document the types of accounts allowed and specifically prohibited for use within the system;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "b."
+          }
+        ],
+        "prose" : "Assign account managers;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.c",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "c."
+          }
+        ],
+        "prose" : "Require {{ insert: param, ac-02_odp.01 }} for group and role membership;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.d",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "d."
+          }
+        ],
+        "prose" : "Specify:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.d.1",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "1."
+          }
+        ],
+        "prose" : "Authorized users of the system;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.d.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_smt.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.d.2",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "2."
+          }
+        ],
+        "prose" : "Group and role membership; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.d.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_smt.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.d.3",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "3."
+          }
+        ],
+        "prose" : "Access authorizations (i.e., privileges) and {{ insert: param, ac-02_odp.02 }} for each account;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.d.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_smt.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.e",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "e."
+          }
+        ],
+        "prose" : "Require approvals by {{ insert: param, ac-02_odp.03 }} for requests to create accounts;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.e",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.f",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "f."
+          }
+        ],
+        "prose" : "Create, enable, modify, disable, and remove accounts in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.f",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.g",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "g."
+          }
+        ],
+        "prose" : "Monitor the use of accounts;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.g",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.h",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "h."
+          }
+        ],
+        "prose" : "Notify account managers and {{ insert: param, ac-02_odp.05 }} within:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.h",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.h.1",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "1."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.06 }} when accounts are no longer required;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.h.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_smt.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.h.2",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "2."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.07 }} when users are terminated or transferred; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.h.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_smt.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.h.3",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "3."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.08 }} when system usage or need-to-know changes for an individual;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.h.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_smt.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.i",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "i."
+          }
+        ],
+        "prose" : "Authorize access to the system based on:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.i",
+      "ordinal" : 9,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.i.1",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "1."
+          }
+        ],
+        "prose" : "A valid access authorization;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.i.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_smt.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.i.2",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "2."
+          }
+        ],
+        "prose" : "Intended system usage; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.i.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_smt.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.i.3",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "3."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.09 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.i.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_smt.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.j",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "j."
+          }
+        ],
+        "prose" : "Review accounts for compliance with account management requirements {{ insert: param, ac-02_odp.10 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.j",
+      "ordinal" : 10,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.k",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "k."
+          }
+        ],
+        "prose" : "Establish and implement a process for changing shared or group account authenticators (if deployed) when individuals are removed from the group; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.k",
+      "ordinal" : 11,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_smt.l",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "l."
+          }
+        ],
+        "prose" : "Align account management processes with personnel termination and transfer processes."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_smt.l",
+      "ordinal" : 12,
+      "parentLocator" : "nist:ac-2/ac-2_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_gdn",
+        "name" : "guidance",
+        "prose" : "Examples of system account types include individual, shared, group, system, guest, anonymous, emergency, developer, temporary, and service. Identification of authorized system users and the specification of access privileges reflect the requirements in other controls in the security plan. Users requiring administrative privileges on system accounts receive additional scrutiny by organizational personnel responsible for approving such accounts and privileged access, including system owner, mission or business owner, senior agency information security officer, or senior agency official for privacy. Types of accounts that organizations may wish to prohibit due to increased risk include shared, group, emergency, anonymous, temporary, and guest accounts.\n\nWhere access involves personally identifiable information, security programs collaborate with the senior agency official for privacy to establish the specific conditions for group and role membership; specify authorized users, group and role membership, and access authorizations for each account; and create, adjust, or remove system accounts in accordance with organizational policies. Policies can include such information as account expiration dates or other factors that trigger the disabling of accounts. Organizations may choose to define access privileges or other attributes by account, type of account, or a combination of the two. Examples of other attributes required for authorizing access include restrictions on time of day, day of week, and point of origin. In defining other system account attributes, organizations consider system-related requirements and mission/business requirements. Failure to consider these factors could affect system availability.\n\nTemporary and emergency accounts are intended for short-term use. Organizations establish temporary accounts as part of normal account activation procedures when there is a need for short-term accounts without the demand for immediacy in account activation. Organizations establish emergency accounts in response to crisis situations and with the need for rapid account activation. Therefore, emergency account activation may bypass normal account authorization processes. Emergency and temporary accounts are not to be confused with infrequently used accounts, including local logon accounts used for special tasks or when network resources are unavailable (may also be known as accounts of last resort). Such accounts remain available and are not subject to automatic disabling or removal dates. Conditions for disabling or deactivating accounts include when shared/group, emergency, or temporary accounts are no longer required and when individuals are transferred or terminated. Changing shared/group authenticators when members leave the group is intended to ensure that former group members do not retain access to the shared or group account. Some types of system accounts may require specialized training."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_gdn",
+      "ordinal" : 12,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj",
+        "links" : [
+          {
+            "href" : "#ac-2_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj",
+      "ordinal" : 13,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.a",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02a."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.a-1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02a.[01]"
+          }
+        ],
+        "prose" : "account types allowed for use within the system are defined and documented;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.a-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.a-2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02a.[02]"
+          }
+        ],
+        "prose" : "account types specifically prohibited for use within the system are defined and documented;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.a-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.a"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.b",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02b."
+          }
+        ],
+        "prose" : "account managers are assigned;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.c",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.c",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02c."
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.01 }} for group and role membership are required;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d.1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d.01"
+          }
+        ],
+        "prose" : "authorized users of the system are specified;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d.2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d.02"
+          }
+        ],
+        "prose" : "group and role membership are specified;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d.3",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d.3",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d.03"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_obj.d"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d.3-1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d.3",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d.03[01]"
+          }
+        ],
+        "prose" : "access authorizations (i.e., privileges) are specified for each account;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d.3-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.d.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.d.3-2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.d.3",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02d.03[02]"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02_odp.02 }} are specified for each account;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.d.3-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.d.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.e",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.e",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02e."
+          }
+        ],
+        "prose" : "approvals are required by {{ insert: param, ac-02_odp.03 }} for requests to create accounts;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.e",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f-1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f.[01]"
+          }
+        ],
+        "prose" : "accounts are created in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.f"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f-2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f.[02]"
+          }
+        ],
+        "prose" : "accounts are enabled in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.f"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f-3",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f.[03]"
+          }
+        ],
+        "prose" : "accounts are modified in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f-3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_obj.f"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f-4",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f.[04]"
+          }
+        ],
+        "prose" : "accounts are disabled in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f-4",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2/ac-2_obj.f"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.f-5",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.f",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02f.[05]"
+          }
+        ],
+        "prose" : "accounts are removed in accordance with {{ insert: param, ac-02_odp.04 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.f-5",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2/ac-2_obj.f"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.g",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.g",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02g."
+          }
+        ],
+        "prose" : "the use of accounts is monitored; "
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.g",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.h",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.h",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02h."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.h",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.h.1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.h.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02h.01"
+          }
+        ],
+        "prose" : "account managers and {{ insert: param, ac-02_odp.05 }} are notified within {{ insert: param, ac-02_odp.06 }} when accounts are no longer required;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.h.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.h.2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.h.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02h.02"
+          }
+        ],
+        "prose" : "account managers and {{ insert: param, ac-02_odp.05 }} are notified within {{ insert: param, ac-02_odp.07 }} when users are terminated or transferred;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.h.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.h.3",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.h.3",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02h.03"
+          }
+        ],
+        "prose" : "account managers and {{ insert: param, ac-02_odp.05 }} are notified within {{ insert: param, ac-02_odp.08 }} when system usage or the need to know changes for an individual;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.h.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_obj.h"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.i",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.i",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02i."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.i",
+      "ordinal" : 9,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.i.1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.i.1",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02i.01"
+          }
+        ],
+        "prose" : "access to the system is authorized based on a valid access authorization;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.i.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.i.2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.i.2",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02i.02"
+          }
+        ],
+        "prose" : "access to the system is authorized based on intended system usage;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.i.2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.i.3",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.i.3",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02i.03"
+          }
+        ],
+        "prose" : "access to the system is authorized based on {{ insert: param, ac-02_odp.09 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.i.3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2/ac-2_obj.i"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.j",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.j",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02j."
+          }
+        ],
+        "prose" : "accounts are reviewed for compliance with account management requirements {{ insert: param, ac-02_odp.10 }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.j",
+      "ordinal" : 10,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.k",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.k",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02k."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.k",
+      "ordinal" : 11,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.k-1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.k",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02k.[01]"
+          }
+        ],
+        "prose" : "a process is established for changing shared or group account authenticators (if deployed) when individuals are removed from the group;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.k-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.k"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.k-2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.k",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02k.[02]"
+          }
+        ],
+        "prose" : "a process is implemented for changing shared or group account authenticators (if deployed) when individuals are removed from the group;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.k-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.k"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.l",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.l",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02l."
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.l",
+      "ordinal" : 12,
+      "parentLocator" : "nist:ac-2/ac-2_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.l-1",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.l",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02l.[01]"
+          }
+        ],
+        "prose" : "account management processes are aligned with personnel termination processes;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.l-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_obj.l"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_obj.l-2",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.l",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02l.[02]"
+          }
+        ],
+        "prose" : "account management processes are aligned with personnel transfer processes."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_obj.l-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2/ac-2_obj.l"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-examine",
+      "ordinal" : 14,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\npersonnel termination policy and procedure\n\npersonnel transfer policy and procedure\n\nprocedures for addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nlist of active system accounts along with the name of the individual associated with each account\n\nlist of recently disabled system accounts and the name of the individual associated with each account\n\nlist of conditions for group and role membership\n\nnotifications of recent transfers, separations, or terminations of employees\n\naccess authorization records\n\naccount management compliance reviews\n\nsystem monitoring records\n\nsystem audit records\n\nsystem security plan\n\nprivacy plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-interview",
+      "ordinal" : 15,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security with information security and privacy responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-test",
+      "ordinal" : 16,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational processes for account management on the system\n\nmechanisms for implementing account management"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2/ac-2_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2/ac-2_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.1",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(01)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(1)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.01"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          }
+        ],
+        "title" : "Automated System Account Management",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.1",
+      "ordinal" : 17,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "automated mechanisms used to support the management of system accounts are defined; "
+          }
+        ],
+        "id" : "ac-02.01_odp",
+        "label" : "automated mechanisms",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.1_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)_ODP"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.1/ac-02.01_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_smt",
+        "name" : "statement",
+        "prose" : "Support the management of system accounts using {{ insert: param, ac-02.01_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_gdn",
+        "name" : "guidance",
+        "prose" : "Automated system account management includes using automated mechanisms to create, enable, modify, disable, and remove accounts; notify account managers when an account is created, enabled, modified, disabled, or removed, or when users are terminated or transferred; monitor system account usage; and report atypical system account usage. Automated mechanisms can include internal system functions and email, telephonic, and text messaging notifications."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.1_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)"
+          }
+        ],
+        "prose" : "the management of system accounts is supported using {{ insert: param, ac-02.01_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures for addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.1/ac-2.1_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.1/ac-2.1_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.1_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(01)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-test",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.1"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Automated mechanisms for implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.1/ac-2.1_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.1/ac-2.1_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.2",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(02)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(2)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.02"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Automated Temporary and Emergency Account Management",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.2",
+      "ordinal" : 18,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-02.02_odp.01",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.2_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)_ODP[01]"
+          }
+        ],
+        "select" : {
+          "choice" : [
+            "remove",
+            "disable"
+          ]
+        }
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.2/ac-02.02_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "the time period after which to automatically remove or disable temporary or emergency accounts is defined;"
+          }
+        ],
+        "id" : "ac-02.02_odp.02",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.2_prm_2"
+          },
+          {
+            "class" : "sp800-53",
+            "name" : "alt-label",
+            "value" : "time period for each type of account"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.2/ac-02.02_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_smt",
+        "name" : "statement",
+        "prose" : "Automatically {{ insert: param, ac-02.02_odp.01 }} temporary and emergency accounts after {{ insert: param, ac-02.02_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_smt",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_gdn",
+        "name" : "guidance",
+        "prose" : "Management of temporary and emergency accounts includes the removal or disabling of such accounts automatically after a predefined time period rather than at the convenience of the system administrator. Automatic removal or disabling of accounts provides a more consistent implementation."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_gdn",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.2_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)"
+          }
+        ],
+        "prose" : "temporary and emergency accounts are automatically {{ insert: param, ac-02.02_odp.01 }} after {{ insert: param, ac-02.02_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_obj",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-examine",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures for addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of temporary accounts removed and/or disabled\n\nsystem-generated list of emergency accounts removed and/or disabled\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.2/ac-2.2_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-interview",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.2/ac-2.2_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.2_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(02)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-test",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2.2"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Automated mechanisms for implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.2/ac-2.2_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.2/ac-2.2_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.3",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(03)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(3)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.03"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Disable Accounts",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.3",
+      "ordinal" : 19,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period within which to disable accounts is defined;"
+          }
+        ],
+        "id" : "ac-02.03_odp.01",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.3_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.3/ac-02.03_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period for account inactivity before disabling is defined;"
+          }
+        ],
+        "id" : "ac-02.03_odp.02",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.3_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.3/ac-02.03_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_smt",
+        "name" : "statement",
+        "prose" : "Disable accounts within {{ insert: param, ac-02.03_odp.01 }} when the accounts:"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_smt",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_smt.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(a)"
+          }
+        ],
+        "prose" : "Have expired;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_smt.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_smt.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(b)"
+          }
+        ],
+        "prose" : "Are no longer associated with a user or individual;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_smt.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_smt.c",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(c)"
+          }
+        ],
+        "prose" : "Are in violation of organizational policy; or"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_smt.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_smt.d",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(d)"
+          }
+        ],
+        "prose" : "Have been inactive for {{ insert: param, ac-02.03_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_smt.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_gdn",
+        "name" : "guidance",
+        "prose" : "Disabling expired, inactive, or otherwise anomalous accounts supports the concepts of least privilege and least functionality which reduce the attack surface of the system."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_gdn",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.3_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_obj",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_obj.a",
+        "links" : [
+          {
+            "href" : "#ac-2.3_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)(a)"
+          }
+        ],
+        "prose" : "accounts are disabled within {{ insert: param, ac-02.03_odp.01 }} when the accounts have expired;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_obj.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_obj.b",
+        "links" : [
+          {
+            "href" : "#ac-2.3_smt.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)(b)"
+          }
+        ],
+        "prose" : "accounts are disabled within {{ insert: param, ac-02.03_odp.01 }} when the accounts are no longer associated with a user or individual;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_obj.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_obj.c",
+        "links" : [
+          {
+            "href" : "#ac-2.3_smt.c",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)(c)"
+          }
+        ],
+        "prose" : "accounts are disabled within {{ insert: param, ac-02.03_odp.01 }} when the accounts are in violation of organizational policy;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_obj.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_obj.d",
+        "links" : [
+          {
+            "href" : "#ac-2.3_smt.d",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)(d)"
+          }
+        ],
+        "prose" : "accounts are disabled within {{ insert: param, ac-02.03_odp.01 }} when the accounts have been inactive for {{ insert: param, ac-02.03_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_obj.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-examine",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures for addressing account management\n\nsystem security plan\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of accounts removed\n\nsystem-generated list of emergency accounts disabled\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-interview",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.3_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(03)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-test",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2.3"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms for implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.3/ac-2.3_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.3/ac-2.3_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.4",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#au-2",
+            "rel" : "related"
+          },
+          {
+            "href" : "#au-6",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(04)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(4)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.04"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Automated Audit Actions",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.4",
+      "ordinal" : 20,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_smt",
+        "name" : "statement",
+        "prose" : "Automatically audit account creation, modification, enabling, disabling, and removal actions."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_smt",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_gdn",
+        "name" : "guidance",
+        "prose" : "Account management audit records are defined in accordance with [AU-02](#au-2) and reviewed, analyzed, and reported in accordance with [AU-06](#au-6)."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_gdn",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj-1",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)[01]"
+          }
+        ],
+        "prose" : "account creation is automatically audited;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj-2",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)[02]"
+          }
+        ],
+        "prose" : "account modification is automatically audited;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj-3",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)[03]"
+          }
+        ],
+        "prose" : "account enabling is automatically audited;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj-3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj-4",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)[04]"
+          }
+        ],
+        "prose" : "account disabling is automatically audited;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj-4",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_obj-5",
+        "links" : [
+          {
+            "href" : "#ac-2.4_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)[05]"
+          }
+        ],
+        "prose" : "account removal actions are automatically audited."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_obj-5",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-examine",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nnotifications/alerts of account creation, modification, enabling, disabling, and removal actions\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-interview",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.4_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(04)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-test",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.4"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Automated mechanisms implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.4/ac-2.4_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.4/ac-2.4_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.5",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#ac-11",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(05)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(5)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(05)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.05"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Inactivity Logout",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.5",
+      "ordinal" : 21,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "the time period of expected inactivity or description of when to log out is defined;"
+          }
+        ],
+        "id" : "ac-02.05_odp",
+        "label" : "time period of expected inactivity or description of when to log out",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.5_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(05)_ODP"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.5/ac-02.05_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.5_smt",
+        "name" : "statement",
+        "prose" : "Require that users log out when {{ insert: param, ac-02.05_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.5_gdn",
+        "name" : "guidance",
+        "prose" : "Inactivity logout is behavior- or policy-based and requires users to take physical action to log out when they are expecting inactivity longer than the defined period. Automatic enforcement of inactivity logout is addressed by [AC-11](#ac-11)."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.5_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.5_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(05)"
+          }
+        ],
+        "prose" : "users are required to log out when {{ insert: param, ac-02.05_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.5_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(05)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsecurity violation reports\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.5/ac-2.5_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.5_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(05)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.5"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities\n\nusers that must comply with inactivity logout policy"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.5/ac-2.5_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.5/ac-2.5_asm-interview"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.6",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#ac-16",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(06)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(6)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.06"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Dynamic Privilege Management",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.6",
+      "ordinal" : 22,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "dynamic privilege management capabilities are defined;"
+          }
+        ],
+        "id" : "ac-02.06_odp",
+        "label" : "dynamic privilege management capabilities",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.6_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)_ODP"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.6/ac-02.06_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_smt",
+        "name" : "statement",
+        "prose" : "Implement {{ insert: param, ac-02.06_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_gdn",
+        "name" : "guidance",
+        "prose" : "In contrast to access control approaches that employ static accounts and predefined user privileges, dynamic access control approaches rely on runtime access control decisions facilitated by dynamic privilege management, such as attribute-based access control. While user identities remain relatively constant over time, user privileges typically change more frequently based on ongoing mission or business requirements and the operational needs of organizations. An example of dynamic privilege management is the immediate revocation of privileges from users as opposed to requiring that users terminate and restart their sessions to reflect changes in privileges. Dynamic privilege management can also include mechanisms that change user privileges based on dynamic rules as opposed to editing specific user profiles. Examples include automatic adjustments of user privileges if they are operating out of their normal work times, if their job function or assignment changes, or if systems are under duress or in emergency situations. Dynamic privilege management includes the effects of privilege changes, for example, when there are changes to encryption keys used for communications."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.6_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.06_odp }} are implemented."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of dynamic privilege management capabilities\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.6/ac-2.6_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.6/ac-2.6_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.6_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(06)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-test",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.6"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "system or mechanisms implementing dynamic privilege management capabilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.6/ac-2.6_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.6/ac-2.6_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.7",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(07)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(7)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.07"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          }
+        ],
+        "title" : "Privileged User Accounts",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.7",
+      "ordinal" : 23,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "id" : "ac-02.07_odp",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.7_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)_ODP"
+          }
+        ],
+        "select" : {
+          "choice" : [
+            "a role-based access scheme",
+            "an attribute-based access scheme"
+          ]
+        }
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.7/ac-02.07_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_smt",
+        "name" : "statement"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_smt.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(a)"
+          }
+        ],
+        "prose" : "Establish and administer privileged user accounts in accordance with {{ insert: param, ac-02.07_odp }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_smt.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_smt.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(b)"
+          }
+        ],
+        "prose" : "Monitor privileged role or attribute assignments;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_smt.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_smt.c",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(c)"
+          }
+        ],
+        "prose" : "Monitor changes to roles or attributes; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_smt.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_smt.d",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(d)"
+          }
+        ],
+        "prose" : "Revoke access when privileged role or attribute assignments are no longer appropriate."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_smt.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_gdn",
+        "name" : "guidance",
+        "prose" : "Privileged roles are organization-defined roles assigned to individuals that allow those individuals to perform certain security-relevant functions that ordinary users are not authorized to perform. Privileged roles include key management, account management, database administration, system and network administration, and web administration. A role-based access scheme organizes permitted system access and privileges into roles. In contrast, an attribute-based access scheme specifies allowed system access and privileges based on attributes."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.7_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_obj.a",
+        "links" : [
+          {
+            "href" : "#ac-2.7_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)(a)"
+          }
+        ],
+        "prose" : "privileged user accounts are established and administered in accordance with {{ insert: param, ac-02.07_odp }};"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_obj.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_obj.b",
+        "links" : [
+          {
+            "href" : "#ac-2.7_smt.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)(b)"
+          }
+        ],
+        "prose" : "privileged role or attribute assignments are monitored;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_obj.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_obj.c",
+        "links" : [
+          {
+            "href" : "#ac-2.7_smt.c",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)(c)"
+          }
+        ],
+        "prose" : "changes to roles or attributes are monitored;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_obj.c",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_obj.d",
+        "links" : [
+          {
+            "href" : "#ac-2.7_smt.d",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)(d)"
+          }
+        ],
+        "prose" : "access is revoked when privileged role or attribute assignments are no longer appropriate."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_obj.d",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of privileged user accounts and associated roles\n\nrecords of actions taken when privileged role assignments are no longer appropriate\n\nsystem audit records\n\naudit tracking and monitoring reports\n\nsystem monitoring records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.7_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(07)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-test",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.7"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms implementing account management functions\n\nmechanisms monitoring privileged role assignments"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.7/ac-2.7_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.7/ac-2.7_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.8",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#ac-16",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(08)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(8)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.08"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Dynamic Account Management",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.8",
+      "ordinal" : 24,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "system accounts that are dynamically created, activated, managed, and deactivated are defined;"
+          }
+        ],
+        "id" : "ac-02.08_odp",
+        "label" : "system accounts",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.8_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)_ODP"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.8/ac-02.08_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_smt",
+        "name" : "statement",
+        "prose" : "Create, activate, manage, and deactivate {{ insert: param, ac-02.08_odp }} dynamically."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_gdn",
+        "name" : "guidance",
+        "prose" : "Approaches for dynamically creating, activating, managing, and deactivating system accounts rely on automatically provisioning the accounts at runtime for entities that were previously unknown. Organizations plan for the dynamic management, creation, activation, and deactivation of system accounts by establishing trust relationships, business rules, and mechanisms with appropriate authorities to validate related authorizations and privileges."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.8_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_obj-1",
+        "links" : [
+          {
+            "href" : "#ac-2.8_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)[01]"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.08_odp }} are created dynamically;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_obj-1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_obj-2",
+        "links" : [
+          {
+            "href" : "#ac-2.8_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)[02]"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.08_odp }} are activated dynamically;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_obj-2",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_obj-3",
+        "links" : [
+          {
+            "href" : "#ac-2.8_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)[03]"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.08_odp }} are managed dynamically;"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_obj-3",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_obj-4",
+        "links" : [
+          {
+            "href" : "#ac-2.8_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)[04]"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.08_odp }} are deactivated dynamically."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_obj-4",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of system accounts\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.8_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(08)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-test",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.8"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Automated mechanisms implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.8/ac-2.8_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.8/ac-2.8_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.9",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(09)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(9)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.09"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          }
+        ],
+        "title" : "Restrictions on Use of Shared and Group Accounts",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.9",
+      "ordinal" : 25,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "conditions for establishing shared and group accounts are defined;"
+          }
+        ],
+        "id" : "ac-02.09_odp",
+        "label" : "conditions",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.9_prm_1"
+          },
+          {
+            "class" : "sp800-53",
+            "name" : "alt-label",
+            "value" : "conditions for establishing shared and group accounts"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)_ODP"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.9/ac-02.09_odp",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_smt",
+        "name" : "statement",
+        "prose" : "Only permit the use of shared and group accounts that meet {{ insert: param, ac-02.09_odp }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_smt",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_gdn",
+        "name" : "guidance",
+        "prose" : "Before permitting the use of shared or group accounts, organizations consider the increased risk due to the lack of accountability with such accounts."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_gdn",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.9_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)"
+          }
+        ],
+        "prose" : "the use of shared and group accounts is only permitted if {{ insert: param, ac-02.09_odp }} are met."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_obj",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-examine",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of shared/group accounts and associated roles\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.9/ac-2.9_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-interview",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.9/ac-2.9_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.9_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(09)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-test",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.9"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms implementing management of shared/group accounts"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.9/ac-2.9_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.9/ac-2.9_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.10",
+        "links" : [
+          {
+            "href" : "#ac-2_smt.k",
+            "rel" : "incorporated-into"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(10)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(10)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(10)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.10"
+          },
+          {
+            "name" : "status",
+            "value" : "withdrawn"
+          }
+        ],
+        "title" : "Shared and Group Account Credential Change",
+        "withdrawn" : true
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.10",
+      "ordinal" : 26,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.11",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(11)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(11)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.11"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Usage Conditions",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.11",
+      "ordinal" : 27,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "circumstances and/or usage conditions to be enforced for system accounts are defined;"
+          }
+        ],
+        "id" : "ac-02.11_odp.01",
+        "label" : "circumstances and/or usage conditions",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.11_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.11/ac-02.11_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "system accounts subject to enforcement of circumstances and/or usage conditions are defined;"
+          }
+        ],
+        "id" : "ac-02.11_odp.02",
+        "label" : "system accounts",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.11_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.11/ac-02.11_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_smt",
+        "name" : "statement",
+        "prose" : "Enforce {{ insert: param, ac-02.11_odp.01 }} for {{ insert: param, ac-02.11_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_smt",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_gdn",
+        "name" : "guidance",
+        "prose" : "Specifying and enforcing usage conditions helps to enforce the principle of least privilege, increase user accountability, and enable effective account monitoring. Account monitoring includes alerts generated if the account is used in violation of organizational parameters. Organizations can describe specific conditions or circumstances under which system accounts can be used, such as by restricting usage to certain days of the week, time of day, or specific durations of time."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_gdn",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.11_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)"
+          }
+        ],
+        "prose" : "{{ insert: param, ac-02.11_odp.01 }} for {{ insert: param, ac-02.11_odp.02 }} are enforced."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_obj",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-examine",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of system accounts and associated assignments of usage circumstances and/or usage conditions\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.11/ac-2.11_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-interview",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities\n\nsystem developers"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.11/ac-2.11_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.11_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(11)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-test",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2.11"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.11/ac-2.11_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.11/ac-2.11_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.12",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#au-6",
+            "rel" : "related"
+          },
+          {
+            "href" : "#au-7",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ca-7",
+            "rel" : "related"
+          },
+          {
+            "href" : "#ir-8",
+            "rel" : "related"
+          },
+          {
+            "href" : "#si-4",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(12)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(12)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.12"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "system"
+          }
+        ],
+        "title" : "Account Monitoring for Atypical Usage",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.12",
+      "ordinal" : 28,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "atypical usage for which to monitor system accounts is defined;"
+          }
+        ],
+        "id" : "ac-02.12_odp.01",
+        "label" : "atypical usage",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.12_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.12/ac-02.12_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "personnel or roles to report atypical usage is/are defined;"
+          }
+        ],
+        "id" : "ac-02.12_odp.02",
+        "label" : "personnel or roles",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.12_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.12/ac-02.12_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_smt",
+        "name" : "statement"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_smt",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_smt.a",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(a)"
+          }
+        ],
+        "prose" : "Monitor system accounts for {{ insert: param, ac-02.12_odp.01 }} ; and"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_smt.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_smt.b",
+        "name" : "item",
+        "props" : [
+          {
+            "name" : "label",
+            "value" : "(b)"
+          }
+        ],
+        "prose" : "Report atypical usage of system accounts to {{ insert: param, ac-02.12_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_smt.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_smt"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_gdn",
+        "name" : "guidance",
+        "prose" : "Atypical usage includes accessing systems at certain times of the day or from locations that are not consistent with the normal usage patterns of individuals. Monitoring for atypical usage may reveal rogue behavior by individuals or an attack in progress. Account monitoring may inadvertently create privacy risks since data collected to identify atypical usage may reveal previously unknown information about the behavior of individuals. Organizations assess and document privacy risks from monitoring accounts for atypical usage in their privacy impact assessment and make determinations that are in alignment with their privacy program plan."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_gdn",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.12_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_obj",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_obj.a",
+        "links" : [
+          {
+            "href" : "#ac-2.12_smt.a",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)(a)"
+          }
+        ],
+        "prose" : "system accounts are monitored for {{ insert: param, ac-02.12_odp.01 }}; "
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_obj.a",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_obj.b",
+        "links" : [
+          {
+            "href" : "#ac-2.12_smt.b",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)(b)"
+          }
+        ],
+        "prose" : "atypical usage of system accounts is reported to {{ insert: param, ac-02.12_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_obj.b",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_obj"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-examine",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem monitoring records\n\nsystem audit records\n\naudit tracking and monitoring reports\n\nprivacy impact assessment\n\nsystem security plan\n\nprivacy plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-interview",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.12_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(12)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-test",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2.12"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.12/ac-2.12_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.12/ac-2.12_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53-enhancement",
+        "group" : "ac",
+        "id" : "ac-2.13",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "required"
+          },
+          {
+            "href" : "#au-6",
+            "rel" : "related"
+          },
+          {
+            "href" : "#si-4",
+            "rel" : "related"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-02(13)"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-2(13)"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-02.13"
+          },
+          {
+            "name" : "implementation-level",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "organization"
+          }
+        ],
+        "title" : "Disable Accounts for High-risk Individuals",
+        "withdrawn" : false
+      },
+      "kind" : "CONTROL_ENHANCEMENT",
+      "locator" : "nist:ac-2.13",
+      "ordinal" : 29,
+      "parentLocator" : "nist:ac-2"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "time period within which to disable accounts of individuals who are discovered to pose significant risk is defined;"
+          }
+        ],
+        "id" : "ac-02.13_odp.01",
+        "label" : "time period",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.13_prm_1"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)_ODP[01]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.13/ac-02.13_odp.01",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "guidelines" : [
+          {
+            "prose" : "significant risks leading to disabling accounts are defined;"
+          }
+        ],
+        "id" : "ac-02.13_odp.02",
+        "label" : "significant risks",
+        "props" : [
+          {
+            "name" : "alt-identifier",
+            "value" : "ac-2.13_prm_2"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)_ODP[02]"
+          }
+        ]
+      },
+      "kind" : "PARAMETER",
+      "locator" : "nist:ac-2.13/ac-02.13_odp.02",
+      "ordinal" : 2,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_smt",
+        "name" : "statement",
+        "prose" : "Disable accounts of individuals within {{ insert: param, ac-02.13_odp.01 }} of discovery of {{ insert: param, ac-02.13_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_smt",
+      "ordinal" : 3,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_gdn",
+        "name" : "guidance",
+        "prose" : "Users who pose a significant security and/or privacy risk include individuals for whom reliable evidence indicates either the intention to use authorized access to systems to cause harm or through whom adversaries will cause harm. Such harm includes adverse impacts to organizational operations, organizational assets, individuals, other organizations, or the Nation. Close coordination among system administrators, legal staff, human resource managers, and authorizing officials is essential when disabling system accounts for high-risk individuals."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_gdn",
+      "ordinal" : 4,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_obj",
+        "links" : [
+          {
+            "href" : "#ac-2.13_smt",
+            "rel" : "assessment-for"
+          }
+        ],
+        "name" : "assessment-objective",
+        "props" : [
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)"
+          }
+        ],
+        "prose" : "accounts of individuals are disabled within {{ insert: param, ac-02.13_odp.01 }} of discovery of {{ insert: param, ac-02.13_odp.02 }}."
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_obj",
+      "ordinal" : 5,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_asm-examine",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "EXAMINE"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)-Examine"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-examine",
+      "ordinal" : 6,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Access control policy\n\nprocedures addressing account management\n\nsystem design documentation\n\nsystem configuration settings and associated documentation\n\nsystem-generated list of disabled accounts\n\nlist of user activities posing significant organizational risk\n\nsystem audit records\n\nsystem security plan\n\nother relevant documents or records"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-examine/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.13/ac-2.13_asm-examine"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_asm-interview",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "INTERVIEW"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)-Interview"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-interview",
+      "ordinal" : 7,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Organizational personnel with account management responsibilities\n\nsystem/network administrators\n\norganizational personnel with information security responsibilities"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-interview/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.13/ac-2.13_asm-interview"
+    },
+    {
+      "body" : {
+        "id" : "ac-2.13_asm-test",
+        "name" : "assessment-method",
+        "props" : [
+          {
+            "name" : "method",
+            "ns" : "http://csrc.nist.gov/ns/rmf",
+            "value" : "TEST"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-02(13)-Test"
+          }
+        ]
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-test",
+      "ordinal" : 8,
+      "parentLocator" : "nist:ac-2.13"
+    },
+    {
+      "body" : {
+        "name" : "assessment-objects",
+        "prose" : "Mechanisms implementing account management functions"
+      },
+      "kind" : "PART",
+      "locator" : "nist:ac-2.13/ac-2.13_asm-test/~assessment-objects.1",
+      "ordinal" : 1,
+      "parentLocator" : "nist:ac-2.13/ac-2.13_asm-test"
+    },
+    {
+      "body" : {
+        "class" : "SP800-53",
+        "group" : "ac",
+        "id" : "ac-13",
+        "links" : [
+          {
+            "href" : "#ac-2",
+            "rel" : "incorporated-into"
+          },
+          {
+            "href" : "#au-6",
+            "rel" : "incorporated-into"
+          }
+        ],
+        "props" : [
+          {
+            "class" : "zero-padded",
+            "name" : "label",
+            "value" : "AC-13"
+          },
+          {
+            "name" : "label",
+            "value" : "AC-13"
+          },
+          {
+            "class" : "sp800-53a",
+            "name" : "label",
+            "value" : "AC-13"
+          },
+          {
+            "name" : "sort-id",
+            "value" : "ac-13"
+          },
+          {
+            "name" : "status",
+            "value" : "withdrawn"
+          }
+        ],
+        "title" : "Supervision and Review — Access Control",
+        "withdrawn" : true
+      },
+      "kind" : "CONTROL",
+      "locator" : "nist:ac-13",
+      "ordinal" : 3,
+      "parentLocator" : "nist:group/ac"
+    }
+  ]
+}
