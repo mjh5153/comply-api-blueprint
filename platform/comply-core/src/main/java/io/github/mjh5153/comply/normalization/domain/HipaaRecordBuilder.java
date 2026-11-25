@@ -82,7 +82,8 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
         String heading = child(element, "HEAD").map(HipaaRecordBuilder::text).orElse("");
         String sectionLocator = base + "/" + segment(section);
         Section state = new Section(sectionLocator, DEFINITIONS.matcher(heading).find(),
-                APPLICABILITY.matcher(heading).find(), sectionLocator, new EcfrDesignators.Path(), 0);
+                APPLICABILITY.matcher(heading).find(), sectionLocator, 0);
+        EcfrDesignators.Path path = new EcfrDesignators.Path();
         int notes = 0;
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("section", section);
@@ -99,7 +100,10 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
                 notes++;
                 note(units, state, units.unique(state.locator + "(note" + notes + ")"), child);
             } else if (name.equals("P") || name.equals("FP")) {
-                state = paragraph(units, state, child);
+                if (startsDefinition(state, child)) {
+                    path = new EcfrDesignators.Path();
+                }
+                state = paragraph(units, state, path, child);
             } else if (name.equals("EXTRACT")) {
                 for (XmlElement quoted : child.elements()) {
                     state = undesignated(units, state, text(quoted), italics(quoted));
@@ -111,21 +115,31 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
     }
 
     /** Returns the section state after this paragraph (a new value when a definition or undesignated text is read). */
-    private Section paragraph(UnitList units, Section state, XmlElement element) throws NormalizationException {
+    private Section paragraph(UnitList units, Section state, EcfrDesignators.Path path, XmlElement element)
+            throws NormalizationException {
         String text = text(element);
         List<String> italics = italics(element);
         EcfrDesignators.Leading leading = EcfrDesignators.leading(text);
         if (!leading.tokens().isEmpty()) {
-            designated(units, state, leading, italics);
+            designated(units, state, path, leading, italics);
             return state;
         }
-        if (state.definitions && !italics.isEmpty() && text.startsWith(italics.get(0))) {
-            return definition(units, state, text, italics);
+        if (startsDefinition(state, element)) {
+            return definition(units, state, path, text, italics);
         }
         return undesignated(units, state, text, italics);
     }
 
-    private void designated(UnitList units, Section state, EcfrDesignators.Leading leading, List<String> italics)
+    /** R11: in a definitions section, a paragraph with no designators that starts with an italic run. */
+    private static boolean startsDefinition(Section state, XmlElement element) {
+        String text = text(element);
+        List<String> italics = italics(element);
+        return state.definitions && EcfrDesignators.leading(text).tokens().isEmpty() && !italics.isEmpty()
+                && text.startsWith(italics.get(0));
+    }
+
+    private void designated(UnitList units, Section state, EcfrDesignators.Path path,
+            EcfrDesignators.Leading leading, List<String> italics)
             throws NormalizationException {
         List<String> tokens = leading.tokens();
         UnitKind kind = classify(state, leading.rest(), heading(leading.rest(), italics));
@@ -133,20 +147,21 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
             Map<String, Object> implicit = new LinkedHashMap<>();
             implicit.put("text", "");
             implicit.put("implicit", true);
-            designator(units, state, tokens.get(i), kind, implicit);
+            designator(units, state, path, tokens.get(i), kind, implicit);
         }
         String last = tokens.get(tokens.size() - 1);
         Optional<EcfrDesignators.Embedded> embedded = EcfrDesignators.embedded(leading.rest());
-        if (embedded.isPresent() && splitsBelow(state, last, embedded.get().token())) {
-            designator(units, state, last, classify(state, embedded.get().head(), heading(embedded.get().head(),
+        if (embedded.isPresent() && splitsBelow(path, last, embedded.get().token())) {
+            designator(units, state, path, last, classify(state, embedded.get().head(), heading(embedded.get().head(),
                     italics)), paragraphBody(embedded.get().head(), italics));
-            tail(units, state, embedded.get(), italics);
+            tail(units, state, path, embedded.get(), italics);
         } else {
-            designator(units, state, last, kind, paragraphBody(leading.rest(), italics));
+            designator(units, state, path, last, kind, paragraphBody(leading.rest(), italics));
         }
     }
 
-    private Section definition(UnitList units, Section state, String text, List<String> italics)
+    private Section definition(UnitList units, Section state, EcfrDesignators.Path path, String text,
+            List<String> italics)
             throws NormalizationException {
         String term = TERM_END.matcher(italics.get(0)).replaceAll("");
         String slug = NOT_SLUG.matcher(term).replaceAll("-").replaceAll("^-+|-+$", "");
@@ -157,14 +172,15 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
         units.add(locator, state.locator, UnitKind.DEFINITION, body);
         Section anchored = state.anchoredAt(locator);
         if (embedded.isPresent()) {
-            tail(units, anchored, embedded.get(), italics);
+            tail(units, anchored, path, embedded.get(), italics);
         }
         return anchored;
     }
 
-    private void tail(UnitList units, Section state, EcfrDesignators.Embedded embedded, List<String> italics)
+    private void tail(UnitList units, Section state, EcfrDesignators.Path path, EcfrDesignators.Embedded embedded,
+            List<String> italics)
             throws NormalizationException {
-        designator(units, state, embedded.token(), classify(state, embedded.tail(), heading(embedded.tail(),
+        designator(units, state, path, embedded.token(), classify(state, embedded.tail(), heading(embedded.tail(),
                 italics)), paragraphBody(embedded.tail(), italics));
     }
 
@@ -179,19 +195,20 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
         return counted;
     }
 
-    private void designator(UnitList units, Section state, String token, UnitKind kind, Map<String, Object> body)
+    private void designator(UnitList units, Section state, EcfrDesignators.Path path, String token, UnitKind kind,
+            Map<String, Object> body)
             throws NormalizationException {
-        EcfrDesignators.Placement placement = state.path.place(token);
+        EcfrDesignators.Placement placement = path.place(token);
         String parent = placement.parent() == null ? state.anchor : placement.parent().locator();
         String locator = units.unique(parent + "(" + token + ")");
         body.put("designator", "(" + token + ")");
         units.add(locator, parent, kind, body);
-        state.path.push(token, placement.level(), locator);
+        path.push(token, placement.level(), locator);
     }
 
     /** R10 applies only when the embedded designator is one level deeper than the paragraph's own. */
-    private static boolean splitsBelow(Section state, String own, String embedded) {
-        int ownLevel = state.path.levelOf(own);
+    private static boolean splitsBelow(EcfrDesignators.Path path, String own, String embedded) {
+        int ownLevel = path.levelOf(own);
         EcfrDesignators.Path scratch = new EcfrDesignators.Path();
         scratch.push(own, ownLevel, own);
         return scratch.levelOf(embedded) > ownLevel;
@@ -213,6 +230,7 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
         if (state.applicability || APPLIES_TO.matcher(text).find()) {
             return UnitKind.APPLICABILITY;
         }
+        // heading() returns a prefix of text, so the substring below is safe.
         String afterHeading = heading == null ? text : text.substring(heading.length()).strip();
         if (EXCEPT.matcher(afterHeading).find() || (heading != null && EXCEPTION_HEADING.matcher(heading).find())) {
             return UnitKind.EXCEPTION;
@@ -319,18 +337,17 @@ public final class HipaaRecordBuilder implements DocumentBuilder {
     }
 
     /**
-     * Immutable per-section state: where designated paragraphs attach and the R12 counter. A change makes a new value;
-     * the {@code path} object belongs to one anchor and is replaced with it.
+     * Immutable per-section state: the section's classification flags, where designated paragraphs attach and the R12
+     * counter. A change makes a new value. The mutable designator path is a local of {@code section}.
      */
     private record Section(String locator, boolean definitions, boolean applicability, String anchor,
-            EcfrDesignators.Path path, int undesignated) {
+            int undesignated) {
         Section anchoredAt(String newAnchor) {
-            return new Section(locator, definitions, applicability, newAnchor, new EcfrDesignators.Path(),
-                    undesignated);
+            return new Section(locator, definitions, applicability, newAnchor, undesignated);
         }
 
         Section withNextUndesignated() {
-            return new Section(locator, definitions, applicability, anchor, path, undesignated + 1);
+            return new Section(locator, definitions, applicability, anchor, undesignated + 1);
         }
     }
 }
