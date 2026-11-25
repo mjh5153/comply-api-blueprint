@@ -84,6 +84,7 @@ These change or narrow the P2b spec. Items marked **human** need an explicit dec
 35. Register rows: `OBS-29` is added in Task 9 Step 1, before any test cites it (TraceabilityIT rule 5); `TEST-17` is added in Task 11.
 36. **human (2026-11-24, during Task 1). RFC 3339 `date-time`.** Six `last-modified` values in the pinned catalog use the offset `-00:00`, which RFC 3339 §4.3 allows and the OSCAL schema's own pattern accepts, but networknt 1.5.9's built-in `date-time` format rejects. `OfflineJsonSchemas` replaces the built-in `date-time` format with an RFC 3339 one that accepts `-00:00`; every other format assertion stays on, including the canonical run schema's `date-time` (Task 4). Format assertions are never disabled. Task 1.
 37. **human (2026-11-24, during Task 1). Excerpt size.** "Under 200 KB" in Task 1 means under 200 KiB (204,800 bytes); the trimmed `catalog-excerpt.json` is 201,319 bytes and stands.
+38. **human (2026-11-24, during Task 2). `BuildContext` placement.** ARCH-02 requires every class in `..application.port..` to be an interface, so `BuildContext` is a top-level record `io.github.mjh5153.comply.normalization.domain.BuildContext` (same components and checks), not a record nested in `DocumentBuilder`. ARCH-02 is unchanged. Code outside `normalization.domain` imports it; builders in that package use it unqualified. Also in Task 2: `CanonicalSchemaVersion` declares `FORMAT` before `CURRENT` so that `CURRENT` can be constructed.
 
 ## File Structure
 
@@ -103,6 +104,7 @@ Core (`platform/comply-core/src/main/java/io/github/mjh5153/comply/`):
 | `normalization/domain/CatalogDraft.java` | Draft workflow row |
 | `normalization/domain/UnitBody.java`, `UnitList.java` | Immutable unit body tree; ordered unit accumulator for the builders |
 | `normalization/domain/ParsedSource.java` | Neutral trees: `JsonDocument`, `XmlDocument`, `XmlElement`, `XmlText` |
+| `normalization/domain/BuildContext.java` | What P2a recorded about the artifact, handed to a builder (decision 38) |
 | `normalization/domain/NistRecordBuilder.java` | OSCAL tree to units (pure) |
 | `normalization/domain/EcfrDesignators.java` | eCFR paragraph designator rules |
 | `normalization/domain/HipaaRecordBuilder.java` | eCFR tree to units, NORM-09 rule table (pure) |
@@ -690,7 +692,7 @@ All code is in `platform/comply-core` (framework-free). Paths below are relative
 `platform/comply-core/src/main/java/io/github/mjh5153/comply/` (main) and `…/src/test/java/io/github/mjh5153/comply/` (test).
 
 **Files:**
-- Create (main, `normalization/domain/`): `ParserId.java`, `ParserVersion.java`, `CanonicalSchemaVersion.java`, `ReuseKey.java`, `UnitKind.java`, `UnitBody.java`, `NormalizedUnit.java`, `NormalizedDocument.java`, `NormalizationFailure.java`, `NormalizationException.java`, `NormalizationStatus.java`, `NormalizationOutcome.java`, `NormalizationRun.java`, `CatalogDraft.java`, `ParsedSource.java`
+- Create (main, `normalization/domain/`): `ParserId.java`, `ParserVersion.java`, `CanonicalSchemaVersion.java`, `ReuseKey.java`, `UnitKind.java`, `UnitBody.java`, `NormalizedUnit.java`, `NormalizedDocument.java`, `NormalizationFailure.java`, `NormalizationException.java`, `NormalizationStatus.java`, `NormalizationOutcome.java`, `NormalizationRun.java`, `CatalogDraft.java`, `ParsedSource.java`, `BuildContext.java`
 - Create (main, `normalization/application/port/`): `ArtifactParser.java`, `DocumentBuilder.java`, `CanonicalValidator.java`, `NormalizationRepository.java`, `NormalizationTelemetry.java`
 - Create (main): `normalization/application/NormalizationReport.java`, `review/domain/DraftState.java`
 - Modify: `platform/comply-core/pom.xml` (enforcer: ban `comply-observability`); `platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/ArchitectureTest.java` (`CORE_PACKAGES` gains `normalization`)
@@ -712,7 +714,7 @@ All code is in `platform/comply-core` (framework-free). Paths below are relative
   - `CatalogDraft(UUID draftId, UUID runId, DraftState state, long version, RecordedInstant createdAt)`.
   - `DraftState` (umbrella §6.3): `boolean canMoveTo(DraftState)`, `boolean isTerminal()`.
   - `ParsedSource` (sealed): `JsonDocument(Object root)`, `XmlDocument(XmlElement root)`, `XmlNode` (sealed), `XmlElement(String name, Map<String, String> attributes, List<XmlNode> children)` with `String attribute(String)`, `List<XmlElement> elements()`, `XmlText(String text)`.
-  - Ports: `ArtifactParser { ParserId id(); ParsedSource parse(InputStream in) throws NormalizationException; }`; `DocumentBuilder { ParserId id(); NormalizedDocument build(ParsedSource source, BuildContext context) throws NormalizationException; record BuildContext(SourceId sourceId, String requestKey, SourcePublishedTime sourceStatedAt) }`; `CanonicalValidator { void validate(ParserId parser, NormalizedDocument document) throws NormalizationException; }`; `NormalizationRepository` (below); `NormalizationTelemetry { NormalizationReport observe(SourceDefinition source, String requestKey, Supplier<NormalizationReport> work); }`.
+  - Ports: `ArtifactParser { ParserId id(); ParsedSource parse(InputStream in) throws NormalizationException; }`; `DocumentBuilder { ParserId id(); NormalizedDocument build(ParsedSource source, BuildContext context) throws NormalizationException; }` with the domain record `BuildContext(SourceId sourceId, String requestKey, SourcePublishedTime sourceStatedAt)` (decision 38); `CanonicalValidator { void validate(ParserId parser, NormalizedDocument document) throws NormalizationException; }`; `NormalizationRepository` (below); `NormalizationTelemetry { NormalizationReport observe(SourceDefinition source, String requestKey, Supplier<NormalizationReport> work); }`.
   - `NormalizationReport(SourceId sourceId, String requestKey, ContentHash contentHash, ParserId parserId, ParserVersion parserVersion, NormalizationOutcome outcome, NormalizationFailure failure, int unitCount, Map<UnitKind, Integer> unitsByKind, Duration duration, String errorType)`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -1099,8 +1101,8 @@ import java.util.regex.Pattern;
 /** The version of the canonical unit schemas; part of the reuse key (ING-18). */
 @Implements({"ING-18"})
 public record CanonicalSchemaVersion(String value) {
-    public static final CanonicalSchemaVersion CURRENT = new CanonicalSchemaVersion("canonical/1");
     private static final Pattern FORMAT = Pattern.compile("^canonical/[1-9][0-9]{0,3}$");
+    public static final CanonicalSchemaVersion CURRENT = new CanonicalSchemaVersion("canonical/1");
 
     public CanonicalSchemaVersion {
         if (value == null || !FORMAT.matcher(value).matches()) {
@@ -1646,13 +1648,11 @@ public interface ArtifactParser {
 package io.github.mjh5153.comply.normalization.application.port;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.NormalizationException;
 import io.github.mjh5153.comply.normalization.domain.NormalizedDocument;
 import io.github.mjh5153.comply.normalization.domain.ParsedSource;
 import io.github.mjh5153.comply.normalization.domain.ParserId;
-import io.github.mjh5153.comply.shared.domain.SourceId;
-import io.github.mjh5153.comply.shared.domain.SourcePublishedTime;
-import java.util.Objects;
 
 /** Pure, deterministic tree-to-units mapping for one parser (FR-04). */
 @Implements({"FR-04"})
@@ -1660,14 +1660,26 @@ public interface DocumentBuilder {
     ParserId id();
 
     NormalizedDocument build(ParsedSource source, BuildContext context) throws NormalizationException;
+}
+```
 
-    /** What P2a recorded about the artifact: the source-stated time is the eCFR amendment date (NORM-10). */
-    record BuildContext(SourceId sourceId, String requestKey, SourcePublishedTime sourceStatedAt) {
-        public BuildContext {
-            Objects.requireNonNull(sourceId, "sourceId");
-            Objects.requireNonNull(requestKey, "requestKey");
-            Objects.requireNonNull(sourceStatedAt, "sourceStatedAt");
-        }
+`normalization/domain/BuildContext.java` (decision 38: a top-level domain record, because ARCH-02 allows only interfaces in `..application.port..`):
+
+```java
+package io.github.mjh5153.comply.normalization.domain;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.SourceId;
+import io.github.mjh5153.comply.shared.domain.SourcePublishedTime;
+import java.util.Objects;
+
+/** What P2a recorded about the artifact: the source-stated time is the eCFR amendment date (NORM-10). */
+@Implements({"FR-04"})
+public record BuildContext(SourceId sourceId, String requestKey, SourcePublishedTime sourceStatedAt) {
+    public BuildContext {
+        Objects.requireNonNull(sourceId, "sourceId");
+        Objects.requireNonNull(requestKey, "requestKey");
+        Objects.requireNonNull(sourceStatedAt, "sourceStatedAt");
     }
 }
 ```
@@ -1833,7 +1845,7 @@ Pure core code: no I/O, no Jackson. The builders take the neutral trees from Tas
 - Test: `NistRecordBuilderTest.java`, `EcfrDesignatorsTest.java`, `HipaaRecordBuilderTest.java`
 
 **Interfaces:**
-- Consumes (Task 2): `ParsedSource`, `XmlElement`, `XmlText`, `NormalizedUnit`, `NormalizedDocument`, `UnitKind`, `ParserId`, `NormalizationException`, `NormalizationFailure`, `DocumentBuilder` and `DocumentBuilder.BuildContext`.
+- Consumes (Task 2): `ParsedSource`, `XmlElement`, `XmlText`, `NormalizedUnit`, `NormalizedDocument`, `UnitKind`, `ParserId`, `NormalizationException`, `NormalizationFailure`, `DocumentBuilder` and the domain record `BuildContext` (decision 38).
 - Produces:
   - `NistRecordBuilder implements DocumentBuilder` (`id()` = `OSCAL_CATALOG_JSON`), public no-arg constructor.
   - `HipaaRecordBuilder implements DocumentBuilder` (`id()` = `ECFR_FULL_XML`), public no-arg constructor.
@@ -1947,7 +1959,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder.BuildContext;
 import io.github.mjh5153.comply.shared.domain.KnownOrUnknown;
 import io.github.mjh5153.comply.shared.domain.SourceEffectiveTime;
 import io.github.mjh5153.comply.shared.domain.SourceId;
@@ -2082,7 +2093,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.ParsedSource.XmlElement;
 import io.github.mjh5153.comply.normalization.domain.ParsedSource.XmlNode;
 import io.github.mjh5153.comply.normalization.domain.ParsedSource.XmlText;
@@ -4275,7 +4285,7 @@ git -C /Users/mickeyjoelhess/projects/comply-api-blueprint/.claude/worktrees/com
 - Create (generated, then reviewed): `platform/comply-adapters/src/test/resources/fixtures/normalize/golden/nist-catalog-excerpt.json`
 
 **Interfaces:**
-- Consumes: Task 1 `OfflineJsonSchemas.classpath(String)`, `Fixtures.bytes(String)`, `Fixtures.json(String)`, the fixture `nist/catalog-excerpt.json` and the vendored `comply/schemas/oscal/1.2.3/oscal_catalog_schema.json`; Task 2 `ArtifactParser`, `DocumentBuilder.BuildContext`, `ParsedSource.JsonDocument`, `ParserId.OSCAL_CATALOG_JSON`, `NormalizationException.failure()`, `NormalizationFailure`, `NormalizedDocument`, `NormalizedUnit` (`locator()`, `parentLocator()`, `ordinal()`, `kind()`, `body()`), `UnitKind.emittedBy(ParserId)`; Task 3 `new NistRecordBuilder()`; Task 4 `CanonicalJson.document`, `CanonicalJson.pretty`, `CanonicalJson.compact`, `new NetworkntCanonicalValidator()`. Existing `io.github.mjh5153.comply.adapters.fetch.LimitedInputStream(InputStream, long, String)` and `LimitExceededException` (P2a).
+- Consumes: Task 1 `OfflineJsonSchemas.classpath(String)`, `Fixtures.bytes(String)`, `Fixtures.json(String)`, the fixture `nist/catalog-excerpt.json` and the vendored `comply/schemas/oscal/1.2.3/oscal_catalog_schema.json`; Task 2 `ArtifactParser`, `BuildContext` (`normalization.domain`, decision 38), `ParsedSource.JsonDocument`, `ParserId.OSCAL_CATALOG_JSON`, `NormalizationException.failure()`, `NormalizationFailure`, `NormalizedDocument`, `NormalizedUnit` (`locator()`, `parentLocator()`, `ordinal()`, `kind()`, `body()`), `UnitKind.emittedBy(ParserId)`; Task 3 `new NistRecordBuilder()`; Task 4 `CanonicalJson.document`, `CanonicalJson.pretty`, `CanonicalJson.compact`, `new NetworkntCanonicalValidator()`. Existing `io.github.mjh5153.comply.adapters.fetch.LimitedInputStream(InputStream, long, String)` and `LimitExceededException` (P2a).
 - Produces:
   - `InputBound.MAX_INPUT_BYTES` = `209_715_200L`; `InputBound.bounded(InputStream in, long maxBytes)` → `InputStream` that throws `LimitExceededException` on the read that passes `maxBytes`; `InputBound.exceeded(Throwable)` → `true` when a `LimitExceededException` is anywhere in the cause chain (StAX wraps stream errors).
   - `new OscalCatalogParser()` implements `ArtifactParser` (`id()` = `OSCAL_CATALOG_JSON`); package-private `OscalCatalogParser(long maxBytes)` for tests. Its `JsonDocument` root is a `LinkedHashMap` tree of `Map`, `List`, `String`, `Boolean`, `BigDecimal` (every number) and `null`.
@@ -4652,7 +4662,7 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalValidator;
 import io.github.mjh5153.comply.normalization.application.port.ArtifactParser;
 import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder;
-import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder.BuildContext;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.NormalizationException;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
 import io.github.mjh5153.comply.normalization.domain.NormalizedDocument;
@@ -4773,7 +4783,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.normalize.oscal.OscalCatalogParser;
-import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder.BuildContext;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.NistRecordBuilder;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
 import io.github.mjh5153.comply.normalization.domain.NormalizedDocument;
@@ -5330,7 +5340,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.normalize.ecfr.EcfrXmlParser;
-import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder.BuildContext;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.HipaaRecordBuilder;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
 import io.github.mjh5153.comply.normalization.domain.NormalizedDocument;
@@ -5513,7 +5523,7 @@ The service is the I/O-free orchestration in comply-core: for each stored artifa
 - Modify: `platform/comply-ingestion/src/main/java/io/github/mjh5153/comply/runtime/ingestion/IngestionRunner.java` (`error_type` on the unrecorded log)
 
 **Interfaces:**
-- Consumes (Task 2): `ParserId.fromWire`, `ReuseKey.current(ContentHash, ParserId)` with `contentHash()`, `parserId()`, `parserVersion()`, `lockKey()`; `NormalizationRun.succeeded(...)` / `failed(...)`; `NormalizedDocument` with `units()`, `countsByKind()`, `ECFR_EDITION_NOTE`; `NormalizationException(NormalizationFailure)` (checked) with `failure()`; `CatalogDraft(UUID draftId, UUID runId, DraftState state, long version, RecordedInstant createdAt)`; the ports `ArtifactParser`, `DocumentBuilder` (with `BuildContext(SourceId, String, SourcePublishedTime)`), `CanonicalValidator`, `NormalizationRepository`, `NormalizationTelemetry`; `NormalizationReport`.
+- Consumes (Task 2): `ParserId.fromWire`, `ReuseKey.current(ContentHash, ParserId)` with `contentHash()`, `parserId()`, `parserVersion()`, `lockKey()`; `NormalizationRun.succeeded(...)` / `failed(...)`; `NormalizedDocument` with `units()`, `countsByKind()`, `ECFR_EDITION_NOTE`; `NormalizationException(NormalizationFailure)` (checked) with `failure()`; `CatalogDraft(UUID draftId, UUID runId, DraftState state, long version, RecordedInstant createdAt)`; the ports `ArtifactParser`, `DocumentBuilder` (with the domain record `BuildContext(SourceId, String, SourcePublishedTime)`, decision 38), `CanonicalValidator`, `NormalizationRepository`, `NormalizationTelemetry`; `NormalizationReport`.
 - Consumes (P2a, unchanged): `SourceRegistry.enabled()` and `hash()` (sources are sorted by id, so `ecfr-title45-hipaa` comes before `nist-sp-800-53-r5-oscal`); `SourceCheckRepository.lastStored(SourceId, String)` → `Optional<StoredCheck(sha256, etag, lastModified, sourceStatedAt)>`; `SourceLock.tryLock(LockKey)` → `Optional<Held>`; `ArtifactKey(authority, sourceId, sha256).artifactName()`; `ArtifactStoreException` (checked).
 - Produces:
   - `RawArtifactStore.open(String objectName) throws ArtifactStoreException` → `Optional<InputStream>`; the caller closes the stream.
@@ -5561,6 +5571,7 @@ import io.github.mjh5153.comply.normalization.application.port.ArtifactParser;
 import io.github.mjh5153.comply.normalization.application.port.CanonicalValidator;
 import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder;
 import io.github.mjh5153.comply.normalization.application.port.NormalizationRepository;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.CatalogDraft;
 import io.github.mjh5153.comply.normalization.domain.NormalizationException;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
@@ -5852,6 +5863,7 @@ import io.github.mjh5153.comply.normalization.application.NormalizationFakes.Tex
 import io.github.mjh5153.comply.normalization.application.NormalizationFakes.TwoUnitBuilder;
 import io.github.mjh5153.comply.normalization.application.NormalizationFakes.Validator;
 import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.CatalogDraft;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
 import io.github.mjh5153.comply.normalization.domain.NormalizationOutcome;
@@ -5944,7 +5956,7 @@ class NormalizationServiceTest {
         service(ecfr()).run();
 
         assertThat(hipaaBuilder.contexts)
-                .containsExactly(new DocumentBuilder.BuildContext(ecfr().sourceId(), "part-164", amended));
+                .containsExactly(new BuildContext(ecfr().sourceId(), "part-164", amended));
         NormalizationRun run = repository.runs.get(0);
         assertThat(run.sourceEffective()).isEqualTo(SourceEffectiveTime.known(Instant.parse("2026-11-19T00:00:00Z")));
         assertThat(run.sourcePublished().value()).isInstanceOf(KnownOrUnknown.Unknown.class);
@@ -6173,6 +6185,7 @@ import io.github.mjh5153.comply.normalization.application.port.CanonicalValidato
 import io.github.mjh5153.comply.normalization.application.port.DocumentBuilder;
 import io.github.mjh5153.comply.normalization.application.port.NormalizationRepository;
 import io.github.mjh5153.comply.normalization.application.port.NormalizationTelemetry;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
 import io.github.mjh5153.comply.normalization.domain.CatalogDraft;
 import io.github.mjh5153.comply.normalization.domain.NormalizationException;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
@@ -6374,7 +6387,7 @@ public final class NormalizationService {
                 throw new NormalizationException(NormalizationFailure.ARTIFACT_UNREADABLE); // only close() lands here
             }
             NormalizedDocument document = builders.get(parserId).build(parsed,
-                    new DocumentBuilder.BuildContext(source.sourceId(), requestKey, stored.sourceStatedAt()));
+                    new BuildContext(source.sourceId(), requestKey, stored.sourceStatedAt()));
             validator.validate(parserId, document);
             return document;
         }
