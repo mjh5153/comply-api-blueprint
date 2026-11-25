@@ -82,6 +82,8 @@ These change or narrow the P2b spec. Items marked **human** need an explicit dec
 33. The job tests capture spans with a small `RecordingSpanExporter` bean instead of adding `opentelemetry-sdk-testing`. Task 10.
 34. `UpstreamStubs` serves the real fixtures plus per-test trailing whitespace, so content hashes, and with them reuse keys, never collide across job tests. Task 10.
 35. Register rows: `OBS-29` is added in Task 9 Step 1, before any test cites it (TraceabilityIT rule 5); `TEST-17` is added in Task 11.
+36. **human (2026-11-24, during Task 1). RFC 3339 `date-time`.** Six `last-modified` values in the pinned catalog use the offset `-00:00`, which RFC 3339 §4.3 allows and the OSCAL schema's own pattern accepts, but networknt 1.5.9's built-in `date-time` format rejects. `OfflineJsonSchemas` replaces the built-in `date-time` format with an RFC 3339 one that accepts `-00:00`; every other format assertion stays on, including the canonical run schema's `date-time` (Task 4). Format assertions are never disabled. Task 1.
+37. **human (2026-11-24, during Task 1). Excerpt size.** "Under 200 KB" in Task 1 means under 200 KiB (204,800 bytes); the trimmed `catalog-excerpt.json` is 201,319 bytes and stands.
 
 ## File Structure
 
