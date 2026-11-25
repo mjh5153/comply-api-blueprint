@@ -8,6 +8,9 @@ import io.github.mjh5153.comply.ingestion.domain.CheckOutcome;
 import io.github.mjh5153.comply.ingestion.domain.CheckReport;
 import io.github.mjh5153.comply.ingestion.domain.FailureClass;
 import io.github.mjh5153.comply.ingestion.domain.SourceCheck;
+import io.github.mjh5153.comply.normalization.application.NormalizationReport;
+import io.github.mjh5153.comply.normalization.application.NormalizationService;
+import io.github.mjh5153.comply.normalization.domain.NormalizationOutcome;
 import io.github.mjh5153.comply.shared.domain.SourceId;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -18,21 +21,25 @@ import org.springframework.boot.ExitCodeGenerator;
 import org.springframework.stereotype.Component;
 
 /**
- * One ingestion run for today's UTC date. Exit 0 when every due check has a recorded outcome, FAILED included;
- * exit 1 when any outcome could not be recorded, so Cloud Run retries the task (DEC-ACK). Command-line arguments
- * are ignored: what to fetch comes only from the registry (SEC-09, NG-02). The log carries no failure detail,
- * response body or header; those stay in the database row.
+ * One ingestion run for today's UTC date, then normalization of every stored artifact (ING-14). Exit 0 when every
+ * due check has a recorded outcome, FAILED included; exit 1 when any outcome could not be recorded, so Cloud Run
+ * retries the task (DEC-ACK). Normalization never changes the exit code: a draft has its own run status (umbrella
+ * §11.2). Command-line arguments are ignored: what to fetch comes only from the registry (SEC-09, NG-02). The log
+ * carries no failure detail, response body, header or document content; those stay in the database rows.
  */
 @Component
-@Implements({"TF-06", "DEC-ACK", "OBS-28", "OBS-03"})
+@Implements({"TF-06", "DEC-ACK", "OBS-28", "OBS-03", "ING-14", "OBS-07"})
 public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
     private static final Logger LOG = LoggerFactory.getLogger(IngestionRunner.class);
+    private static final int HASH_PREFIX = "sha256:".length() + 12;
     private final IngestionRun run;
+    private final NormalizationService normalization;
     private final Clock clock;
     private volatile int exitCode = 1;
 
-    public IngestionRunner(IngestionRun run, Clock clock) {
+    public IngestionRunner(IngestionRun run, NormalizationService normalization, Clock clock) {
         this.run = run;
+        this.normalization = normalization;
         this.clock = clock;
     }
 
@@ -52,6 +59,7 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
             LOG.info("source locked by another run", kv("event", "source_locked_elsewhere"),
                     kv("source_id", source.value()), kv("scheduled_date", scheduledDate.toString()));
         }
+        normalize();
         if (result.allRecorded()) {
             LOG.info("ingestion run completed", kv("event", "ingestion_run_completed"),
                     kv("scheduled_date", scheduledDate.toString()), kv("checks", result.reports().size()));
@@ -65,6 +73,49 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
     @Override
     public int getExitCode() {
         return exitCode;
+    }
+
+    /** Every artifact's result is logged; nothing here can change the exit code (DEC-ACK). */
+    private void normalize() {
+        NormalizationService.Result result;
+        try {
+            result = normalization.run();
+        } catch (RuntimeException e) {
+            LOG.error("normalization run failed", kv("event", "normalization_run_failed"),
+                    kv("error_type", e.getClass().getSimpleName()));
+            return;
+        }
+        for (NormalizationReport report : result.reports()) {
+            log(report);
+        }
+        for (NormalizationService.Unread unread : result.unread()) {
+            LOG.error("normalization unrecorded", kv("event", "normalization_unrecorded"),
+                    kv("source_id", unread.sourceId().value()), kv("request_key", unread.requestKey()),
+                    kv("error_type", unread.errorType()));
+        }
+    }
+
+    private static void log(NormalizationReport report) {
+        String hash = report.contentHash().value().substring(0, HASH_PREFIX);
+        if (report.outcome() == NormalizationOutcome.UNRECORDED) {
+            LOG.error("normalization unrecorded", kv("event", "normalization_unrecorded"),
+                    kv("source_id", report.sourceId().value()), kv("request_key", report.requestKey()),
+                    kv("artifact_hash", hash), kv("parser_id", report.parserId().wireName()),
+                    kv("parser_version", report.parserVersion().value()), kv("error_type", report.errorType()));
+            return;
+        }
+        Object[] fields = {kv("event", "normalization_result"), kv("source_id", report.sourceId().value()),
+                kv("request_key", report.requestKey()), kv("artifact_hash", hash),
+                kv("parser_id", report.parserId().wireName()), kv("parser_version", report.parserVersion().value()),
+                kv("status", report.outcome().name()),
+                kv("failure_reason", report.failure() == null ? null : report.failure().name()),
+                kv("unit_count", report.unitCount()), kv("duration_ms", report.duration().toMillis()),
+                kv("error_type", report.errorType())};
+        if (report.outcome() == NormalizationOutcome.FAILED) {
+            LOG.warn("artifact normalized", fields);
+        } else {
+            LOG.info("artifact normalized", fields);
+        }
     }
 
     private static void log(CheckReport report) {

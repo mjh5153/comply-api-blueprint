@@ -12,6 +12,8 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -26,15 +28,18 @@ import java.util.concurrent.atomic.AtomicLong;
  * source that has not succeeded in this process;</li>
  * <li>{@code comply_fetch_bytes_total}, {@code comply_fetch_duration_seconds}, {@code comply_fetch_retries_total},
  * {@code comply_fetch_rate_limited_total}: what the fetcher reported for the check.</li>
+ * <li>a {@code comply.source.check} span per recorded check, with {@code source_id}, {@code outcome} and {@code request_key}.</li>
  * </ul>
  * The job exits after one run, so these live in process only; alerting reads the run log (Task 11).
  */
-@Implements({"OBS-04", "OBS-05", "OBS-06"})
+@Implements({"OBS-04", "OBS-05", "OBS-06", "OBS-29"})
 public final class MicrometerIngestionTelemetry implements IngestionTelemetry {
+    private final ObservationRegistry observations;
     private final MeterRegistry registry;
     private final ConcurrentMap<SourceId, AtomicLong> lastSuccess = new ConcurrentHashMap<>();
 
-    public MicrometerIngestionTelemetry(MeterRegistry registry) {
+    public MicrometerIngestionTelemetry(ObservationRegistry observations, MeterRegistry registry) {
+        this.observations = observations;
         this.registry = registry;
     }
 
@@ -43,8 +48,13 @@ public final class MicrometerIngestionTelemetry implements IngestionTelemetry {
         String id = source.sourceId().value();
         SourceCheck check = report.check();
         FetchStats stats = report.stats();
-        Counter.builder("comply.source.checks").tag("source_id", id)
-                .tag("outcome", check.outcome().name().toLowerCase(Locale.ROOT)).register(registry).increment();
+        String outcome = check.outcome().name().toLowerCase(Locale.ROOT);
+        // A point span when the outcome is recorded (decision 22): the check's duration is comply.fetch.duration.
+        Observation.createNotStarted("comply.source.check", observations).lowCardinalityKeyValue("source_id", id)
+                .lowCardinalityKeyValue("outcome", outcome).highCardinalityKeyValue("request_key", check.requestKey())
+                .observe(() -> { });
+        Counter.builder("comply.source.checks").tag("source_id", id).tag("outcome", outcome).register(registry)
+                .increment();
         if (check.outcome() != CheckOutcome.FAILED) {
             lastSuccess.computeIfAbsent(source.sourceId(), key -> {
                 AtomicLong seconds = new AtomicLong();

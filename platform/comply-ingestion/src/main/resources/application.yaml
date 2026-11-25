@@ -16,6 +16,11 @@ spring:
       connection-timeout: 3000
   flyway:
     enabled: false
+management:
+  tracing:
+    sampling:
+      # OBS-29: Boot samples 10% by default; the job runs once a day and every span is wanted.
+      probability: 1.0
 comply:
   observability:
     metrics:

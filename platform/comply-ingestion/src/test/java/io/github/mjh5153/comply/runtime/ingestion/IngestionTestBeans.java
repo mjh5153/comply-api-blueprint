@@ -3,10 +3,13 @@ package io.github.mjh5153.comply.runtime.ingestion;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.fetch.FetcherNetwork;
 import io.github.mjh5153.comply.adapters.fetch.Sleeper;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcNormalizationRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcSourceCheckRepository;
 import io.github.mjh5153.comply.ingestion.application.port.RawArtifactStore;
 import io.github.mjh5153.comply.ingestion.application.port.SourceCheckRepository;
 import io.github.mjh5153.comply.ingestion.domain.SourceRegistry;
+import io.github.mjh5153.comply.normalization.application.port.NormalizationRepository;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.time.Clock;
 import java.util.Objects;
 import javax.sql.DataSource;
@@ -64,5 +67,17 @@ final class IngestionTestBeans {
     @Primary
     SourceCheckRepository testSourceChecks(DataSource dataSource) {
         return new FailingSourceChecks(new JdbcSourceCheckRepository(dataSource), fixture().failRecordsFor);
+    }
+
+    @Bean
+    @Primary
+    NormalizationRepository testNormalizations(DataSource dataSource) {
+        return new FailingNormalizations(new JdbcNormalizationRepository(dataSource), fixture().failNormalizations);
+    }
+
+    /** Joins Boot's batch span processor next to any configured exporter; never replaces one. */
+    @Bean
+    SpanExporter testSpanExporter() {
+        return fixture().spans;
     }
 }

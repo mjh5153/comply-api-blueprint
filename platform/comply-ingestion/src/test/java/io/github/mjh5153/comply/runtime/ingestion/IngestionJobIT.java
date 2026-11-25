@@ -15,9 +15,16 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.mjh5153.comply.adapters.fetch.testing.TlsUpstreams;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase.Login;
+import io.github.mjh5153.comply.adapters.normalize.Fixtures;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.SourceId;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,6 +33,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -43,6 +51,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.yaml.snakeyaml.Yaml;
 
 @ExtendWith(OutputCaptureExtension.class)
 class IngestionJobIT {
@@ -65,8 +74,8 @@ class IngestionJobIT {
     @BeforeEach
     void freshFixture() {
         upstreams.reset();
-        UpstreamStubs.stubAll(upstreams.wireMock());
         fixture = new IngestionFixture(upstreams);
+        UpstreamStubs.stubAll(upstreams.wireMock(), fixture.trailingWhitespace());
         IngestionTestBeans.use(fixture);
         ingestion = PostgresTestDatabase.get().loginAs("ingestion_rw");
     }
@@ -150,6 +159,81 @@ class IngestionJobIT {
             }
         }
         return found;
+    }
+
+    static final Map<String, String> GOLDENS = Map.of("catalog", "golden/nist-catalog-excerpt.json",
+            "part-160", "golden/hipaa-part-160.json", "part-162", "golden/hipaa-part-162.json",
+            "part-164", "golden/hipaa-part-164.json");
+    static final Set<String> TEXT_FIELDS = Set.of("title", "prose", "heading", "text");
+    static final Set<String> SPAN_KEYS = Set.of("source_id", "status", "request_key", "artifact_hash", "parser_id",
+            "parser_version", "failure_reason", "unit_count", "error_type", "outcome", "error");
+
+    /** The successful run, its draft and its units for each stored artifact of a source, by request key. */
+    List<Map<String, Object>> drafts(SourceId source) {
+        return JdbcClient.create(ingestion.dataSource())
+                .sql("select c.request_key, r.run_id, r.unit_count, r.edition_note, r.canonical_schema_version,"
+                        + " d.state, (select count(*) from comply.normalized_unit u where u.run_id = r.run_id) units"
+                        + " from comply.source_check c"
+                        + " join comply.normalization_run r on r.content_hash = c.sha256 and r.status = 'SUCCEEDED'"
+                        + " join comply.catalog_draft d on d.run_id = r.run_id"
+                        + " where c.source_id = ? and c.outcome = 'CHANGED_STORED' order by c.request_key")
+                .param(source.value()).query().listOfRows();
+    }
+
+    List<String> locators(Object runId) {
+        return JdbcClient.create(ingestion.dataSource())
+                .sql("select locator from comply.normalized_unit where run_id = ?").param(runId)
+                .query(String.class).list();
+    }
+
+    /** Runs, units and drafts for every artifact this test's sources stored. */
+    Map<String, Object> normalizationRowCounts() {
+        return JdbcClient.create(ingestion.dataSource())
+                .sql("select (select count(*) from comply.normalization_run r where r.content_hash in (select sha256"
+                        + "   from comply.source_check where source_id in (?, ?))) runs,"
+                        + " (select count(*) from comply.normalized_unit u join comply.normalization_run r using"
+                        + "   (run_id) where r.content_hash in (select sha256 from comply.source_check"
+                        + "   where source_id in (?, ?))) units,"
+                        + " (select count(*) from comply.catalog_draft d join comply.normalization_run r using"
+                        + "   (run_id) where r.content_hash in (select sha256 from comply.source_check"
+                        + "   where source_id in (?, ?))) drafts")
+                .params(fixture.nist().value(), fixture.ecfr().value(), fixture.nist().value(),
+                        fixture.ecfr().value(), fixture.nist().value(), fixture.ecfr().value())
+                .query().singleRow();
+    }
+
+    /** Every title, prose, heading and text value of 16 or more characters in the goldens: document content. */
+    static List<String> contentMarkers() {
+        List<String> markers = new ArrayList<>();
+        for (String golden : GOLDENS.values()) {
+            for (JsonNode unit : Fixtures.json(golden).path("units")) {
+                collectText(unit.path("body"), markers);
+            }
+        }
+        assertThat(markers).as("content markers from the goldens").hasSizeGreaterThan(20);
+        return markers;
+    }
+
+    private static void collectText(JsonNode node, List<String> markers) {
+        if (node.isArray()) {
+            node.forEach(element -> collectText(element, markers));
+            return;
+        }
+        node.fields().forEachRemaining(field -> {
+            JsonNode value = field.getValue();
+            if (value.isTextual() && TEXT_FIELDS.contains(field.getKey()) && value.asText().length() >= 16) {
+                markers.add(value.asText());
+            } else if (value.isContainerNode()) {
+                collectText(value, markers);
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    static Set<String> registerLogAttributes() throws Exception {
+        Map<String, Object> register = new Yaml().load(
+                Files.readString(Path.of("..", "data-dictionary", "purpose-register.yaml")));
+        return Set.copyOf((List<String>) register.get("logAttributes"));
     }
 
     @Test
@@ -526,5 +610,215 @@ class IngestionJobIT {
                 "source_check_recorded")).doesNotContain("evil.example").doesNotContain("leak-token-4711")
                 .doesNotContain("Location");
         assertThat(upstreams.lookups()).as("the rejected target was never resolved").doesNotContain("evil.example");
+    }
+
+    /**
+     * ING-14, AC-04: one run fetches, stores and normalizes. It ends with a DRAFT_PARSED draft for the NIST catalog
+     * and for each HIPAA part, holding exactly the golden units; every eCFR run carries the edition note.
+     */
+    @Test
+    @Tag("ING-14")
+    @Tag("AC-04")
+    void ING14_AC04_aRunEndsWithAParsedDraftForTheNistCatalogAndEachHipaaPart(CapturedOutput output)
+            throws Exception {
+        int from = output.getOut().length();
+
+        assertThat(runJob()).isZero();
+
+        List<Map<String, Object>> drafts = new ArrayList<>(drafts(fixture.nist()));
+        drafts.addAll(drafts(fixture.ecfr()));
+        assertThat(drafts).extracting(row -> row.get("request_key"))
+                .containsExactly("catalog", "part-160", "part-162", "part-164");
+        for (Map<String, Object> row : drafts) {
+            JsonNode golden = Fixtures.json(GOLDENS.get((String) row.get("request_key")));
+            assertThat(row).containsEntry("state", "DRAFT_PARSED")
+                    .containsEntry("canonical_schema_version", "canonical/1");
+            assertThat(((Number) row.get("unit_count")).intValue()).isEqualTo(golden.path("run").path("unitCount")
+                    .asInt());
+            assertThat(((Number) row.get("units")).intValue()).isEqualTo(golden.path("run").path("unitCount")
+                    .asInt());
+            assertThat(row.get("edition_note")).isEqualTo(golden.path("run").path("editionNote").isNull() ? null
+                    : golden.path("run").path("editionNote").asText());
+            List<String> expected = new ArrayList<>();
+            golden.path("units").forEach(unit -> expected.add(unit.path("locator").asText()));
+            assertThat(locators(row.get("run_id"))).containsExactlyInAnyOrderElementsOf(expected);
+        }
+        assertThat(drafts.subList(1, 4)).allSatisfy(row -> assertThat(row)
+                .containsEntry("edition_note", "eCFR editorial compilation; not the official legal edition"));
+        assertThat(events(output, from, "normalization_result")).hasSize(4)
+                .allSatisfy(event -> assertThat(event.path("status").asText()).isEqualTo("SUCCEEDED"));
+    }
+
+    /**
+     * INV-11, REL-07: the next day's run finds the same artifacts, reuses every normalization and writes no run,
+     * unit or draft row.
+     */
+    @Test
+    @Tag("INV-11")
+    @Tag("REL-07")
+    void INV11_REL07_aRerunReusesEveryNormalizedArtifactAndWritesNoRows(CapturedOutput output) throws Exception {
+        assertThat(runJob()).isZero();
+        Map<String, Object> before = normalizationRowCounts();
+        assertThat(((Number) before.get("drafts")).intValue()).isEqualTo(4);
+
+        fixture.nextDay();
+        int from = output.getOut().length();
+        assertThat(runJob()).isZero();
+
+        assertThat(normalizationRowCounts()).isEqualTo(before);
+        assertThat(events(output, from, "normalization_result")).hasSize(4).allSatisfy(event -> {
+            assertThat(event.path("status").asText()).isEqualTo("REUSED");
+            assertThat(event.path("unit_count").asInt()).isZero();
+        });
+    }
+
+    /**
+     * OBS-07, OBS-29: each artifact gets one comply.normalize span and each check one comply.source.check span,
+     * with allow-listed keys only. The OBS-07 meters count runs and units per source. No document text appears in
+     * any span attribute or meter tag.
+     */
+    @Test
+    @Tag("OBS-07")
+    @Tag("OBS-29")
+    void OBS07_OBS29_artifactsAndChecksAreTracedAndMeasuredWithAllowListedKeysAndNoContent() throws Exception {
+        ConfigurableApplicationContext context = job(ingestion).run();
+        MeterRegistry meters = context.getBean(MeterRegistry.class);
+        String nist = fixture.nist().value();
+        String ecfr = fixture.ecfr().value();
+        List<String> markers = contentMarkers();
+
+        assertThat(meters.get("comply.normalization.runs").tags("source_id", nist, "status", "succeeded",
+                "reason", "none").counter().count()).isEqualTo(1.0);
+        assertThat(meters.get("comply.normalization.runs").tags("source_id", ecfr, "status", "succeeded",
+                "reason", "none").counter().count()).isEqualTo(3.0);
+        assertThat(meters.find("comply.normalization.units").tag("source_id", nist).counters().stream()
+                .mapToDouble(Counter::count).sum())
+                .isEqualTo(Fixtures.json(GOLDENS.get("catalog")).path("run").path("unitCount").asDouble());
+        double hipaaUnits = 0;
+        for (String part : List.of("part-160", "part-162", "part-164")) {
+            hipaaUnits += Fixtures.json(GOLDENS.get(part)).path("run").path("unitCount").asDouble();
+        }
+        assertThat(meters.find("comply.normalization.units").tag("source_id", ecfr).counters().stream()
+                .mapToDouble(Counter::count).sum()).isEqualTo(hipaaUnits);
+        assertThat(meters.get("comply.normalization.duration").tag("source_id", ecfr).timer().count()).isEqualTo(3);
+        List<String> tagValues = meters.getMeters().stream().map(Meter::getId)
+                .flatMap(id -> id.getTags().stream()).map(tag -> tag.getValue()).toList();
+        assertThat(String.join("\n", tagValues)).doesNotContain(markers.toArray(String[]::new));
+        assertThat(SpringApplication.exit(context)).isZero();
+
+        List<SpanData> spans = fixture.spans.spans();
+        assertThat(spans).filteredOn(span -> span.getName().equals("comply.normalize")).hasSize(4)
+                .allSatisfy(span -> {
+                    assertThat(span.getAttributes().asMap().keySet()).extracting(AttributeKey::getKey)
+                            .isSubsetOf(SPAN_KEYS);
+                    assertThat(span.getAttributes().get(AttributeKey.stringKey("status"))).isEqualTo("succeeded");
+                    assertThat(span.getAttributes().get(AttributeKey.stringKey("artifact_hash")))
+                            .matches("sha256:[0-9a-f]{12}");
+                })
+                .extracting(span -> span.getAttributes().get(AttributeKey.stringKey("request_key")))
+                .containsExactlyInAnyOrder("catalog", "part-160", "part-162", "part-164");
+        assertThat(spans).filteredOn(span -> span.getName().equals("comply.source.check")).hasSize(4)
+                .allSatisfy(span -> assertThat(span.getAttributes().asMap().keySet())
+                        .extracting(AttributeKey::getKey).isSubsetOf(SPAN_KEYS));
+        String attributes = spans.stream().map(span -> span.getAttributes().asMap().values().toString())
+                .reduce("", String::concat);
+        assertThat(attributes).doesNotContain(markers.toArray(String[]::new));
+    }
+
+    /**
+     * OBS-07, OBS-03: one normalization_result line per artifact, whose every key is on the register's log
+     * allow-list (DATA-21). The artifact hash is a 12-hex-digit prefix, and no document text reaches stdout.
+     */
+    @Test
+    @Tag("OBS-07")
+    @Tag("OBS-03")
+    void OBS07_OBS03_eachArtifactLogsOneAllowListedNormalizationResultAndNoDocumentText(CapturedOutput output)
+            throws Exception {
+        int from = output.getOut().length();
+        Set<String> allowed = registerLogAttributes();
+
+        assertThat(runJob()).isZero();
+
+        List<JsonNode> results = events(output, from, "normalization_result");
+        assertThat(results).hasSize(4).allSatisfy(event -> {
+            event.fieldNames().forEachRemaining(key -> assertThat(allowed).as("log key %s", key).contains(key));
+            assertThat(event.path("level").asText()).isEqualTo("INFO");
+            assertThat(event.path("artifact_hash").asText()).matches("sha256:[0-9a-f]{12}");
+            assertThat(event.path("parser_id").asText()).isIn("oscal-catalog-json", "ecfr-full-xml");
+            assertThat(event.path("parser_version").asInt()).isEqualTo(1);
+            assertThat(event.path("unit_count").asInt()).isPositive();
+            assertThat(event.path("duration_ms").asLong()).isNotNegative();
+            assertThat(event.get("failure_reason") == null || event.get("failure_reason").isNull()).isTrue();
+        });
+        assertThat(output.getOut().substring(from)).doesNotContain(contentMarkers().toArray(String[]::new));
+    }
+
+    /**
+     * DEC-ACK: a catalog that fails its schema gets a FAILED run with its fixed reason and no draft. The other
+     * artifacts still normalize, and the job exits 0, because a draft has its own run status.
+     */
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_aFailedNormalizationIsRecordedAndTheJobStillExitsZero(CapturedOutput output) throws Exception {
+        nistReplies(nistBody());
+        int from = output.getOut().length();
+
+        assertThat(runJob()).isZero();
+
+        assertThat(JdbcClient.create(ingestion.dataSource())
+                .sql("select status, failure_reason, unit_count from comply.normalization_run where source_id = ?")
+                .param(fixture.nist().value()).query().listOfRows()).singleElement().satisfies(row -> assertThat(row)
+                        .containsEntry("status", "FAILED").containsEntry("failure_reason", "SCHEMA_INVALID")
+                        .containsEntry("unit_count", 0));
+        assertThat(drafts(fixture.nist())).isEmpty();
+        assertThat(drafts(fixture.ecfr())).hasSize(3);
+        assertThat(events(output, from, "normalization_result"))
+                .filteredOn(event -> event.path("source_id").asText().equals(fixture.nist().value()))
+                .singleElement().satisfies(event -> {
+                    assertThat(event.path("level").asText()).isEqualTo("WARN");
+                    assertThat(event.path("status").asText()).isEqualTo("FAILED");
+                    assertThat(event.path("failure_reason").asText()).isEqualTo("SCHEMA_INVALID");
+                });
+    }
+
+    /**
+     * DEC-ACK: when the normalization tables cannot be reached, each artifact is logged as unrecorded with its
+     * error type only. Nothing is written, and the job still exits 0: its checks were all recorded.
+     */
+    @Test
+    @Tag("DEC-ACK")
+    void DECACK_anUnrecordedNormalizationIsLoggedAndTheJobStillExitsZero(CapturedOutput output) throws Exception {
+        fixture.failNormalizations.set(true);
+        int from = output.getOut().length();
+
+        assertThat(runJob()).isZero();
+
+        assertThat(normalizationRowCounts()).containsEntry("runs", 0L).containsEntry("drafts", 0L);
+        assertThat(events(output, from, "normalization_unrecorded")).hasSize(4).allSatisfy(event -> {
+            assertThat(event.path("level").asText()).isEqualTo("ERROR");
+            assertThat(event.path("error_type").asText()).isEqualTo("DataAccessResourceFailureException");
+        });
+        assertThat(events(output, from, "normalization_result")).isEmpty();
+        assertThat(events(output, from, "ingestion_run_completed")).hasSize(1);
+    }
+
+    /**
+     * OBS-29: without OTEL_EXPORTER_OTLP_ENDPOINT nothing leaves the process (no OTLP exporter, an in-memory
+     * registry). The spans recorded during the run are flushed when the job closes, before it exits.
+     */
+    @Test
+    @Tag("OBS-29")
+    void OBS29_withoutAnEndpointNothingIsExportedAndTheJobFlushesItsSpansAtShutdown() {
+        ConfigurableApplicationContext context = job(ingestion).run();
+
+        assertThat(context.getBeansOfType(OtlpHttpSpanExporter.class)).isEmpty();
+        assertThat(context.getBean(MeterRegistry.class)).isInstanceOf(SimpleMeterRegistry.class);
+        assertThat(fixture.spans.isShutDown()).isFalse();
+
+        assertThat(SpringApplication.exit(context)).isZero();
+
+        assertThat(fixture.spans.isShutDown()).as("the batch processor shut down, after its final flush").isTrue();
+        assertThat(fixture.spans.spans()).extracting(SpanData::getName)
+                .contains("comply.normalize", "comply.source.check");
     }
 }

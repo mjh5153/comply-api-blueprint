@@ -8,9 +8,13 @@ import io.github.mjh5153.comply.adapters.fetch.FetcherNetwork;
 import io.github.mjh5153.comply.adapters.fetch.HostRateLimiter;
 import io.github.mjh5153.comply.adapters.fetch.SecureFetcher;
 import io.github.mjh5153.comply.adapters.fetch.Sleeper;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcNormalizationRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcSourceCheckRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcSourceLock;
 import io.github.mjh5153.comply.adapters.metadata.JacksonSourceMetadataReader;
+import io.github.mjh5153.comply.adapters.normalize.ecfr.EcfrXmlParser;
+import io.github.mjh5153.comply.adapters.normalize.oscal.OscalCatalogParser;
+import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalValidator;
 import io.github.mjh5153.comply.adapters.registry.SourceRegistryLoader;
 import io.github.mjh5153.comply.adapters.store.GcsRawArtifactStore;
 import io.github.mjh5153.comply.ingestion.application.CheckSource;
@@ -23,10 +27,18 @@ import io.github.mjh5153.comply.ingestion.application.port.SourceLock;
 import io.github.mjh5153.comply.ingestion.application.port.SourceMetadataReader;
 import io.github.mjh5153.comply.ingestion.domain.RetryPolicy;
 import io.github.mjh5153.comply.ingestion.domain.SourceRegistry;
+import io.github.mjh5153.comply.normalization.application.NormalizationService;
+import io.github.mjh5153.comply.normalization.application.port.CanonicalValidator;
+import io.github.mjh5153.comply.normalization.application.port.NormalizationRepository;
+import io.github.mjh5153.comply.normalization.application.port.NormalizationTelemetry;
+import io.github.mjh5153.comply.normalization.domain.HipaaRecordBuilder;
+import io.github.mjh5153.comply.normalization.domain.NistRecordBuilder;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -107,8 +119,32 @@ public class IngestionConfiguration {
     }
 
     @Bean
-    IngestionTelemetry ingestionTelemetry(MeterRegistry meterRegistry) {
-        return new MicrometerIngestionTelemetry(meterRegistry);
+    IngestionTelemetry ingestionTelemetry(ObservationRegistry observations, MeterRegistry meterRegistry) {
+        return new MicrometerIngestionTelemetry(observations, meterRegistry);
+    }
+
+    @Bean
+    NormalizationTelemetry normalizationTelemetry(ObservationRegistry observations, MeterRegistry meterRegistry) {
+        return new MicrometerNormalizationTelemetry(observations, meterRegistry);
+    }
+
+    @Bean
+    NormalizationRepository normalizationRepository(DataSource dataSource) {
+        return new JdbcNormalizationRepository(dataSource);
+    }
+
+    @Bean
+    CanonicalValidator canonicalValidator() {
+        return new NetworkntCanonicalValidator();
+    }
+
+    @Bean
+    NormalizationService normalizationService(SourceRegistry registry, SourceCheckRepository checks,
+            RawArtifactStore store, SourceLock lock, CanonicalValidator validator,
+            NormalizationRepository repository, NormalizationTelemetry telemetry, Clock clock) {
+        return new NormalizationService(registry, checks, store, lock,
+                List.of(new OscalCatalogParser(), new EcfrXmlParser()),
+                List.of(new NistRecordBuilder(), new HipaaRecordBuilder()), validator, repository, telemetry, clock);
     }
 
     @Bean
