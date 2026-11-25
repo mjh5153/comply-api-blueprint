@@ -36,6 +36,8 @@
         <!-- OkHttp 5.5.1 needs this kotlin-stdlib; Spring Boot's managed default is older. -->
         <kotlin.version>2.1.21</kotlin.version>
         <wiremock.version>3.13.2</wiremock.version>
+        <!-- 1.5.x is built on Jackson 2.18, compatible with Boot's 2.19 (2.x needs Jackson 2.22). -->
+        <json-schema-validator.version>1.5.9</json-schema-validator.version>
         <google-cloud-libraries-bom.version>26.94.0</google-cloud-libraries-bom.version>
         <comply.phase>P1</comply.phase>
         <!-- Read by surefire and failsafe. Test JVMs resolve only localhost; see test-hosts.txt. -->
@@ -107,6 +109,11 @@
                 <groupId>org.wiremock</groupId>
                 <artifactId>wiremock-standalone</artifactId>
                 <version>${wiremock.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
