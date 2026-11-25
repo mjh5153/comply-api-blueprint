@@ -126,13 +126,13 @@ resource "google_cloud_run_v2_service" "this" {
         period_seconds    = 5
         failure_threshold = 24
         http_get {
-          path = "/actuator/health/readiness"
+          path = "/readyz"
         }
       }
 
       liveness_probe {
         http_get {
-          path = "/actuator/health/liveness"
+          path = "/livez"
         }
       }
     }

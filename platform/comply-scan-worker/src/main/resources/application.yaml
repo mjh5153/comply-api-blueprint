@@ -1,4 +1,4 @@
-# implements: TF-07, TF-08, OBS-03
+# implements: TF-07, TF-08, OBS-03, OBS-29
 spring:
   application:
     name: comply-scan-worker
@@ -28,7 +28,16 @@ server:
     max-connections: 50
     accept-count: 20
 
+comply:
+  observability:
+    metrics:
+      # OBS-29: otlp | prometheus | none. Deployed services set COMPLY_METRICS_EXPORT=otlp.
+      export: ${COMPLY_METRICS_EXPORT:prometheus}
+
 management:
+  server:
+    # TF-07: actuator listens on an internal port that Cloud Run does not route; the probes stay on the serving port.
+    port: ${COMPLY_MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
@@ -38,6 +47,8 @@ management:
     health:
       probes:
         enabled: true
+        # /readyz and /livez on the serving port, for the Cloud Run startup and liveness probes.
+        add-additional-paths: true
   tracing:
     sampling:
       probability: 1.0

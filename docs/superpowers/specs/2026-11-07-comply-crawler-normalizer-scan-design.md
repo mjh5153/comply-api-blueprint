@@ -1362,6 +1362,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-26 | P3 | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | PLANNED |
 | OBS-27 | P3 | Log every agent trust boundary without logging secrets | 14 | T | PLANNED |
 | OBS-28 | P2a | (session decision) | 14 | T | IMPLEMENTED |
+| OBS-29 | P2b | (session decision) | 14 | T | PLANNED |
 
 ### A.17 Testing (source §15 + prompt test requirements)
 

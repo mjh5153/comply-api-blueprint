@@ -22,6 +22,7 @@
     <modules>
         <module>comply-core</module>
         <module>comply-adapters</module>
+        <module>comply-observability</module>
         <module>comply-api</module>
         <module>comply-ingestion</module>
         <module>comply-scan-worker</module>
@@ -62,6 +63,11 @@
                 <artifactId>comply-adapters</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>io.github.mjh5153.comply</groupId>
+                <artifactId>comply-observability</artifactId>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.mjh5153.comply</groupId>

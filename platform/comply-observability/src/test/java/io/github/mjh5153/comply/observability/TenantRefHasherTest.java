@@ -1,4 +1,4 @@
-package io.github.mjh5153.comply.adapters.observability;
+package io.github.mjh5153.comply.observability;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

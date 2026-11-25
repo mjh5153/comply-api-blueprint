@@ -3,7 +3,7 @@ package io.github.mjh5153.comply.runtime.api.observability;
 import static net.logstash.logback.argument.StructuredArguments.kv;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.adapters.observability.TenantRefHasher;
+import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.runtime.api.security.BearerAuthenticationFilter;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import jakarta.servlet.FilterChain;

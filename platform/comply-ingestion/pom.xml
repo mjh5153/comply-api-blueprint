@@ -22,6 +22,10 @@
             <artifactId>comply-adapters</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.github.mjh5153.comply</groupId>
+            <artifactId>comply-observability</artifactId>
+        </dependency>
+        <dependency>
             <!-- OBS-04..06: in-process meters; the version comes from the Spring Boot BOM. -->
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>

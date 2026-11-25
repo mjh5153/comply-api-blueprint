@@ -1,4 +1,4 @@
-# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01
+# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29
 spring:
   application:
     name: comply-api
@@ -48,8 +48,15 @@ comply:
   http:
     max-body-bytes: 65536
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
+  observability:
+    metrics:
+      # OBS-29: otlp | prometheus | none. Deployed services set COMPLY_METRICS_EXPORT=otlp.
+      export: ${COMPLY_METRICS_EXPORT:prometheus}
 
 management:
+  server:
+    # TF-07: actuator listens on an internal port that Cloud Run does not route; the probes stay on the serving port.
+    port: ${COMPLY_MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
@@ -58,6 +65,8 @@ management:
     health:
       probes:
         enabled: true
+        # /readyz and /livez on the serving port, for the Cloud Run startup and liveness probes.
+        add-additional-paths: true
   info:
     build:
       enabled: true

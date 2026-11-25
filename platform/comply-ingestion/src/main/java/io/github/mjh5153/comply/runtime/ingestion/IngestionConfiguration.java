@@ -24,7 +24,6 @@ import io.github.mjh5153.comply.ingestion.application.port.SourceMetadataReader;
 import io.github.mjh5153.comply.ingestion.domain.RetryPolicy;
 import io.github.mjh5153.comply.ingestion.domain.SourceRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -105,11 +104,6 @@ public class IngestionConfiguration {
     @Bean
     SourceMetadataReader sourceMetadataReader() {
         return new JacksonSourceMetadataReader();
-    }
-
-    @Bean
-    MeterRegistry meterRegistry() {
-        return new SimpleMeterRegistry();
     }
 
     @Bean

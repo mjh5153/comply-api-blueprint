@@ -122,7 +122,8 @@ module "cloudsql" {
 
 # Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and this baseline binds no invoker
 # role (no allUsers), so callers need roles/run.invoker granted at deploy time. The app authenticates tenants itself.
-# /actuator/prometheus and /actuator/info are unauthenticated in the app on the serving port; not redesigned here.
+# Actuator (health, info, prometheus) listens on the internal management port (COMPLY_MANAGEMENT_PORT, default 8081),
+# which Cloud Run does not route; the startup and liveness probes use /readyz and /livez on the serving port.
 module "api" {
   source                = "../cloudrun-service"
   project_id            = var.project_id

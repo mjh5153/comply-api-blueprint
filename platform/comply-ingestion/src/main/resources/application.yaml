@@ -1,4 +1,4 @@
-# implements: TF-06, TF-08, FR-03
+# implements: TF-06, TF-08, FR-03, OBS-29
 spring:
   application:
     name: comply-ingestion
@@ -17,6 +17,10 @@ spring:
   flyway:
     enabled: false
 comply:
+  observability:
+    metrics:
+      # OBS-29: the job keeps metrics in memory unless COMPLY_METRICS_EXPORT=otlp and an OTLP endpoint are set.
+      export: ${COMPLY_METRICS_EXPORT:none}
   ingestion:
     # FR-03: the raw artifact bucket (Task 11 module gcs-raw). Required in production; tests replace the store bean.
     raw-bucket: ${COMPLY_RAW_BUCKET}

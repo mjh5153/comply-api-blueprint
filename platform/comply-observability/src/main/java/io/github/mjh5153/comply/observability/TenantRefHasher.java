@@ -1,4 +1,4 @@
-package io.github.mjh5153.comply.adapters.observability;
+package io.github.mjh5153.comply.observability;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.shared.domain.TenantId;

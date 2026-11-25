@@ -13,6 +13,8 @@ import org.springframework.boot.test.autoconfigure.actuate.observability.AutoCon
 import org.springframework.boot.test.context.SpringBootTest;
 import org.apache.coyote.AbstractProtocol;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.embedded.tomcat.TomcatWebServer;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.core.env.Environment;
@@ -36,6 +38,17 @@ class ApiRuntimeIT {
     @Autowired
     TestRestTemplate http;
 
+    @LocalManagementPort
+    int managementPort;
+
+    @LocalServerPort
+    int serverPort;
+
+    /** Actuator listens only on the internal management port (TF-07, decision 20). */
+    private String management(String path) {
+        return "http://localhost:" + managementPort + path;
+    }
+
     @Autowired
     Environment env;
 
@@ -58,14 +71,15 @@ class ApiRuntimeIT {
     @Test
     @Tag("TF-07")
     void TF07_healthAndPrometheusEndpointsAreExposed() {
-        ResponseEntity<String> health = http.getForEntity("/actuator/health", String.class);
-        ResponseEntity<String> metrics = http.getForEntity("/actuator/prometheus", String.class);
+        ResponseEntity<String> health = http.getForEntity(management("/actuator/health"), String.class);
+        ResponseEntity<String> metrics = http.getForEntity(management("/actuator/prometheus"), String.class);
 
         assertThat(health.getStatusCode().value()).isEqualTo(200);
         assertThat(health.getBody()).contains("\"UP\"");
         assertThat(metrics.getStatusCode().value()).isEqualTo(200);
         assertThat(metrics.getBody()).contains("hikaricp_connections_max");
         assertNothingBeyondHealthInfoAndPrometheusIsExposedAndHealthShowsNoDetails();
+        assertActuatorIsOffTheServingPortAndOnlyTheProbesRemain();
     }
 
     // Helper, not a test: no register ID covers "expose nothing beyond health, info and prometheus" (TF-07 only
@@ -73,20 +87,34 @@ class ApiRuntimeIT {
     // TF-07 test as the closest honest home: it pins what the health endpoint reveals and the surrounding exposure set.
     private void assertNothingBeyondHealthInfoAndPrometheusIsExposedAndHealthShowsNoDetails() {
         for (String path : new String[] {"env", "beans", "configprops", "heapdump", "threaddump", "loggers", "mappings"}) {
-            assertThat(http.getForEntity("/actuator/" + path, String.class).getStatusCode().value())
+            assertThat(http.getForEntity(management("/actuator/" + path), String.class).getStatusCode().value())
                     .as("/actuator/%s", path).isEqualTo(404);
         }
 
-        String health = http.getForEntity("/actuator/health", String.class).getBody();
+        String health = http.getForEntity(management("/actuator/health"), String.class).getBody();
 
         assertThat(health).doesNotContain("components").doesNotContain("details");
+    }
+
+    // Helper, not a test (same reason): Cloud Run routes only the serving port, which keeps just the two probes.
+    private void assertActuatorIsOffTheServingPortAndOnlyTheProbesRemain() {
+        assertThat(managementPort).isPositive().isNotEqualTo(serverPort);
+        for (String path : new String[] {"health", "info", "prometheus"}) {
+            assertThat(http.getForEntity("/actuator/" + path, String.class).getStatusCode().value())
+                    .as("serving port /actuator/%s", path).isEqualTo(404);
+        }
+        for (String probe : new String[] {"/readyz", "/livez"}) {
+            ResponseEntity<String> response = http.getForEntity(probe, String.class);
+            assertThat(response.getStatusCode().value()).as(probe).isEqualTo(200);
+            assertThat(response.getBody()).as(probe).isEqualTo("{\"status\":\"UP\"}");
+        }
     }
 
     @Test
     @Tag("ARCH-22")
     @SuppressWarnings("unchecked")
     void ARCH22_infoBindsBuildAndSchemaVersionsAndMigrationsUseSeparateCredentials() throws java.sql.SQLException {
-        Map<String, Object> info = http.getForObject("/actuator/info", Map.class);
+        Map<String, Object> info = http.getForObject(management("/actuator/info"), Map.class);
 
         assertThat((Map<String, Object>) info.get("comply")).containsEntry("schemaVersion", "6");
         assertThat(info).containsKey("build");

@@ -10,6 +10,7 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -31,6 +32,9 @@ class ApiInfoIT {
     @Autowired
     TestRestTemplate http;
 
+    @LocalManagementPort
+    int managementPort;
+
     @MockitoSpyBean
     Flyway flyway;
 
@@ -44,7 +48,7 @@ class ApiInfoIT {
 
         Map<String, Object> last = null;
         for (int i = 0; i < 25; i++) {
-            last = http.getForObject("/actuator/info", Map.class);
+            last = http.getForObject("http://localhost:" + managementPort + "/actuator/info", Map.class);
         }
 
         assertThat((Map<String, Object>) last.get("comply")).containsEntry("schemaVersion", "6");

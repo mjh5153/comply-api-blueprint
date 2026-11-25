@@ -45,6 +45,7 @@ class ArchitectureTest {
     static final String ADAPTERS = ROOT + ".adapters..";
     static final String RUNTIMES = ROOT + ".runtime..";
     static final String TOOLING = ROOT + ".trace..";
+    static final String OBSERVABILITY = ROOT + ".observability..";
 
     private static JavaClasses classes;
 
@@ -88,7 +89,7 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage(
                         "org.springframework..", "jakarta.persistence..", "org.hibernate..",
                         "com.google..", "java.net.http..", "io.opentelemetry..", "io.micrometer..",
-                        "com.fasterxml..", ADAPTERS, RUNTIMES, TOOLING)
+                        "com.fasterxml..", ADAPTERS, RUNTIMES, TOOLING, OBSERVABILITY)
                 .check(classes);
     }
 
@@ -96,7 +97,7 @@ class ArchitectureTest {
     @Tag("ARCH-04")
     void ARCH04_coreIsOrganizedByBoundedContextAndLayer() {
         classes().that().resideInAPackage(ROOT + "..")
-                .and().resideOutsideOfPackages(ADAPTERS, RUNTIMES, TOOLING)
+                .and().resideOutsideOfPackages(ADAPTERS, RUNTIMES, TOOLING, OBSERVABILITY)
                 .and().doNotHaveFullyQualifiedName(Implements.class.getName())
                 .should().resideInAnyPackage(CORE_PACKAGES)
                 .andShould().resideInAnyPackage("..domain..", "..application..")
@@ -115,6 +116,9 @@ class ArchitectureTest {
                 .check(classes);
         noClasses().that().resideInAPackage(ADAPTERS)
                 .should().dependOnClassesThat().resideInAPackage(RUNTIMES)
+                .check(classes);
+        noClasses().that().resideInAPackage(OBSERVABILITY)
+                .should().dependOnClassesThat().resideInAnyPackage(ADAPTERS, RUNTIMES)
                 .check(classes);
         slices().matching(ROOT + ".runtime.(*)..").should().notDependOnEachOther()
                 .check(classes);

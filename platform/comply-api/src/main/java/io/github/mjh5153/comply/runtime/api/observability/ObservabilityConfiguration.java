@@ -1,7 +1,7 @@
 package io.github.mjh5153.comply.runtime.api.observability;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.adapters.observability.TenantRefHasher;
+import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.runtime.api.config.RuntimeConfiguration;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;

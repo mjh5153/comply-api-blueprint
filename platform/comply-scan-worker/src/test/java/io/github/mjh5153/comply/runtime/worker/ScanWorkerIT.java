@@ -25,6 +25,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.embedded.tomcat.TomcatWebServer;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.core.env.Environment;
@@ -52,6 +54,17 @@ class ScanWorkerIT {
     @Autowired
     TestRestTemplate http;
 
+    @LocalManagementPort
+    int managementPort;
+
+    @LocalServerPort
+    int serverPort;
+
+    /** Actuator listens only on the internal management port (TF-07, decision 20). */
+    private String management(String path) {
+        return "http://localhost:" + managementPort + path;
+    }
+
     @Autowired
     Tracer tracer;
 
@@ -67,16 +80,26 @@ class ScanWorkerIT {
     @Test
     @Tag("TF-07")
     void TF07_scanWorkerExposesHealthWithoutDetailsAndPrometheusAndNothingElse() {
-        ResponseEntity<String> health = http.getForEntity("/actuator/health", String.class);
-        ResponseEntity<String> metrics = http.getForEntity("/actuator/prometheus", String.class);
+        ResponseEntity<String> health = http.getForEntity(management("/actuator/health"), String.class);
+        ResponseEntity<String> metrics = http.getForEntity(management("/actuator/prometheus"), String.class);
 
         assertThat(health.getStatusCode().value()).isEqualTo(200);
         assertThat(health.getBody()).contains("\"UP\"").doesNotContain("components").doesNotContain("details");
         assertThat(metrics.getStatusCode().value()).isEqualTo(200);
         assertThat(metrics.getBody()).contains("hikaricp_connections_max");
         for (String path : new String[] {"env", "beans", "configprops", "heapdump"}) {
-            assertThat(http.getForEntity("/actuator/" + path, String.class).getStatusCode().value())
+            assertThat(http.getForEntity(management("/actuator/" + path), String.class).getStatusCode().value())
                     .as("/actuator/%s", path).isEqualTo(404);
+        }
+        assertThat(managementPort).isPositive().isNotEqualTo(serverPort);
+        for (String path : new String[] {"health", "info", "prometheus"}) {
+            assertThat(http.getForEntity("/actuator/" + path, String.class).getStatusCode().value())
+                    .as("serving port /actuator/%s", path).isEqualTo(404);
+        }
+        for (String probe : new String[] {"/readyz", "/livez"}) {
+            ResponseEntity<String> response = http.getForEntity(probe, String.class);
+            assertThat(response.getStatusCode().value()).as(probe).isEqualTo(200);
+            assertThat(response.getBody()).as(probe).isEqualTo("{\"status\":\"UP\"}");
         }
     }
 
@@ -141,7 +164,7 @@ class ScanWorkerIT {
         int from = output.getOut().length();
         int errFrom = output.getErr().length();
 
-        assertThat(http.getForEntity("/actuator/health", String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(http.getForEntity(management("/actuator/health"), String.class).getStatusCode().value()).isEqualTo(200);
         assertThat(http.getForEntity("/LEAKPATH-obs01/x", String.class).getStatusCode().value()).isEqualTo(404);
 
         List<JsonNode> lines = new ArrayList<>();

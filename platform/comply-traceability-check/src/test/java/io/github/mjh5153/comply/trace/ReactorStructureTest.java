@@ -15,6 +15,7 @@ class ReactorStructureTest {
     private static final List<String> APPROVED_MODULES = List.of(
             "comply-core",
             "comply-adapters",
+            "comply-observability",
             "comply-api",
             "comply-ingestion",
             "comply-scan-worker",
