@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.trace;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.mjh5153.comply.Implements;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
@@ -65,13 +66,30 @@ class RegisterRulesTest {
     void DECP2SPLIT_PROC02_phaseTwoSlicesOrderBetweenP1AndP3() {
         assertThat(Phase.rank("P1")).isLessThan(Phase.rank("P2a"));
         assertThat(Phase.rank("P2a")).isLessThan(Phase.rank("P2b"));
-        assertThat(Phase.rank("P2b")).isLessThan(Phase.rank("P3"));
+        assertThat(Phase.rank("P2b")).isLessThan(Phase.rank("P3a"));
         assertThat(Phase.isDue("P2a", "P2a")).isTrue();
         assertThat(Phase.isDue("P2b", "P2a")).isFalse();
         assertThat(Phase.isDue("P2a", "P1")).isFalse();
-        assertThat(Phase.isDue("P2b", "P3")).isTrue();
+        assertThat(Phase.isDue("P2b", "P3a")).isTrue();
         assertThatThrownBy(() -> Phase.rank("P2")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Phase.rank("P2c")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Phase.rank("P2a+")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("DEC-P3-SPLIT")
+    @Tag("PROC-02")
+    @Implements({"DEC-P3-SPLIT", "PROC-02"})
+    void DECP3SPLIT_PROC02_phaseThreeSlicesOrderBetweenP2bAndP4() {
+        assertThat(Phase.rank("P2b")).isLessThan(Phase.rank("P3a"));
+        assertThat(Phase.rank("P3a")).isLessThan(Phase.rank("P3b"));
+        assertThat(Phase.rank("P3b")).isLessThan(Phase.rank("P4"));
+        assertThat(Phase.isDue("P3a", "P3a")).isTrue();
+        assertThat(Phase.isDue("P3b", "P3a")).isFalse();
+        assertThat(Phase.isDue("P3a", "P3b")).isTrue();
+        assertThat(Phase.isDue("P2b", "P3a")).isTrue();
+        assertThatThrownBy(() -> Phase.rank("P3")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P3c")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P3a+")).isInstanceOf(IllegalArgumentException.class);
     }
 }

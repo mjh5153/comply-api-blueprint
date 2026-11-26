@@ -5,8 +5,8 @@ import java.util.List;
 public final class Phase {
     /** Used by DEFERRED/REJECTED rows that belong to no phase (spec Appendix A). */
     public static final String NONE = "—";
-    /** Delivery order; P1+ ranks as P1 and Phase 2 is split into P2a then P2b (DEC-P2-SPLIT). */
-    private static final List<String> ORDER = List.of("P0", "P1", "P2a", "P2b", "P3", "P4", "P5");
+    /** Delivery order; P1+ ranks as P1, Phase 2 is split into P2a then P2b (DEC-P2-SPLIT), Phase 3 into P3a then P3b (DEC-P3-SPLIT). */
+    private static final List<String> ORDER = List.of("P0", "P1", "P2a", "P2b", "P3a", "P3b", "P4", "P5");
 
     private Phase() {
     }
