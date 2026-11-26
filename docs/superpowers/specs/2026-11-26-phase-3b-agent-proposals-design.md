@@ -1,7 +1,7 @@
 # Phase 3b — Agent Proposals: Design Specification
 
 - Date: 2026-11-26
-- Status: Draft for Gate A (design approved by the human 2026-11-26, "Yes")
+- Status: Approved at Gate A (human, 2026-11-26, "Approve Gate A"; design approved 2026-11-26, "Yes")
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
   (the umbrella spec, §9.4 and §6.4). This spec narrows it for slice P3b and does not
   override it. Where the two disagree, the umbrella spec governs and this spec is corrected.
