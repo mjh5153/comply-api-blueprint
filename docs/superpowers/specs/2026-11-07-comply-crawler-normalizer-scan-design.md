@@ -1021,13 +1021,13 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | FR-04 | P2b | Normalize NIST and HIPAA through separate deterministic adapters. | 8.4 | T | IMPLEMENTED |
 | FR-05 | P2b | Validate normalized records against canonical schemas. | 8.4 | T | IMPLEMENTED |
 | FR-06 | P3b | Allow AI to propose applicability predicates and explanations using structured output. | 9.4, 9.5 | T | PLANNED |
-| FR-07 | P3a | Require a human approval action before a draft catalog/ruleset becomes usable by production scans. | 9.2, 9.3 | T | PLANNED |
+| FR-07 | P3a | Require a human approval action before a draft catalog/ruleset becomes usable by production scans. | 9.2, 9.3 | T | IMPLEMENTED |
 | FR-08 | P4 | Accept versioned operating-context and assessment-scope records. | 10.2 | T | PLANNED |
 | FR-09 | P4 | Create asynchronous, idempotent scans with a durable `scanId`. | 11.3 | T | PLANNED |
 | FR-10 | P4 | Pin each scan to immutable context, scope, catalog, ruleset, classifier, prompt, and model versions. | 6.5 | T | PLANNED |
 | FR-11 | P4 | Evaluate applicability deterministically and preserve matched facts, missing facts, evidence, and rule traces. | 6.4, 11.5 | T | PLANNED |
 | FR-12 | P1+ | Isolate tenants in every persistence, storage, authorization, logging, quota, and cache path. | 10.1 | T | IMPLEMENTED |
-| FR-13 | P3a | Expose status, result, cancellation, and administrative publication APIs. | 9.2, 11.1 | T | PLANNED |
+| FR-13 | P3a | Expose status, result, cancellation, and administrative publication APIs. | 9.2, 11.1 | T | IMPLEMENTED |
 | FR-14 | P5 | Measure latency, failures, retries, freshness, model usage, and estimated cost per scan. | 14 | T | PLANNED |
 
 ### A.4 Non-functional targets (source header + §3)
@@ -1074,14 +1074,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-08 | P2a | object metadata must not become a second mutable record. | 8.2 | T | IMPLEMENTED |
 | DATA-09 | P2a | Reuse the identical result key. | 8.2 | T | IMPLEMENTED |
 | DATA-10 | P2b | Draft workflow state is separate from immutable content. | 6.3 | T | IMPLEMENTED |
-| DATA-11 | P3a | Never overwrite a published rule. | 6.1, 9.3 | T | PLANNED |
+| DATA-11 | P3a | Never overwrite a published rule. | 6.1, 9.3 | T | IMPLEMENTED |
 | DATA-12 | P4 | Collect only facts required by selected rules/scope or a named product use case. | 10.2 | T | PLANNED |
 | DATA-13 | P4 | supersede with a new version. | 10.2 | T | PLANNED |
 | DATA-14 | P4 | Stage-attempt detail is operational and may use a shorter policy-defined retention after terminal completion. | 7.4 | T | PLANNED |
 | DATA-15 | P4 | A deletion workflow must address result, evidence, cache, export, backup, and audit references explicitly. | 7.3, 7.4 | T | PLANNED |
 | DATA-16 | P3b | Do not store hidden reasoning. | 9.4 | T | PLANNED |
 | DATA-17 | P3b | do not create parallel copies of model-call or human-review data. | 6.2 | T | PLANNED |
-| DATA-18 | P3a | One general review record | 6.2 | T | PLANNED |
+| DATA-18 | P3a | One general review record | 6.2 | T | IMPLEMENTED |
 | DATA-19 | P1 | Delivery mechanism, not the business record. | 11.4 | T | IMPLEMENTED |
 | DATA-20 | P1 | Minimize payloads; retain actor/action/target/version/outcome and references, not copied source or tenant content. | 7.2 | T | IMPLEMENTED |
 | DATA-21 | P1+ | Never become a shadow compliance database. | 7.1, 14 | T | IMPLEMENTED |
@@ -1180,7 +1180,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ING-16 | P2a | source URI + ETag/Last-Modified | 13 | T | IMPLEMENTED |
 | ING-17 | P2a | Never store identical content twice | 13 | T | IMPLEMENTED |
 | ING-18 | P2b | content hash + parser version + canonical schema version | 6.5, 13 | T | IMPLEMENTED |
-| ING-19 | P3a | Immutable; atomic current-version pointer | 9.3 | T | PLANNED |
+| ING-19 | P3a | Immutable; atomic current-version pointer | 9.3 | T | IMPLEMENTED |
 | ING-20 | P4 | Reuse citations and retrieval payloads | 7.3, 13 | T | PLANNED |
 | ING-21 | P4 | tenant + context hash + scope hash + options + catalog/ruleset versions | 11.3 | T | PLANNED |
 | ING-22 | P4 | Reuse only when every input/version matches | 9.5, 13 | T | PLANNED |
@@ -1204,11 +1204,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | NORM-12 | P3b | AI output is always `DRAFT_AI_PROPOSED`. | 6.3, 9.4 | T | PLANNED |
 | NORM-13 | P3b | It cannot set `PUBLISHED`, change a current-version pointer, or write directly to production rule tables. | 9.4 | T | PLANNED |
 | NORM-14 | P3b | DRAFT_PARSED -> DRAFT_AI_PROPOSED (optional) | 6.3 | T | PLANNED |
-| NORM-15 | P3a | Publication must run in one database transaction that: | 9.3 | T | PLANNED |
-| NORM-16 | P3a | verifies all records and referenced evidence; | 9.3 | T | PLANNED |
-| NORM-17 | P3a | creates immutable catalog and ruleset versions; | 9.3 | T | PLANNED |
-| NORM-18 | P3a | writes an audit event; | 9.3 | T | PLANNED |
-| NORM-19 | P3a | atomically advances the current-version pointer. | 9.3 | T | PLANNED |
+| NORM-15 | P3a | Publication must run in one database transaction that: | 9.3 | T | IMPLEMENTED |
+| NORM-16 | P3a | verifies all records and referenced evidence; | 9.3 | T | IMPLEMENTED |
+| NORM-17 | P3a | creates immutable catalog and ruleset versions; | 9.3 | T | IMPLEMENTED |
+| NORM-18 | P3a | writes an audit event; | 9.3 | T | IMPLEMENTED |
+| NORM-19 | P3a | atomically advances the current-version pointer. | 9.3 | T | IMPLEMENTED |
 
 ### A.11 Agentic workflow (source §9 + prompt Phase 3)
 
@@ -1218,7 +1218,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AGT-02 | P2b | Fetch, hash, parse, validate, publish, and scan have known transitions | 8.2, 9.3, 11.5 | T | IMPLEMENTED |
 | AGT-03 | P3b | Agents may read approved evidence/context through typed read-only tools | 9.4 | T | PLANNED |
 | AGT-04 | P3b | Separates candidate rule extraction from independent validation | 9.4 | T | PLANNED |
-| AGT-05 | P3a | Legal/compliance rule publication is consequential | 9.2 | T | PLANNED |
+| AGT-05 | P3a | Legal/compliance rule publication is consequential | 9.2 | T | IMPLEMENTED |
 | AGT-06 | P3b | At most one corrective revision in the MVP before human escalation | 9.4 | T | PLANNED |
 | AGT-07 | — | Independent evidence checks can run concurrently when it reduces latency | 9.4 | — | DEFERRED(optional; adopt only on measured latency need) |
 | AGT-08 | P3b | Routing is known from source/record type | 9.4 | T | PLANNED |
@@ -1235,14 +1235,14 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AGT-19 | P4 | receives only the immutable deterministic result, matched/missing facts, and evidence bundle; | 9.5 | T | PLANNED |
 | AGT-20 | P4 | cannot create findings, change enums, fill missing facts, or recommend that | 9.5 | T | PLANNED |
 | AGT-21 | P3b | Agent work uses explicit durable records, not opaque conversation memory. | 6.2 | T | PLANNED |
-| AGT-22 | P3a | is explicit (`SHARED_CATALOG` or `TENANT`) | 6.1 | T | PLANNED |
+| AGT-22 | P3a | is explicit (`SHARED_CATALOG` or `TENANT`) | 6.1 | T | IMPLEMENTED |
 | AGT-23 | P3b | Every transition has typed JSON Schema input/output, maximum input size, token | 9.4 | T | PLANNED |
 | AGT-24 | P3b | Invalid structured output fails closed and goes to review | 9.4 | T | PLANNED |
 | AGT-25 | P3b | Agents receive no database credentials, cloud tokens, or arbitrary network | 9.4 | T | PLANNED |
 | AGT-26 | P3b | Read tools enforce source and tenant authorization. | 9.4 | T | PLANNED |
 | AGT-27 | P3b | Write-like tools only stage | 9.4 | T | PLANNED |
 | AGT-28 | P3b | A deterministic safe-output layer validates operation type, schema, | 9.4 | T | PLANNED |
-| AGT-29 | P3a | Publication credentials exist only in | 9.3, 10.1 | T | PLANNED |
+| AGT-29 | P3a | Publication credentials exist only in | 9.3, 10.1 | T | IMPLEMENTED |
 | AGT-30 | P3b | keep the workflow in the existing Java services/state machine and | 9.4 | A:ADR-009 | PLANNED |
 | AGT-31 | — | Evaluate Google ADK/Agent Platform only | 17 | — | DEFERRED(FUT-03) |
 | AGT-32 | P3b | Add adversarial tests proving AI cannot publish or mutate deterministic records. | 9.4 | T | PLANNED |
@@ -1269,7 +1269,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SCAN-04 | P4 | GET  /v1/scans/{scanId} | 11.1 | T | PLANNED |
 | SCAN-05 | P4 | /v1/scans/{scanId}/result | 11.1 | T | PLANNED |
 | SCAN-06 | P4 | /v1/scans/{scanId}/cancel | 11.1, 11.5 | T | PLANNED |
-| SCAN-07 | P3a | /v1/admin/catalog-drafts/{draftId}/publish | 9.2 | T | PLANNED |
+| SCAN-07 | P3a | /v1/admin/catalog-drafts/{draftId}/publish | 9.2 | T | IMPLEMENTED |
 | SCAN-08 | P4 | derive tenant identity from the authenticated principal; | 11.3 | T | PLANNED |
 | SCAN-09 | P4 | validate ownership of context/scope versions; | 11.3 | T | PLANNED |
 | SCAN-10 | P4 | read the published version pointers; | 11.3 | T | PLANNED |
@@ -1285,7 +1285,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SCAN-20 | P4 | evaluation timestamp and engine version; | 11.5 | T | PLANNED |
 | SCAN-21 | P4 | human-review status where appropriate. | 11.5 | T | PLANNED |
 | SCAN-22 | P4 | It cannot change the enum or applicability decision. | 9.5 | T | PLANNED |
-| SCAN-23 | P3a | Include admin validate/approve/publish actions with separation of duties interfaces. | 9.2 | T | PLANNED |
+| SCAN-23 | P3a | Include admin validate/approve/publish actions with separation of duties interfaces. | 9.2 | T | IMPLEMENTED |
 
 ### A.14 Multi-tenancy, security, safety (source §12 + prompt secure fetch)
 
@@ -1343,7 +1343,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-05 | P2a | source freshness and time since last successful check; | 14 | T | IMPLEMENTED |
 | OBS-06 | P2a | fetch bytes, latency, retry and rate-limit counts; | 14 | T | IMPLEMENTED |
 | OBS-07 | P2b | normalization validation failures and record counts; | 14 | T | IMPLEMENTED |
-| OBS-08 | P3a | draft age and publication lag; | 14 | T | PLANNED |
+| OBS-08 | P3a | draft age and publication lag; | 14 | T | IMPLEMENTED |
 | OBS-09 | P4 | scan acceptance/rejection/deduplication counts; | 14 | T | PLANNED |
 | OBS-10 | P4 | active scans per tenant and globally; | 14 | T | PLANNED |
 | OBS-11 | P4 | end-to-end and per-stage p50/p95/p99 latency; | 14 | T | PLANNED |
@@ -1386,7 +1386,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TEST-14 | P4 | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | PLANNED |
 | TEST-15 | P2b | Temporal tests distinguishing source effective/publication time from retrieval and processing time. | 6.1 | T | IMPLEMENTED |
 | TEST-16 | P2a | WireMock upstream tests; never depend on live authority availability. | 15.2 | T | IMPLEMENTED |
-| TEST-17 | P3a | (session decision) | 15.2 | T | PLANNED |
+| TEST-17 | P3a | (session decision) | 15.2 | T | IMPLEMENTED |
 
 ### A.18 AI evaluation (source §15)
 
@@ -1423,7 +1423,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TF-09 | P4 | Fast startup, graceful termination, safe message redelivery | 11.5 | T | PLANNED |
 | TF-10 | P1 | PostgreSQL locally via Testcontainers; equivalent service contracts | 15.2 | T | IMPLEMENTED |
 | TF-11 | P1 | Structured event streams, no local-file dependence | 14 | T | IMPLEMENTED |
-| TF-12 | P3a | Migrations, publication, replay, and backfill as audited one-off commands | 15.5 | T | PLANNED |
+| TF-12 | P3a | Migrations, publication, replay, and backfill as audited one-off commands | 15.5 | T | IMPLEMENTED |
 
 ### A.20 Acceptance criteria (source §18)
 
@@ -1434,7 +1434,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-03 | P5 | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | PLANNED |
 | AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | IMPLEMENTED |
 | AC-05 | P3b | no AI proposal can become published without a recorded human approval. | 9.4 | T | PLANNED |
-| AC-06 | P3a | publication creates immutable catalog/ruleset versions atomically. | 9.3 | T | PLANNED |
+| AC-06 | P3a | publication creates immutable catalog/ruleset versions atomically. | 9.3 | T | IMPLEMENTED |
 | AC-07 | P4 | a tenant-scoped operating context and assessment scope can create an asynchronous scan. | 11.3 | T | PLANNED |
 | AC-08 | P4 | duplicate requests return the same running/completed scan when all fingerprint inputs match. | 11.3 | T | PLANNED |
 | AC-09 | P4 | the deterministic engine emits traced applicability results and missing facts. | 6.4 | T | PLANNED |
@@ -1452,9 +1452,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| INV-01 | P3a | A published record is immutable. | 6.1 | T | PLANNED |
+| INV-01 | P3a | A published record is immutable. | 6.1 | T | IMPLEMENTED |
 | INV-02 | P4 | A production scan can reference only published catalog/ruleset versions. | 11.3 | T | PLANNED |
-| INV-03 | P3a | Publication atomically creates versions and advances the current pointer. | 9.3 | T | PLANNED |
+| INV-03 | P3a | Publication atomically creates versions and advances the current pointer. | 9.3 | T | IMPLEMENTED |
 | INV-04 | P4 | Every scan pins context, scope, catalog, ruleset, parser/engine, prompt, and model versions as applicable. | 6.5 | T | PLANNED |
 | INV-05 | P1+ | Every tenant-owned row and artifact is tenant-scoped. | 10.1 | T | IMPLEMENTED |
 | INV-06 | P1 | Shared-catalog versus tenant scope is an explicit type, never inferred from a nullable tenant field. | 6.1 | T | IMPLEMENTED |
@@ -1520,7 +1520,7 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-CRAWL-SCOPE | P2a | (session decision) | 8.3, 16, 17 | T | IMPLEMENTED |
 | DEC-PLAN-FIXES | P1 | (session decision) | 3.4, 3.5, 5.1, 5.2, 6.1, 14, 15.6, 16 | P | IMPLEMENTED |
 | DEC-P2-SPLIT | P2a | (session decision) | 15.6, 16 | P | IMPLEMENTED |
-| DEC-P3-SPLIT | P3a | (session decision) | 15.6, 16 | P | PLANNED |
+| DEC-P3-SPLIT | P3a | (session decision) | 15.6, 16 | P | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
