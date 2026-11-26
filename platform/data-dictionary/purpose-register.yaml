@@ -147,7 +147,7 @@ accessPaths:
     columns: [catalog_version_id]
     index: catalog_version_member_pkey
     reader: ReviewDataAccess.membersOf
-  - name: idempotent status append
+  - name: status append
     table: catalog_version_status
     predicate: (catalog_version_id, status) conflict check
     columns: [catalog_version_id, status]

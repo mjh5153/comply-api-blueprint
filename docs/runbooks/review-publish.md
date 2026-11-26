@@ -111,9 +111,9 @@ order by occurred_at desc;
 ```
 
 Each validate, approve and reject also writes a review decision (`comply.review_decision`,
-insert-only). Published rows (catalog and ruleset versions, members, status history) cannot be
-changed or deleted by anyone, the database superuser included; triggers reject UPDATE, DELETE and
-TRUNCATE.
+insert-only). On published rows (catalog and ruleset versions, members, status history), triggers
+reject plain DML (UPDATE, DELETE and TRUNCATE) for every role, the database superuser included. A
+table owner or superuser could still disable the triggers; that is outside normal operation.
 
 ## Observability
 

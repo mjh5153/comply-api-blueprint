@@ -39,9 +39,9 @@ The matrix (`platform/target/traceability/matrix.md`) lists the complete set of 
 it may name more tests than this table.
 
 ## Build evidence
-- Gate: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P3a -Dcomply.gate=true`: BUILD SUCCESS (log `/private/tmp/claude-501/p3a-gate.log`, total 06:10 min). Run on HEAD d4759f6 plus the uncommitted evidence commit's files (this file, the runbook and the register edit); the commit that contains them follows this build.
-- First gate attempt failed: `TraceabilityIT` rule 6 / gate, "DEC-P3-SPLIT IMPLEMENTED but no evidence record cites DEC-P3-SPLIT" (kind `P` needs a mention in `docs/superpowers/evidence/`). Fixed by writing this record, which cites it. No check was changed or loosened.
-- Unit tests (surefire): comply-core 117, comply-adapters 63, comply-observability 7, comply-api 6, comply-ingestion 5, comply-scan-worker 0 (none), comply-traceability-check 60; total 258.
+- Gate (re-run after the final fix wave): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P3a -Dcomply.gate=true`: BUILD SUCCESS (log `/private/tmp/claude-501/p3a-gate-2.log`, total 05:52 min). Run on commit f9b393d (the fix wave's code commit) with this record's edits, the runbook and the register edit uncommitted; the docs commit follows this build. This replaces the earlier gate run on d4759f6 (log `/private/tmp/claude-501/p3a-gate.log`, 258 unit and 128 integration tests, BUILD SUCCESS), which preceded the fix wave.
+- Earlier gate attempt failed once: `TraceabilityIT` rule 6 / gate, "DEC-P3-SPLIT IMPLEMENTED but no evidence record cites DEC-P3-SPLIT" (kind `P` needs a mention in `docs/superpowers/evidence/`). Fixed by writing this record, which cites it. No check was changed or loosened.
+- Unit tests (surefire): comply-core 117, comply-adapters 65, comply-observability 7, comply-api 6, comply-ingestion 5, comply-scan-worker 0 (none), comply-traceability-check 60; total 260.
 - Integration tests (failsafe): comply-adapters 62, comply-api 34, comply-ingestion 25, comply-scan-worker 6, comply-traceability-check 1; total 128.
 - Failures 0, errors 0, skipped 0 in every module.
 - Traceability (`platform/target/traceability/matrix.md`): all 22 P3a rows (21 requirements and DEC-P3-SPLIT) are `IMPLEMENTED` and `verified`; no row at or before P3a is open (zero `open` rows in the matrix). The build prints no summary line; the matrix is the evidence.
@@ -116,7 +116,7 @@ Two leaked database passwords remain in git history. They must be rotated before
 ### New this phase
 - Deployment secrets needed before deployment and not yet created: `COMPLY_OPERATOR_TENANT_ID`, and `COMPLY_PUBLISHER_DB_URL`, `COMPLY_PUBLISHER_DB_USER`, `COMPLY_PUBLISHER_DB_PASSWORD` (a LOGIN member of `publisher`). Without them: 403 `NOT_OPERATOR` and 503 `UNAVAILABLE`. P3a changes no Terraform file.
 - For the human, risk (Task 4, plan-mandated): `GRANT UPDATE (state, version) ON catalog_draft TO api_rw` lets direct SQL change a draft's state, including to `PUBLISHED`; there is no database transition guard. The application enforces transitions; the database does not.
-- For the human (Task 6, plan-mandated): `ReviewObservabilityIT` `assertThat(waiting).isNotNull()` (line 143; the ledger said 516) asserts nothing useful, and the `draft_parsed` age is only asserted `>= 0.0`, which the initial value 0.0 satisfies.
+- (strengthened in the final fix wave, F3) For the human (Task 6, plan-mandated): `ReviewObservabilityIT` `assertThat(waiting).isNotNull()` (line 143; the ledger said 516) asserts nothing useful, and the `draft_parsed` age is only asserted `>= 0.0`, which the initial value 0.0 satisfies.
 - No alert exists for the two suggested review alerts (human_approved draft age above 7 days; publication lag above 14 days). The runbook states them.
 
 ### Carried from earlier phases
@@ -135,13 +135,17 @@ Task 2
 - `DraftSnapshot.recordedUnitCount` is stored but unused by `DraftValidator`.
 - `ReviewDecisionTest` negatives assert only `IllegalArgumentException`, not which rule.
 
+Task 3
+- Package-level cycle `review.application` <-> `review.application.port`; the records (`CurrentPointer`, `LockedDraft`, `RunRecord`) could move to `review.domain`.
+- No unit test for the publish-time `!run.succeeded()` branch (`PublicationService.java:131`).
+
 Task 4
-- (plan-mandated) `JdbcReviewRepository.snapshot` runs the `units()` query inside the outer `RowMapper` (two API-pool connections per snapshot; pool-exhaustion risk).
+- (fixed in the final fix wave, F2) (plan-mandated) `JdbcReviewRepository.snapshot` runs the `units()` query inside the outer `RowMapper` (two API-pool connections per snapshot; pool-exhaustion risk).
 - (plan-mandated) `PublisherPool` instances in `JdbcPublicationRepositoryIT` and `PublishedTablesIT` are never closed (Hikari leak in tests).
 - The lost-CAS branch is not hit by the concurrency IT (`FOR UPDATE` wins first); it is covered at unit level by the Task 3 NORM19 `loseNextPointerCas`.
-- The purpose-register entry says "idempotent status append", but `appendStatus` is a plain INSERT (a duplicate gives `PUBLICATION_CONFLICT`).
+- (fixed in the final fix wave, F4: renamed "status append") The purpose-register entry said "idempotent status append", but `appendStatus` is a plain INSERT (a duplicate gives `PUBLICATION_CONFLICT`).
 - The concurrency IT interceptor Javadoc still says "every call waits".
-- (plan-mandated, risk for gate) the `catalog_draft` UPDATE grant to `api_rw`, flagged above.
+- (plan-mandated, risk for gate; see Decisions needed at the gate, item 3) the `catalog_draft` UPDATE grant to `api_rw`, flagged above.
 
 Task 5
 - `AdminCatalogDraftController` parses the draft id and reject body before the `actor()` check, so a non-operator gets 400, not 403, on a malformed id.
@@ -151,9 +155,22 @@ Task 5
 - There is no unit test of the `AdminProblems` mapping table.
 
 Task 6
-- (plan-mandated, for gate) `ReviewObservabilityIT` weak assertion, flagged above.
+- (strengthened in the final fix wave, F3) `ReviewObservabilityIT` weak assertion, flagged above.
 - `ReviewObservabilityIT` parses every stdout line as JSON (fragile if non-JSON output appears); the ledger cited line 497, the file has 145 lines.
 - `ReviewGauges` refresh interval `PT30S` is hardcoded.
+
+## Final review fix wave
+Code commit f9b393d ("Fix commit-time error translation, single-connection snapshots and the gauge assertions"); docs in the commit that follows it.
+- F1: `PublisherPool` and `JdbcReviewRepository` use `JdbcTransactionManager` (a commit-time `SQLException` becomes a `DataAccessException`); `ReviewDataAccess.translate` also inspects the SQLSTATE of a `TransactionSystemException` (40001 gives the given conflict, class 08 gives UNAVAILABLE). New unit tests `ReviewDataAccessTest#FR07_DATA18_aSerializationFailureAtCommitMapsToTheGivenConflict` and `#FR07_DATA18_aConnectionFailureAtCommitMapsToUnavailable` (RED run seen: both failed with the `TransactionSystemException` check removed).
+- F2: `JdbcReviewRepository.snapshot` maps the draft row first, then loads units, inside one read-only transaction (one connection, one consistent view). `JdbcReviewRepositoryIT` unchanged and green.
+- F3: `ReviewObservabilityIT` seeds the waiting draft 3600 s old and the published draft 7200 s old, and asserts the `draft_parsed` age is `> 0` and between 3000 and 7200 s and the publication lag is `> 0` and between 6000 and 8000 s. `created_at` is immutable (V7 trigger), so the new test-only seeder `ReviewSeeds.nistDraftCreatedSecondsAgo` sets the age at insert; the existing `assertThat(waiting).isNotNull()` was kept (nothing removed, nothing loosened).
+- F4: purpose-register access path renamed "status append" (no test keys on the name); the runbook now says triggers reject UPDATE, DELETE and TRUNCATE for every role including the superuser and that an owner or superuser could still disable them (outside normal operation); the Task 3 deferred minors were added above.
+- PROC-04: no existing assertion was removed or changed in this wave.
+
+## Decisions needed at the gate
+1. **Parser fixes cannot be published for unchanged source content.** `CatalogMembership.conflicts` treats same source + request key + content hash as a conflict and ignores parser id, parser version and canonical schema version. A re-normalization with a fixed parser (same hash) is refused at validate (`CURRENT_CONFLICT`) and publish (`PUBLICATION_CONFLICT`). Options: (a) compare the full reuse key or the run id, with a new test; (b) accept for P3a and record as a known limitation (parser fixes publish only when the source changes).
+2. **An older draft can replace newer published content.** `CatalogMembership.next` replaces the current member for the same source and request key regardless of age; publishing older draft A after newer draft B rolls the catalog back silently. Options: (a) refuse, or add a validator finding, when the draft's run is older than the current member's; (b) accept for P3a, rely on reviewers rejecting with `SUPERSEDED_BY_NEWER_DRAFT`, and document it in the runbook.
+3. **The database does not enforce the draft state machine.** `api_rw` (and `ingestion_rw`) can `UPDATE catalog_draft SET state` to any value and insert `review_decision` rows directly; via direct SQL on those roles a REJECTED draft could be re-approved and published and separation of duties bypassed. Published tables and the pointer remain publisher-only (AGT-29 holds). Options: (a) a `BEFORE UPDATE` trigger enforcing legal transitions and allowing `→ PUBLISHED` only with a matching `catalog_version`; (b) accept as defence-in-depth risk for P3a.
 
 ## Closed
 - P2b decision 7 (draft retention): closed by Gate B decision 16 (`catalog_draft` REJECTED drafts follow `POL-OPS-ATTEMPT`; published tables and review decisions `POL-REG-EVIDENCE`).
