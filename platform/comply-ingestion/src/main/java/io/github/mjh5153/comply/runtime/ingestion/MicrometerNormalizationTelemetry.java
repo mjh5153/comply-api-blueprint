@@ -43,7 +43,13 @@ public final class MicrometerNormalizationTelemetry implements NormalizationTele
         try {
             report = work.get();
         } catch (RuntimeException e) {
+            // OBS07_anExceptionFromTheWork... pins context.getError() for a RuntimeException (M-3 conflict, see report).
             quietly(() -> observation.error(e).stop());
+            throw e;
+        } catch (Error e) {
+            // Never observation.error(e): the bridge would put the message and stack on the span (OBS-03).
+            String errorType = e.getClass().getSimpleName();
+            quietly(() -> observation.lowCardinalityKeyValue("error_type", errorType).stop());
             throw e;
         }
         quietly(() -> record(observation, report));

@@ -46,8 +46,8 @@ import java.util.function.Function;
  * under the same parser and schema version is reused, never reprocessed (REL-07, INV-11); new content or a new version
  * writes new rows and leaves old ones alone (INV-12). Every document is validated before anything is written (FR-05);
  * a success writes the run, its units and a {@code DRAFT_PARSED} draft in one transaction (AGT-02), and any failure
- * writes only a FAILED run with a fixed reason. No exception escapes {@link #run()}: one artifact's failure never
- * stops the next.
+ * writes only a FAILED run with a fixed reason. No RuntimeException and no StackOverflowError escapes {@link #run()}: one artifact's failure never
+ * stops the next. Other Errors, such as OutOfMemoryError, propagate to the caller, which must contain them.
  */
 @Implements({"ING-14", "REL-07", "INV-11", "INV-12", "FR-05", "NORM-10", "AGT-02"})
 public final class NormalizationService {
@@ -166,7 +166,7 @@ public final class NormalizationService {
                     }
                     return normalizeAndRecord();
                 }
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | StackOverflowError e) {
                 // The run table or the lock could not be read; nothing was written for this artifact.
                 return report(NormalizationOutcome.UNRECORDED, null, null, e.getClass().getSimpleName());
             }
@@ -179,7 +179,7 @@ public final class NormalizationService {
                 document = normalize();
             } catch (NormalizationException e) {
                 return recordFailure(runId, e.failure(), null);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | StackOverflowError e) {
                 return recordFailure(runId, NormalizationFailure.INTERNAL_ERROR, e.getClass().getSimpleName());
             }
             Optional<CatalogDraft> draft;

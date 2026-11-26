@@ -23,8 +23,8 @@ import org.springframework.stereotype.Component;
 /**
  * One ingestion run for today's UTC date, then normalization of every stored artifact (ING-14). Exit 0 when every
  * due check has a recorded outcome, FAILED included; exit 1 when any outcome could not be recorded, so Cloud Run
- * retries the task (DEC-ACK). Normalization never changes the exit code: a draft has its own run status (umbrella
- * §11.2). Command-line arguments are ignored: what to fetch comes only from the registry (SEC-09, NG-02). The log
+ * retries the task (DEC-ACK). The exit code is set from the source checks before normalization starts, and
+ * normalization contains every Throwable, so it never changes it: a draft has its own run status (umbrella §11.2). Command-line arguments are ignored: what to fetch comes only from the registry (SEC-09, NG-02). The log
  * carries no failure detail, response body, header or document content; those stay in the database rows.
  */
 @Component
@@ -59,11 +59,14 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
             LOG.info("source locked by another run", kv("event", "source_locked_elsewhere"),
                     kv("source_id", source.value()), kv("scheduled_date", scheduledDate.toString()));
         }
+        // The exit code depends only on the source checks, and is fixed before normalization starts (DEC-ACK).
+        if (result.allRecorded()) {
+            exitCode = 0;
+        }
         normalize();
         if (result.allRecorded()) {
             LOG.info("ingestion run completed", kv("event", "ingestion_run_completed"),
                     kv("scheduled_date", scheduledDate.toString()), kv("checks", result.reports().size()));
-            exitCode = 0;
         } else {
             LOG.error("ingestion run incomplete", kv("event", "ingestion_run_incomplete"),
                     kv("scheduled_date", scheduledDate.toString()), kv("unrecorded", result.unrecorded().size()));
@@ -75,23 +78,25 @@ public class IngestionRunner implements CommandLineRunner, ExitCodeGenerator {
         return exitCode;
     }
 
-    /** Every artifact's result is logged; nothing here can change the exit code (DEC-ACK). */
+    /**
+     * Every artifact's result is logged. No Throwable escapes: a failure of the whole run, including an Error such
+     * as OutOfMemoryError, is logged by type only (OBS-03). The exit code is already set, so nothing here can change
+     * it (DEC-ACK).
+     */
     private void normalize() {
-        NormalizationService.Result result;
         try {
-            result = normalization.run();
-        } catch (RuntimeException e) {
+            NormalizationService.Result result = normalization.run();
+            for (NormalizationReport report : result.reports()) {
+                log(report);
+            }
+            for (NormalizationService.Unread unread : result.unread()) {
+                LOG.error("normalization unrecorded", kv("event", "normalization_unrecorded"),
+                        kv("source_id", unread.sourceId().value()), kv("request_key", unread.requestKey()),
+                        kv("error_type", unread.errorType()));
+            }
+        } catch (Throwable t) {
             LOG.error("normalization run failed", kv("event", "normalization_run_failed"),
-                    kv("error_type", e.getClass().getSimpleName()));
-            return;
-        }
-        for (NormalizationReport report : result.reports()) {
-            log(report);
-        }
-        for (NormalizationService.Unread unread : result.unread()) {
-            LOG.error("normalization unrecorded", kv("event", "normalization_unrecorded"),
-                    kv("source_id", unread.sourceId().value()), kv("request_key", unread.requestKey()),
-                    kv("error_type", unread.errorType()));
+                    kv("error_type", t.getClass().getSimpleName()));
         }
     }
 

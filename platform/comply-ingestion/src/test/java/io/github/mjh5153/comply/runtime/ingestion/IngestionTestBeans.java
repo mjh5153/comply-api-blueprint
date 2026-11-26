@@ -72,7 +72,8 @@ final class IngestionTestBeans {
     @Bean
     @Primary
     NormalizationRepository testNormalizations(DataSource dataSource) {
-        return new FailingNormalizations(new JdbcNormalizationRepository(dataSource), fixture().failNormalizations);
+        return new FailingNormalizations(new JdbcNormalizationRepository(dataSource), fixture().failNormalizations,
+                fixture().normalizationError);
     }
 
     /** Joins Boot's batch span processor next to any configured exporter; never replaces one. */

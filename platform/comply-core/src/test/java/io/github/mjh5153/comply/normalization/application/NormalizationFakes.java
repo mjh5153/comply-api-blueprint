@@ -167,6 +167,8 @@ final class NormalizationFakes {
     static final class TextParser implements ArtifactParser {
         final ParserId id;
         final List<String> parsed = new ArrayList<>();
+        /** When set, the next parse throws it once, then the parser works again. */
+        Error errorOnce;
 
         TextParser(ParserId id) {
             this.id = id;
@@ -179,6 +181,11 @@ final class NormalizationFakes {
 
         @Override
         public ParsedSource parse(InputStream in) {
+            if (errorOnce != null) {
+                Error error = errorOnce;
+                errorOnce = null;
+                throw error;
+            }
             try {
                 String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 parsed.add(text);

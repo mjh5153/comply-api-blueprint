@@ -122,7 +122,7 @@ limit 20;
 `source_published` and `source_effective` come from the document itself (OSCAL
 `metadata.published` and `metadata.last-modified`; for eCFR, the amendment date as the
 effective time). Null means the document did not say. They are never filled from the
-retrieval or processing time. eCFR runs carry an `edition_note` that says the text is the
+retrieval or processing time. SUCCEEDED eCFR runs carry an `edition_note` that says the text is the
 unofficial eCFR edition, not the official CFR.
 
 Units of one run, in document order:

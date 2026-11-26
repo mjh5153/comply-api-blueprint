@@ -5,8 +5,8 @@ and `OBS-29`, added by human decision at Gate A (2026-11-23) together with the T
 (new row `TEST-17`, phase P3, for REST/OpenAPI contract tests).
 
 ## Build results (2026-11-25)
-- Phase check: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P2b` at HEAD ad4c2e2 (the TEST-06 tags, TEST-17 row and runbook uncommitted): BUILD SUCCESS. All 32 P2b rows `ready`; the earlier-rows check (P0, P1, P1+, P2a not `verified` and not `deferred`) printed 0. Unit tests 234 (comply-core 96, comply-adapters 63, comply-observability 6, comply-api 5, comply-ingestion 5, comply-traceability-check 59), integration tests 113 (comply-adapters 55, comply-api 27, comply-ingestion 24, comply-scan-worker 6, comply-traceability-check 1), 0 failures, 0 errors, 0 skipped.
-- Gate: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P2b -Dcomply.gate=true` at HEAD ad4c2e2 (the register, runbook, this file and the five test edits uncommitted): BUILD SUCCESS. All 32 P2b rows `verified` in `matrix.md`; the check for P0, P1, P1+, P2a and P2b rows neither `verified` nor `deferred` printed 0. Unit tests 234 and integration tests 113, same per-module counts as the phase check, 0 failures, 0 errors, 0 skipped.
+- Gate (final-review fix, I-1): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P2b -Dcomply.gate=true`: BUILD SUCCESS. All 32 P2b rows `verified` in `matrix.md`. Unit tests 235 (comply-core 97, comply-adapters 63, comply-observability 6, comply-api 5, comply-ingestion 5, comply-traceability-check 59), integration tests 114 (comply-adapters 55, comply-api 27, comply-ingestion 25, comply-scan-worker 6, comply-traceability-check 1), 0 failures, 0 errors, 0 skipped. Run on the tree that this fix commit contains (HEAD ce5a6be plus the fix, the fix uncommitted when the build ran).
+- Commit ce5a6be is the tree the Task 11 builds ran on (HEAD ad4c2e2 plus the uncommitted TEST-06 tags, TEST-17 row, runbook, this file and the five test edits), committed. The earlier Task 11 phase and gate builds (234 unit, 113 integration tests) are superseded by the build above.
 - Prototype: root `mvn -B verify`: `Tests run: 23, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (DEC-PROTO; root `pom.xml`, `src/`, `Dockerfile`, `render.yaml` and `.github` not modified in P2b).
 - Terraform: text-only edit to `infra/terraform/modules/cloudrun-service/main.tf` and `infra/terraform/modules/comply-stack/main.tf` (management port 8081, probes on `/livez` and `/readyz`; decision 20). No plan or apply (PRE-05).
 
@@ -60,13 +60,18 @@ Deviations, each with its decision (log: `.superpowers/sdd/2026-11-23-phase-2b-n
 - Task 7 (execution): `Thread.ofVirtual()` is not Java 17, so it was replaced with `new Thread` plus `start()`.
 - Task 7 process incident: an implementer swept 12 scratch `.java` copies into the ecfr package. It then amended its own unpushed commit (52e69f4 became fdb93f0). The controller verified that the commit contains only the 8 intended files and moved the strays back out of the source tree.
 - Task 10 (execution): `application.yaml` had no `management:` key, so one was created for the sampling setting.
-- Decision 41 (execution): the Step 5 secret scan was not run.
+- Final review I-1 (execution): an `Error` during normalization escaped `IngestionRunner` and left the exit code at 1. `IngestionRunner` now sets the exit code from the source checks before `normalize()` and `normalize()` contains every `Throwable`, logging `normalization_run_failed` with `error_type` only. `NormalizationService.process` records a `StackOverflowError` as FAILED / INTERNAL_ERROR. `OutOfMemoryError` is left to the runner-level catch. Two tests added (`ING14_aStackOverflowError...`, `ING14_DECACK_anErrorDuringNormalization...`); no assertion changed.
 
 ## PROC-04: no weakened tests
 - Five existing tests gained the `TEST-06` tag and the `TEST06_` name token (decision 4); no assertion changed.
-- `ApiRuntimeIT`, `ApiInfoIT` and `ScanWorkerIT`: only the port the actuator checks call changed (decision 6). `ObservabilityIT` is unchanged.
+- `ApiRuntimeIT`, `ApiInfoIT` and `ScanWorkerIT`: the actuator checks call the management port (decision 6). `ApiRuntimeIT` and `ScanWorkerIT` also gained assertions, which strengthen them: the serving-port `/actuator` returns 404, `/readyz` and `/livez` return UP, and the management port differs from the serving port. `ObservabilityIT` is unchanged.
 - `ApiRuntimeIT` and `ApiInfoIT`: the expected `schemaVersion` changed from 5 to 6 with the V6 migration.
 - SchemaIT: the exact migration pin was extended from 1..5 to 1..6 with the V6 migration (still exact).
+- `PurposeRegisterIT`: the test-local log-key vocabulary gained `request_key`, `parser_id`, `status`, `failure_reason` and `unit_count`. This extends the allowed set and is covered by decision 13 (extended, not loosened).
+- `SchemaIT`: `SHARED_TABLES` gained `normalization_run`, `normalized_unit` and `catalog_draft`. This strengthens the test: the three new V6 tables are now checked as shared tables (decision 7 for their retention).
+- `ArchitectureTest`: `CORE_PACKAGES` gained `normalization` (decision 19) and the observability ring rules were added (decision 20). Each adds a rule or an entry to an exact list; no rule was removed.
+- `ReactorStructureTest`: `APPROVED_MODULES` gained `comply-observability` (decision 5).
+- Final review I-1 added two tests and changed no assertion. The test fakes gained an `errorOnce` hook (`NormalizationFakes.TextParser`) and an `Error` injection (`FailingNormalizations`); no existing test behaviour changed.
 - No other assertion was removed or loosened.
 
 ## SEC-19: secret scan

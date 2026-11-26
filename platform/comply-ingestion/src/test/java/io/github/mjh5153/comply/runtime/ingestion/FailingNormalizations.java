@@ -9,19 +9,26 @@ import io.github.mjh5153.comply.review.domain.DraftState;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.dao.DataAccessResourceFailureException;
 
-/** The real repository, except that every call fails while the switch is on, as a lost connection would. */
+/** The real repository, except that every call fails while the switch is on, or throws the Error once one is set. */
 final class FailingNormalizations implements NormalizationRepository {
     private final NormalizationRepository delegate;
     private final AtomicBoolean failing;
+    private final AtomicReference<Error> error;
 
-    FailingNormalizations(NormalizationRepository delegate, AtomicBoolean failing) {
+    FailingNormalizations(NormalizationRepository delegate, AtomicBoolean failing,
+            AtomicReference<Error> error) {
         this.delegate = delegate;
         this.failing = failing;
+        this.error = error;
     }
 
     private void check() {
+        if (error.get() != null) {
+            throw error.get();
+        }
         if (failing.get()) {
             throw new DataAccessResourceFailureException("injected normalization repository failure");
         }

@@ -40,6 +40,8 @@ final class IngestionFixture {
     final InMemoryRawArtifactStore store = new InMemoryRawArtifactStore();
     final Set<SourceId> failRecordsFor = ConcurrentHashMap.newKeySet();
     final AtomicBoolean failNormalizations = new AtomicBoolean();
+    final java.util.concurrent.atomic.AtomicReference<Error> normalizationError =
+            new java.util.concurrent.atomic.AtomicReference<>();
     final RecordingSpanExporter spans = new RecordingSpanExporter();
     final SourceRegistry registry;
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);

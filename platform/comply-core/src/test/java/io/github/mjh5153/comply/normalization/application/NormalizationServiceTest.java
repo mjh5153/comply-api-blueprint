@@ -221,6 +221,26 @@ class NormalizationServiceTest {
 
     @Test
     @Tag("ING-14")
+    void ING14_aStackOverflowErrorFromAParserIsRecordedAsOneFailedRunAndTheNextArtifactStillRuns() {
+        stored(ecfr(), "part-162", "<part n=\"162\"/>", UNSTATED);
+        stored(ecfr(), "part-164", "<part n=\"164\"/>", UNSTATED);
+        xml.errorOnce = new StackOverflowError("remote text that must never be logged");
+
+        NormalizationService.Result result = service(ecfr()).run();
+
+        assertThat(result.reports()).extracting(NormalizationReport::requestKey, NormalizationReport::outcome,
+                NormalizationReport::failure, NormalizationReport::errorType)
+                .containsExactly(
+                        tuple("part-162", NormalizationOutcome.FAILED, NormalizationFailure.INTERNAL_ERROR,
+                                "StackOverflowError"),
+                        tuple("part-164", NormalizationOutcome.SUCCEEDED, null, null));
+        assertThat(repository.runs).extracting(NormalizationRun::failureReason)
+                .containsExactly(NormalizationFailure.INTERNAL_ERROR, null);
+        assertThat(lock.held).isEmpty();
+    }
+
+    @Test
+    @Tag("ING-14")
     void ING14_aRuntimeExceptionFromRecordSuccessIsRecordedAsOneFailedRunWithTheSameRunId() {
         stored(nist(), "catalog", "{\"catalog\":1}", UNSTATED);
         repository.failSuccesses = new IllegalStateException("database unavailable");

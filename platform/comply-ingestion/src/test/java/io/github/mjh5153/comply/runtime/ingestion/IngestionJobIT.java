@@ -803,6 +803,28 @@ class IngestionJobIT {
     }
 
     /**
+     * ING-14, DEC-ACK: an Error thrown while normalizing (an OutOfMemoryError on a large artifact) is contained by
+     * the runner. Every source check was recorded, so the job exits 0, and the failure is logged by type only.
+     */
+    @Test
+    @Tag("ING-14")
+    @Tag("DEC-ACK")
+    void ING14_DECACK_anErrorDuringNormalizationIsLoggedByTypeAndTheJobStillExitsZero(CapturedOutput output)
+            throws Exception {
+        fixture.normalizationError.set(new OutOfMemoryError("remote text that must never be logged"));
+        int from = output.getOut().length();
+
+        assertThat(runJob()).isZero();
+
+        assertThat(events(output, from, "normalization_run_failed")).singleElement().satisfies(event -> {
+            assertThat(event.path("level").asText()).isEqualTo("ERROR");
+            assertThat(event.path("error_type").asText()).isEqualTo("OutOfMemoryError");
+        });
+        assertThat(output.getOut().substring(from)).doesNotContain("remote text that must never be logged");
+        assertThat(events(output, from, "ingestion_run_completed")).hasSize(1);
+    }
+
+    /**
      * OBS-29: without OTEL_EXPORTER_OTLP_ENDPOINT nothing leaves the process (no OTLP exporter, an in-memory
      * registry). The spans recorded during the run are flushed when the job closes, before it exits.
      */
