@@ -1,0 +1,134 @@
+package io.github.mjh5153.comply.review.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.audit.domain.AuditOutcome;
+import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ReviewAction;
+import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
+import io.github.mjh5153.comply.review.domain.ReviewRole;
+import io.github.mjh5153.comply.shared.domain.Scope;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19"})
+class PublicationServiceTest {
+    final ReviewFakes.Store store = new ReviewFakes.Store();
+    final ReviewService review = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
+    final PublicationService publication = new PublicationService(store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
+    final ReviewActor reviewer = ReviewFakes.reviewer("reviewer-1");
+    final ReviewActor publisher = ReviewFakes.publisher("publisher-1");
+
+    UUID approved(MemberRun run) {
+        UUID draft = store.addClean(run);
+        review.validate(draft, reviewer);
+        review.approve(draft, reviewer);
+        return draft;
+    }
+
+    @Test
+    @Tag("AGT-05")
+    @Tag("FR-07")
+    void AGT05_FR07_onlyAHumanApprovedDraftCanBePublished() {
+        UUID parsed = store.addClean(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a'));
+        ReviewServiceTest.assertCode(() -> publication.publish(parsed, publisher), ReviewErrorCode.ILLEGAL_TRANSITION);
+        review.validate(parsed, reviewer);
+        ReviewServiceTest.assertCode(() -> publication.publish(parsed, publisher), ReviewErrorCode.ILLEGAL_TRANSITION);
+        ReviewServiceTest.assertCode(() -> publication.publish(UUID.randomUUID(), publisher), ReviewErrorCode.DRAFT_NOT_FOUND);
+        ReviewServiceTest.assertCode(() -> publication.publish(parsed, reviewer), ReviewErrorCode.MISSING_ROLE);
+        assertThat(store.catalogs).isEmpty();
+    }
+
+    @Test
+    @Tag("SCAN-23")
+    void SCAN23_theApproverCannotPublishTheDraftTheyApproved() {
+        UUID draft = approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a'));
+        ReviewActor both = new ReviewActor("reviewer-1", Set.of(ReviewRole.CATALOG_REVIEWER, ReviewRole.CATALOG_PUBLISHER));
+
+        ReviewServiceTest.assertCode(() -> publication.publish(draft, both), ReviewErrorCode.SEPARATION_OF_DUTIES);
+        assertThat(store.catalogs).isEmpty();
+        assertThat(store.state(draft)).isEqualTo(DraftState.HUMAN_APPROVED);
+    }
+
+    @Test
+    @Tag("NORM-16")
+    void NORM16_publishReverifiesTheRunAndItsStoredUnits() {
+        UUID draft = approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a'));
+        store.storedUnitDelta = -1;
+        ReviewServiceTest.assertCode(() -> publication.publish(draft, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        store.storedUnitDelta = 0;
+
+        MemberRun first = ReviewFakes.run("hipaa-45-cfr", "part-164", 'b');
+        UUID firstDraft = approved(first);
+        // approved before the first publication, so validation (which sees an empty catalog) passes; publish must still refuse it
+        UUID sameContent = approved(new MemberRun(UUID.randomUUID(), first.sourceId(), first.requestKey(), first.contentHash()));
+        publication.publish(firstDraft, publisher);
+        ReviewServiceTest.assertCode(() -> publication.publish(sameContent, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        assertThat(store.catalogs).hasSize(1);
+    }
+
+    @Test
+    @Tag("NORM-17")
+    @Tag("NORM-18")
+    void NORM17_NORM18_publishCreatesCatalogAndEmptyRulesetVersionsAndAnAuditEvent() {
+        MemberRun run = ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a');
+        UUID draft = approved(run);
+
+        ReviewResult result = publication.publish(draft, publisher);
+
+        assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
+        assertThat(result.version()).isEqualTo(3);
+        assertThat(result.catalogVersionId().value()).isEqualTo("catalog_2026_11_26_1");
+        assertThat(result.rulesetVersionId().value()).isEqualTo("ruleset_2026_11_26_1");
+        assertThat(store.catalogs).singleElement().satisfies(c -> {
+            assertThat(c.memberRunIds()).containsExactly(run.runId());
+            assertThat(c.previous()).isNull();
+            assertThat(c.publishedBy()).isEqualTo("publisher-1");
+        });
+        assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isZero());
+        assertThat(store.audits).singleElement().satisfies(a -> {
+            assertThat(a.action()).isEqualTo("catalog.publish");
+            assertThat(a.targetType()).isEqualTo("catalog_version");
+            assertThat(a.targetRef()).isEqualTo("catalog_2026_11_26_1");
+            assertThat(a.targetVersion()).isEqualTo("ruleset_2026_11_26_1");
+            assertThat(a.actorRef()).isEqualTo("publisher-1");
+            assertThat(a.scope()).isEqualTo(Scope.sharedCatalog());
+            assertThat(a.outcome()).isEqualTo(AuditOutcome.SUCCEEDED);
+        });
+        assertThat(store.decisions).last().satisfies(d -> {
+            assertThat(d.action()).isEqualTo(ReviewAction.PUBLISH);
+            assertThat(d.role()).isEqualTo(ReviewRole.CATALOG_PUBLISHER);
+        });
+    }
+
+    @Test
+    @Tag("NORM-19")
+    @Tag("ING-19")
+    void NORM19_ING19_publishAdvancesThePointerAndSupersedesThePrevious() {
+        MemberRun nistOld = ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a');
+        MemberRun hipaa = ReviewFakes.run("hipaa-45-cfr", "part-164", 'b');
+        MemberRun nistNew = ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'c');
+
+        publication.publish(approved(nistOld), publisher);
+        publication.publish(approved(hipaa), publisher);
+        ReviewResult third = publication.publish(approved(nistNew), publisher);
+
+        assertThat(store.pointer).isEqualTo(third.catalogVersionId());
+        assertThat(store.rulesetPointer).isEqualTo(third.rulesetVersionId());
+        assertThat(store.pointerVersion).isEqualTo(3);
+        assertThat(store.catalogs.get(2).previous()).isEqualTo(store.catalogs.get(1).id());
+        assertThat(store.catalogs.get(2).memberRunIds()).containsExactly(hipaa.runId(), nistNew.runId());
+        assertThat(store.statuses).containsExactly(
+                "catalog_2026_11_26_1:PUBLISHED",
+                "catalog_2026_11_26_1:SUPERSEDED", "catalog_2026_11_26_2:PUBLISHED",
+                "catalog_2026_11_26_2:SUPERSEDED", "catalog_2026_11_26_3:PUBLISHED");
+
+        UUID racing = approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'd'));
+        store.loseNextPointerCas = true;
+        ReviewServiceTest.assertCode(() -> publication.publish(racing, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+    }
+}

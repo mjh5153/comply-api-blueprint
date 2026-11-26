@@ -1,0 +1,103 @@
+package io.github.mjh5153.comply.review.application;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.audit.domain.AuditEvent;
+import io.github.mjh5153.comply.audit.domain.AuditOutcome;
+import io.github.mjh5153.comply.review.application.port.PublicationRepository;
+import io.github.mjh5153.comply.review.application.port.PublicationTx;
+import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
+import io.github.mjh5153.comply.review.domain.CatalogMembership;
+import io.github.mjh5153.comply.review.domain.CatalogVersion;
+import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
+import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.DraftTransition;
+import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ReviewAction;
+import io.github.mjh5153.comply.review.domain.ReviewDecision;
+import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
+import io.github.mjh5153.comply.review.domain.ReviewException;
+import io.github.mjh5153.comply.review.domain.ReviewOutcome;
+import io.github.mjh5153.comply.review.domain.ReviewRole;
+import io.github.mjh5153.comply.review.domain.RulesetVersion;
+import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
+import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import io.github.mjh5153.comply.shared.domain.Scope;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Spec §4: one transaction that re-verifies the draft, creates immutable catalog and ruleset versions, writes the
+ * audit event, appends statuses and advances the current pointer, or changes nothing.
+ */
+@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "INV-03", "AC-06", "SCAN-23", "AGT-05",
+        "FR-07", "TF-12", "AGT-22"})
+public final class PublicationService {
+    static final String AUDIT_ACTION = "catalog.publish";
+    static final String AUDIT_TARGET = "catalog_version";
+
+    private final PublicationRepository repository;
+    private final ReviewTelemetry telemetry;
+    private final Clock clock;
+
+    public PublicationService(PublicationRepository repository, ReviewTelemetry telemetry, Clock clock) {
+        this.repository = repository;
+        this.telemetry = telemetry;
+        this.clock = clock;
+    }
+
+    public ReviewResult publish(UUID draftId, ReviewActor actor) {
+        return telemetry.observe(ReviewAction.PUBLISH, draftId, actor.subjectRef(), null, () -> {
+            actor.require(ReviewAction.PUBLISH);
+            return repository.inTransaction(tx -> publishIn(tx, draftId, actor));
+        });
+    }
+
+    private ReviewResult publishIn(PublicationTx tx, UUID draftId, ReviewActor actor) {
+        LockedDraft draft = tx.lockDraft(draftId).orElseThrow(() -> new ReviewException(ReviewErrorCode.DRAFT_NOT_FOUND));
+        DraftTransition.require(draft.state(), DraftState.PUBLISHED);
+        String approver = tx.approverOf(draftId).orElseThrow(() -> new ReviewException(ReviewErrorCode.ILLEGAL_TRANSITION));
+        if (approver.equals(actor.subjectRef())) {
+            throw new ReviewException(ReviewErrorCode.SEPARATION_OF_DUTIES);
+        }
+
+        RunRecord run = tx.run(draft.runId());
+        CurrentPointer pointer = tx.currentPointer();
+        List<MemberRun> current = pointer.catalogVersionId() == null ? List.of() : tx.membersOf(pointer.catalogVersionId());
+        if (!run.succeeded() || tx.storedUnitCount(draft.runId()) != run.recordedUnitCount()
+                || CatalogMembership.conflicts(current, run.run())) {
+            throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
+        }
+
+        Instant now = clock.instant();
+        RecordedInstant at = new RecordedInstant(now);
+        LocalDate day = now.atOffset(ZoneOffset.UTC).toLocalDate();
+        CatalogVersion catalog = new CatalogVersion(CatalogVersionId.on(day, tx.nextCatalogSequence(day)), draftId,
+                pointer.catalogVersionId(), CatalogMembership.next(current, run.run()), actor.subjectRef(), at,
+                Scope.sharedCatalog());
+        RulesetVersion ruleset = RulesetVersion.emptyFor(catalog);
+
+        tx.insertCatalogVersion(catalog);
+        tx.insertMembers(catalog);
+        tx.insertRulesetVersion(ruleset);
+        tx.audit(new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), AUDIT_ACTION, AUDIT_TARGET,
+                catalog.id().value(), ruleset.id().value(), AuditOutcome.SUCCEEDED, now, null));
+        if (pointer.catalogVersionId() != null) {
+            tx.appendStatus(pointer.catalogVersionId(), CatalogVersionStatus.SUPERSEDED, at);
+        }
+        tx.appendStatus(catalog.id(), CatalogVersionStatus.PUBLISHED, at);
+        if (!tx.casPointer(pointer.version(), catalog.id(), ruleset.id())) {
+            throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
+        }
+        if (!tx.casDraft(draftId, draft.version(), DraftState.HUMAN_APPROVED, DraftState.PUBLISHED)) {
+            throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
+        }
+        tx.insertDecision(new ReviewDecision(UUID.randomUUID(), draftId, ReviewAction.PUBLISH, ReviewOutcome.SUCCEEDED,
+                actor.subjectRef(), ReviewRole.CATALOG_PUBLISHER, at, null, List.of()));
+        return new ReviewResult(draftId, DraftState.PUBLISHED, draft.version() + 1, ReviewOutcome.SUCCEEDED, List.of(),
+                catalog.id(), ruleset.id());
+    }
+}
