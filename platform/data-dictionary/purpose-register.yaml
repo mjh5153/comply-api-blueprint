@@ -43,6 +43,11 @@ logAttributes:
   - status
   - failure_reason
   - unit_count
+  - review_action
+  - draft_id
+  - subject_ref
+  - outcome
+  - reason
 
 indexes:
   - name: source_check_by_request
@@ -51,6 +56,9 @@ indexes:
   - name: normalization_run_reuse_key
     table: normalization_run
     accessPath: is this reuse key already normalized, and the one-success-per-key conflict target (JdbcNormalizationRepository.hasSucceeded, recordSuccess)
+  - name: review_decision_by_draft
+    table: review_decision
+    accessPath: who approved this draft (JdbcPublicationTx.approverOf)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -115,6 +123,36 @@ accessPaths:
     columns: [draft_id]
     index: catalog_draft_pkey
     reader: JdbcNormalizationRepository.advanceDraft
+  - name: draft by id
+    table: catalog_draft
+    predicate: draft_id = ?
+    columns: [draft_id]
+    index: catalog_draft_pkey
+    reader: JdbcReviewRepository.snapshot, JdbcPublicationTx.lockDraft
+  - name: units of a run
+    table: normalized_unit
+    predicate: run_id = ?
+    columns: [run_id]
+    index: normalized_unit_pkey
+    reader: JdbcReviewRepository.snapshot, JdbcPublicationTx.storedUnitCount
+  - name: approver of a draft
+    table: review_decision
+    predicate: draft_id = ? and action = 'APPROVE'
+    columns: [draft_id, action]
+    index: review_decision_by_draft
+    reader: JdbcPublicationTx.approverOf
+  - name: members of a catalog version
+    table: catalog_version_member
+    predicate: catalog_version_id = ?
+    columns: [catalog_version_id]
+    index: catalog_version_member_pkey
+    reader: ReviewDataAccess.membersOf
+  - name: idempotent status append
+    table: catalog_version_status
+    predicate: (catalog_version_id, status) conflict check
+    columns: [catalog_version_id, status]
+    index: catalog_version_status_pkey
+    reader: JdbcPublicationTx.appendStatus
 
 derivedCopies:
   - name: normalization_run
@@ -186,6 +224,110 @@ classes:
       outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       occurred_at: {purpose: ordering and investigation window, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       trace_ref: {purpose: join to traces and logs, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: review_decision
+    table: comply.review_decision
+    consumers: [review accountability (DATA-18, FR-07), separation of duties (SCAN-23)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: decided_at is the system-recorded decision time
+    lineage: inserted by the review and publication services with the draft change; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      decision_id: {purpose: decision identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      draft_id: {purpose: which draft was decided, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      action: {purpose: which review action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      outcome: {purpose: result of the action, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      subject_ref: {purpose: who decided (opaque reference), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      role: {purpose: role the decision was made under, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      decided_at: {purpose: ordering of decisions, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason: {purpose: why a draft was rejected, missing: store SQL NULL unless the action is REJECT, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      findings: {purpose: validation findings for a failed VALIDATE (empty array otherwise), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_version
+    table: comply.catalog_version
+    consumers: [published catalog for scans (NORM-17, INV-01)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: published_at is the system-recorded publication time
+    lineage: inserted once by publication; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      catalog_version_id: {purpose: immutable version identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      draft_id: {purpose: the draft this version was published from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      previous_id: {purpose: the version this one succeeds, missing: store SQL NULL for the first version, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      published_by: {purpose: who published (opaque reference), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      published_at: {purpose: publication time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_version_member
+    table: comply.catalog_version_member
+    consumers: [published catalog for scans (NORM-17, INV-01)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: not time-bearing; membership is fixed at publication
+    lineage: inserted with its catalog version; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      catalog_version_id: {purpose: which version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      run_id: {purpose: which normalization run is a member, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: ruleset_version
+    table: comply.ruleset_version
+    consumers: [published catalog for scans (NORM-17, INV-01)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: not time-bearing; bound to its catalog version
+    lineage: inserted once with its catalog version; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      ruleset_version_id: {purpose: immutable version identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      catalog_version_id: {purpose: the one catalog version it binds, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_count: {purpose: number of rules (zero in P3a), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_version_status
+    table: comply.catalog_version_status
+    consumers: [published catalog for scans (NORM-17, INV-01)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: recorded_at is the system-recorded status time
+    lineage: appended at publication and supersession; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      catalog_version_id: {purpose: which version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: PUBLISHED or SUPERSEDED, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      recorded_at: {purpose: status history ordering, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: current_published
+    table: comply.current_published
+    consumers: [which version scans read (NORM-19, ING-19)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: not time-bearing; current value only
+    lineage: single row advanced by compare-and-set on version; never inserted or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      singleton: {purpose: single-row guard, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      catalog_version_id: {purpose: current catalog version, missing: store SQL NULL before the first publication, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      ruleset_version_id: {purpose: current ruleset version, missing: store SQL NULL before the first publication, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      version: {purpose: compare-and-set guard, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
 
   - name: outbox_event
     table: comply.outbox_event
@@ -298,8 +440,7 @@ classes:
     sensitivity: internal
     timeSemantics: created_at is system-recorded; state is current workflow state only
     lineage: inserted DRAFT_PARSED with its SUCCEEDED run; only state and version change, by compare-and-set; never deleted
-    # Provisional: POL-REG-EVIDENCE; a draft that is never published would fall under POL-OPS-ATTEMPT. The owner
-    # confirms both (spec §3.5, §9).
+    # REJECTED drafts (state = 'REJECTED') follow POL-OPS-ATTEMPT; every other draft follows POL-REG-EVIDENCE (P3a decision 16, closes P2b decision 7).
     dispositionPolicyId: POL-REG-EVIDENCE
     columns:
       draft_id: {purpose: draft identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

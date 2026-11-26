@@ -1,0 +1,154 @@
+package io.github.mjh5153.comply.adapters.jdbc;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.normalization.application.port.UnitSchemaCheck;
+import io.github.mjh5153.comply.normalization.domain.NormalizedUnit;
+import io.github.mjh5153.comply.normalization.domain.ParserId;
+import io.github.mjh5153.comply.normalization.domain.UnitKind;
+import io.github.mjh5153.comply.review.application.CurrentPointer;
+import io.github.mjh5153.comply.review.application.port.DraftRepository;
+import io.github.mjh5153.comply.review.application.port.ReviewDecisionRepository;
+import io.github.mjh5153.comply.review.application.port.ReviewMetricsSource;
+import io.github.mjh5153.comply.review.domain.DraftSnapshot;
+import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ReviewDecision;
+import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
+import io.github.mjh5153.comply.review.domain.UnitCheck;
+import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Reviewer reads and writes on the API pool. Shared-catalog tables carry no tenant column or RLS policy, so no tenant
+ * binding applies; grants govern access (V7). Loading a draft re-runs the canonical schema check per unit (NORM-16).
+ */
+@Implements({"FR-07", "DATA-18", "NORM-16", "OBS-08"})
+public final class JdbcReviewRepository implements DraftRepository, ReviewDecisionRepository, ReviewMetricsSource {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final TypeReference<Map<String, Object>> BODY = new TypeReference<>() {
+    };
+
+    private final JdbcClient jdbc;
+    private final TransactionTemplate transactions;
+    private final UnitSchemaCheck schema;
+
+    public JdbcReviewRepository(DataSource dataSource, UnitSchemaCheck schema) {
+        this.jdbc = JdbcClient.create(dataSource);
+        this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        this.schema = schema;
+    }
+
+    @Override
+    public Optional<DraftSnapshot> snapshot(UUID draftId) {
+        return guarded(() -> jdbc.sql("""
+                        select d.draft_id, d.state, d.version, d.created_at, r.run_id, r.source_id, r.request_key,
+                            r.content_hash, r.parser_id, r.status, r.unit_count
+                        from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
+                        where d.draft_id = :id""")
+                .param("id", draftId)
+                .query((rs, n) -> {
+                    MemberRun run = ReviewDataAccess.memberRun(rs);
+                    Optional<ParserId> parser = ParserId.fromWire(rs.getString("parser_id"));
+                    return new DraftSnapshot(draftId, DraftState.valueOf(rs.getString("state")), rs.getLong("version"),
+                            new RecordedInstant(rs.getObject("created_at", OffsetDateTime.class).toInstant()), run,
+                            rs.getString("status").equals("SUCCEEDED"), rs.getInt("unit_count"),
+                            units(run.runId(), parser));
+                })
+                .optional());
+    }
+
+    private List<UnitCheck> units(UUID runId, Optional<ParserId> parser) {
+        return jdbc.sql("""
+                        select locator, parent_locator, ordinal, kind, body::text as body
+                        from comply.normalized_unit where run_id = :run order by locator""")
+                .param("run", runId)
+                .query((rs, n) -> new UnitCheck(rs.getString("locator"), rs.getString("parent_locator"),
+                        parser.isPresent() && schemaValid(parser.get(), rs)))
+                .list();
+    }
+
+    private boolean schemaValid(ParserId parser, ResultSet rs) throws SQLException {
+        try {
+            NormalizedUnit unit = new NormalizedUnit(rs.getString("locator"), rs.getString("parent_locator"),
+                    rs.getInt("ordinal"), UnitKind.valueOf(rs.getString("kind")), JSON.readValue(rs.getString("body"), BODY));
+            return schema.valid(parser, unit);
+        } catch (IllegalArgumentException | JsonProcessingException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public List<MemberRun> currentMembers() {
+        return guarded(() -> {
+            CurrentPointer pointer = ReviewDataAccess.currentPointer(jdbc, false);
+            return pointer.catalogVersionId() == null ? List.of() : ReviewDataAccess.membersOf(jdbc, pointer.catalogVersionId());
+        });
+    }
+
+    @Override
+    public boolean decide(ReviewDecision decision, long expectedVersion, DraftState from, DraftState to) {
+        return guarded(() -> transactions.execute(status -> {
+            if (!ReviewDataAccess.casDraft(jdbc, decision.draftId(), expectedVersion, from, to)) {
+                return false;
+            }
+            ReviewDataAccess.insertDecision(jdbc, decision);
+            return true;
+        }));
+    }
+
+    @Override
+    public void record(ReviewDecision decision) {
+        guarded(() -> {
+            ReviewDataAccess.insertDecision(jdbc, decision);
+            return null;
+        });
+    }
+
+    @Override
+    public Map<DraftState, Instant> oldestUnpublished() {
+        Map<DraftState, Instant> oldest = new EnumMap<>(DraftState.class);
+        jdbc.sql("""
+                        select state, min(created_at) as oldest from comply.catalog_draft
+                        where state in ('DRAFT_PARSED', 'VALIDATED', 'HUMAN_APPROVED') group by state""")
+                .query((RowCallbackHandler) rs -> oldest.put(DraftState.valueOf(rs.getString("state")),
+                        rs.getObject("oldest", OffsetDateTime.class).toInstant()));
+        return oldest;
+    }
+
+    @Override
+    public Optional<Duration> lastPublicationLag() {
+        return jdbc.sql("""
+                        select v.published_at, d.created_at from comply.current_published p
+                        join comply.catalog_version v on v.catalog_version_id = p.catalog_version_id
+                        join comply.catalog_draft d on d.draft_id = v.draft_id""")
+                .query((rs, n) -> Duration.between(rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                        rs.getObject("published_at", OffsetDateTime.class).toInstant()))
+                .optional();
+    }
+
+    private static <T> T guarded(Supplier<T> work) {
+        try {
+            return work.get();
+        } catch (RuntimeException e) {
+            throw ReviewDataAccess.translate(e, ReviewErrorCode.CONCURRENT_UPDATE);
+        }
+    }
+}

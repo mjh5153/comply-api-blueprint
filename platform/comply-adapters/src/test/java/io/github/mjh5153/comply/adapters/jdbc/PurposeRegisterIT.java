@@ -236,7 +236,8 @@ class PurposeRegisterIT {
     private static void assertLogAttributesWithinAllowList() {
         Set<String> allowed = new TreeSet<>(Set.of("@timestamp", "level", "logger_name", "message", "stack_trace",
                 "service", "span_id", "http_method", "http_route", "http_status", "duration_ms", "error_type",
-                "event", "request_key", "parser_id", "status", "failure_reason", "unit_count"));
+                "event", "request_key", "parser_id", "status", "failure_reason", "unit_count", "review_action", "draft_id",
+                "subject_ref", "outcome", "reason"));
         Arrays.stream(CorrelationKey.values()).map(CorrelationKey::key).forEach(allowed::add);
         assertThat((List<String>) register.get("logAttributes")).isSubsetOf(allowed);
     }
