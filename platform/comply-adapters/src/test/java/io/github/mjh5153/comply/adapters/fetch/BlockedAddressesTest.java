@@ -30,7 +30,8 @@ class BlockedAddressesTest {
     @Test
     @Tag("ING-07")
     @Tag("SEC-13")
-    void ING07_SEC13_everyPrivateLoopbackLinkLocalMetadataAndReservedClassIsBlocked() throws Exception {
+    @Tag("TEST-06")
+    void ING07_SEC13_TEST06_everyPrivateLoopbackLinkLocalMetadataAndReservedClassIsBlocked() throws Exception {
         for (String blocked : List.of("0.0.0.0", "127.0.0.1", "127.255.255.254", "10.1.2.3", "172.16.0.1",
                 "172.31.255.255", "192.168.1.1", "100.64.0.1", "169.254.169.254", "192.0.0.8", "198.18.0.1",
                 "224.0.0.1", "240.0.0.1", "255.255.255.255", "::", "::1", "fe80::1", "fc00::1", "fd00:ec2::254",

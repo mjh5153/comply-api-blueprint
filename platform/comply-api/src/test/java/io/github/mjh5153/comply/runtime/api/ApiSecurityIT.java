@@ -172,7 +172,8 @@ class ApiSecurityIT {
     @Test
     @Tag("SEC-08")
     @Tag("INV-07")
-    void SEC08_INV07_aTokenForOneTenantNeverReachesAnotherTenantsData() {
+    @Tag("TEST-06")
+    void SEC08_INV07_TEST06_aTokenForOneTenantNeverReachesAnotherTenantsData() {
         TenantId a = tenant("ACTIVE");
         TenantId b = tenant("SUSPENDED");
         TenantId unprovisionedA = new TenantId(UUID.randomUUID());

@@ -105,7 +105,8 @@ class JdbcAdaptersIT {
     @Test
     @Tag("SEC-03")
     @Tag("SEC-08")
-    void SEC03_SEC08_writersRejectAnotherTenantsRecordsBeforeTheDatabase() {
+    @Tag("TEST-06")
+    void SEC03_SEC08_TEST06_writersRejectAnotherTenantsRecordsBeforeTheDatabase() {
         JdbcOutboxWriter writer = new JdbcOutboxWriter(ds);
         JdbcAuditLog auditLog = new JdbcAuditLog(ds);
 

@@ -73,7 +73,8 @@ class SecureFetcherPolicyTest {
     @Tag("ING-06")
     @Tag("SEC-11")
     @Tag("SEC-12")
-    void ING06_SEC11_SEC12_redirectsAreFollowedOnlyInsideTheAllowRuleAndAtMostThreeTimes() throws Exception {
+    @Tag("TEST-06")
+    void ING06_SEC11_SEC12_TEST06_redirectsAreFollowedOnlyInsideTheAllowRuleAndAtMostThreeTimes() throws Exception {
         redirect("/api/versioner/v1/a", "/api/versioner/v1/b?part=160");
         xml("/api/versioner/v1/b", "<ok/>");
         try (FetchResult result = fetcher().fetch(request("a?part=160"))) {

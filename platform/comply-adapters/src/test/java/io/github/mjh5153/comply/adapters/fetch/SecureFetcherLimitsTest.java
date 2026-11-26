@@ -105,7 +105,8 @@ class SecureFetcherLimitsTest {
     @Test
     @Tag("ING-10")
     @Tag("SEC-15")
-    void ING10_SEC15_oversizedDeclaredStreamedAndDecompressedBodiesAreRejected() throws Exception {
+    @Tag("TEST-06")
+    void ING10_SEC15_TEST06_oversizedDeclaredStreamedAndDecompressedBodiesAreRejected() throws Exception {
         byte[] big = new byte[2000];
         Arrays.fill(big, (byte) 'x');
 

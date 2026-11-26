@@ -90,6 +90,120 @@ Note on the absence alert: a Cloud Monitoring metric-absence condition has no ti
 the first `ingestion_run_completed` entry exists, so a job that has never completed a single run
 after deployment does not trigger it. After the first deployment, confirm that one run completed.
 
+## Normalization
+
+After the source checks, the same job normalizes the latest stored artifact of each enabled
+request: the NIST SP 800-53 catalog (`oscal-catalog-json`) and each HIPAA part
+(`ecfr-full-xml`). An artifact that was already normalized with the same parser version and
+canonical schema version is reused, not parsed again. The reuse key is the artifact's SHA-256,
+the parser ID, the parser version and the canonical schema version (`canonical/1`).
+
+Each new result writes one `comply.normalization_run` row. A `SUCCEEDED` run also writes its
+units (`comply.normalized_unit`, one row per control, part, section or paragraph) and one
+catalog draft in `DRAFT_PARSED` (`comply.catalog_draft`). Runs and units are append-only.
+Normalization never publishes anything. A draft waits for the review workflow (P3).
+
+The job's exit status depends only on the source checks. A normalization failure is recorded
+and logged; it never makes the job exit 1, and Cloud Run does not rerun the task for it.
+
+### Reading normalization rows
+
+Connect as a member of `ingestion_rw`. The latest runs of a source:
+
+```sql
+select processed_at, request_key, status, failure_reason, parser_id, parser_version,
+       canonical_schema_version, unit_count, source_published, source_effective, content_hash
+from comply.normalization_run
+where source_id = 'ecfr-title45-hipaa'
+order by processed_at desc
+limit 20;
+```
+
+`source_published` and `source_effective` come from the document itself (OSCAL
+`metadata.published` and `metadata.last-modified`; for eCFR, the amendment date as the
+effective time). Null means the document did not say. They are never filled from the
+retrieval or processing time. eCFR runs carry an `edition_note` that says the text is the
+unofficial eCFR edition, not the official CFR.
+
+Units of one run, in document order:
+
+```sql
+select locator, parent_locator, kind
+from comply.normalized_unit
+where run_id = '<run_id>'
+order by ordinal;
+```
+
+Drafts waiting for review:
+
+```sql
+select d.draft_id, d.state, d.created_at, r.source_id, r.request_key, r.unit_count
+from comply.catalog_draft d
+join comply.normalization_run r on r.run_id = d.run_id
+where d.state = 'DRAFT_PARSED'
+order by d.created_at desc;
+```
+
+### The run log
+
+| Event | Level | Meaning |
+|---|---|---|
+| `normalization_result` | INFO, or WARN when `status` is `FAILED` | One per artifact. `status` is `SUCCEEDED`, `REUSED`, `LOCKED_ELSEWHERE` or `FAILED`; `failure_reason` is set only for `FAILED`. Also carries `source_id`, `request_key`, `artifact_hash` (a 19-character prefix), `parser_id`, `parser_version`, `unit_count`, `duration_ms`, and `error_type` for `INTERNAL_ERROR`. |
+| `normalization_unrecorded` | ERROR | The outcome could not be written (usually the database), or the last stored check could not be read. Nothing was written for that artifact; the next run tries again. |
+| `normalization_run_failed` | ERROR | Normalization as a whole stopped with an unexpected error (`error_type` names the exception class). The source checks were already recorded. |
+| `normalization_telemetry_failed` | WARN | A span or meter could not be recorded. The normalization itself was not affected. |
+
+The log never holds document text, response bodies or credentials.
+
+### Failure reasons
+
+| `failure_reason` | What it means | What to do |
+|---|---|---|
+| `SCHEMA_INVALID` | The OSCAL catalog does not conform to the vendored OSCAL 1.2.3 catalog schema, or names another `oscal-version`. | Compare the upstream release with the pinned one. Supporting a new OSCAL version is a reviewed code change (new vendored schema, new parser version). |
+| `PARSE_ERROR` | The document is not well-formed JSON or XML, or the stream broke while it was read. | Check the stored artifact's `manifest.json` and size. A truncated object is a storage problem; malformed upstream content needs a look at the source. |
+| `XML_FORBIDDEN_CONSTRUCT` | The eCFR XML contained a DTD or an entity reference. | Treat it as suspicious. Never relax the XML settings. Find out why the source changed. |
+| `INPUT_TOO_LARGE` | The document is over a size, depth, string-length, attribute-count or entity limit. | Check whether the publisher's file really grew. Raising a limit is a reviewed code change. |
+| `UNIT_INVALID` | A built unit broke the canonical schema, or a parser emitted a kind it may not emit. | A code defect or an upstream structure change. Compare the document with the pinned fixtures. |
+| `ARTIFACT_UNREADABLE` | The stored object is missing or could not be opened. | Check the job's read grant on the raw bucket and that the object exists. |
+| `INTERNAL_ERROR` | Any other error; `error_type` names the exception class. | Read the job's error log around the same time. |
+
+A `FAILED` artifact is tried again on every run until it succeeds or new content arrives, and
+each try writes another `FAILED` row. A failure that keeps repeating therefore shows up as a
+growing run of `FAILED` rows for the same `content_hash`:
+
+```sql
+select source_id, request_key, content_hash, failure_reason, count(*) as failed_runs,
+       max(processed_at) as last_try
+from comply.normalization_run r
+where status = 'FAILED'
+  and not exists (select 1 from comply.normalization_run s
+                  where s.content_hash = r.content_hash and s.parser_id = r.parser_id
+                    and s.parser_version = r.parser_version
+                    and s.canonical_schema_version = r.canonical_schema_version
+                    and s.status = 'SUCCEEDED')
+group by source_id, request_key, content_hash, failure_reason
+order by last_try desc;
+```
+
+No alert fires on a `FAILED` normalization yet. Check this query after each deployment and
+when a source changes.
+
+### Changing a parser
+
+A parser or builder change that alters its output must raise its parser version, and a
+canonical schema change must raise the schema version. Either one changes the reuse key, so
+the next run normalizes every stored artifact again and writes new runs and drafts. Earlier
+runs and drafts stay as they are.
+
+### Traces and metrics
+
+Each artifact gets one `comply.normalize` span and each source check one `comply.source.check`
+span. The meters are `comply.normalization.runs` (by `source_id`, `status`, `reason`),
+`comply.normalization.units` (by `source_id`, `kind`) and `comply.normalization.duration`
+(by `source_id`). Nothing is exported unless `COMPLY_METRICS_EXPORT=otlp` and
+`OTEL_EXPORTER_OTLP_ENDPOINT` are set; with the endpoint unset, the job still starts and
+records nothing remotely.
+
 ## Adding or changing a source
 
 Sources change only by a reviewed pull request, never at run time (the job ignores its

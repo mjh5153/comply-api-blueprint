@@ -994,7 +994,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| DOM-01 | P2b | Authority sources define requirements, controls, vocabulary, and applicability predicates. | 1.1, 8 | T | PLANNED |
+| DOM-01 | P2b | Authority sources define requirements, controls, vocabulary, and applicability predicates. | 1.1, 8 | T | IMPLEMENTED |
 | DOM-02 | P4 | The organization supplies verified operating-context facts and selects assessment scope. | 10.2 | T | PLANNED |
 | DOM-03 | P4 | The deterministic rules engine joins those records. | 6.4 | T | PLANNED |
 | DOM-04 | P3 | AI may propose extraction and explain completed results, but cannot publish rules or decide applicability autonomously. | 9.4, 9.5 | T | PLANNED |
@@ -1016,8 +1016,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | FR-01 | P2a | Register approved sources, exact allowed hosts/paths, formats, cadence, ownership, licensing decision, and parser. | 8.1 | T | IMPLEMENTED |
 | FR-02 | P2a | Check NIST and eCFR sources daily without downloading unchanged content unnecessarily. | 8.1, 8.2 | T | IMPLEMENTED |
 | FR-03 | P2a | Store every changed source artifact and retrieval manifest immutably. | 8.2 | T | IMPLEMENTED |
-| FR-04 | P2b | Normalize NIST and HIPAA through separate deterministic adapters. | 8.4 | T | PLANNED |
-| FR-05 | P2b | Validate normalized records against canonical schemas. | 8.4 | T | PLANNED |
+| FR-04 | P2b | Normalize NIST and HIPAA through separate deterministic adapters. | 8.4 | T | IMPLEMENTED |
+| FR-05 | P2b | Validate normalized records against canonical schemas. | 8.4 | T | IMPLEMENTED |
 | FR-06 | P3 | Allow AI to propose applicability predicates and explanations using structured output. | 9.4, 9.5 | T | PLANNED |
 | FR-07 | P3 | Require a human approval action before a draft catalog/ruleset becomes usable by production scans. | 9.2, 9.3 | T | PLANNED |
 | FR-08 | P4 | Accept versioned operating-context and assessment-scope records. | 10.2 | T | PLANNED |
@@ -1071,7 +1071,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-07 | P2a | no raw response body or secret headers. | 8.2 | T | IMPLEMENTED |
 | DATA-08 | P2a | object metadata must not become a second mutable record. | 8.2 | T | IMPLEMENTED |
 | DATA-09 | P2a | Reuse the identical result key. | 8.2 | T | IMPLEMENTED |
-| DATA-10 | P2b | Draft workflow state is separate from immutable content. | 6.3 | T | PLANNED |
+| DATA-10 | P2b | Draft workflow state is separate from immutable content. | 6.3 | T | IMPLEMENTED |
 | DATA-11 | P3 | Never overwrite a published rule. | 6.1, 9.3 | T | PLANNED |
 | DATA-12 | P4 | Collect only facts required by selected rules/scope or a named product use case. | 10.2 | T | PLANNED |
 | DATA-13 | P4 | supersede with a new version. | 10.2 | T | PLANNED |
@@ -1084,7 +1084,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-20 | P1 | Minimize payloads; retain actor/action/target/version/outcome and references, not copied source or tenant content. | 7.2 | T | IMPLEMENTED |
 | DATA-21 | P1+ | Never become a shadow compliance database. | 7.1, 14 | T | IMPLEMENTED |
 | DATA-22 | P4 | Do not treat a cache as evidence. | 7.3 | T | PLANNED |
-| DATA-23 | P2b | Record lineage at transitions, not a full duplicate at every stage. | 7.2 | T | PLANNED |
+| DATA-23 | P2b | Record lineage at transitions, not a full duplicate at every stage. | 7.2 | T | IMPLEMENTED |
 | DATA-24 | P1+ | Keep authoritative state separate from derived indexes | 7.2, 7.3 | T | IMPLEMENTED |
 | DATA-25 | P4 | Maintain a derived-copy inventory | 7.3 | T | PLANNED |
 | DATA-26 | P4 | Backup expiry is part of deletion completion semantics. | 7.4 | T | PLANNED |
@@ -1101,7 +1101,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-37 | P4 | Prefer one transactional write plus an outbox over dual writes. | 11.3, 11.4 | T | PLANNED |
 | DATA-38 | P4 | Version event/schema contracts and test backward/forward compatibility before | 11.6 | T | PLANNED |
 | DATA-39 | P1+ | Never infer legal effect from fetch time. | 6.1 | T | IMPLEMENTED |
-| DATA-40 | P2b | Reprocessing is keyed by immutable input hash plus parser/schema/engine version; | 6.5 | T | PLANNED |
+| DATA-40 | P2b | Reprocessing is keyed by immutable input hash plus parser/schema/engine version; | 6.5 | T | IMPLEMENTED |
 | DATA-41 | P1+ | Partition and index for observed access paths | 10.1 | T | IMPLEMENTED |
 | DATA-42 | P5 | Verify derived state against its authoritative inputs and expose freshness, | 7.3 | T | PLANNED |
 | DATA-43 | P5 | Define recovery objectives, failure assumptions, and restore/replay tests | 13 | T | PLANNED |
@@ -1120,7 +1120,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ARCH-07 | P1 | Split `comply-adapters` only when a measured dependency, | 5.1 | A:ADR-002 | IMPLEMENTED |
 | ARCH-08 | P1+ | Prefer the smallest design that fully satisfies the vertical slice. | 16 | P | IMPLEMENTED |
 | ARCH-09 | P1 | Do not add GKE, Kubernetes, Redis, a vector database | 16 | A:ADR-007 | IMPLEMENTED |
-| ARCH-10 | P2b | Use source-specific adapters, not one universal legal parser. | 8.4 | T | PLANNED |
+| ARCH-10 | P2b | Use source-specific adapters, not one universal legal parser. | 8.4 | T | IMPLEMENTED |
 | ARCH-11 | P2a | Prefer official APIs/structured artifacts to HTML crawling. | 8.1 | C | IMPLEMENTED |
 | ARCH-12 | P2a | Treat Scheduler and Pub/Sub as at-least-once; use idempotency | 13 | T | IMPLEMENTED |
 | ARCH-13 | P3 | Use a deterministic state machine to invoke agents. | 9.4 | T | PLANNED |
@@ -1173,11 +1173,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ING-11 | P2a | Compute SHA-256 while streaming. | 8.2 | T | IMPLEMENTED |
 | ING-12 | P2a | If the content hash is unchanged, record a successful no-change check and stop. | 8.2 | T | IMPLEMENTED |
 | ING-13 | P2a | Write the artifact to a content-addressed GCS key with `ifGenerationMatch=0`. | 8.2 | T | IMPLEMENTED |
-| ING-14 | P2b | Persist a retrieval manifest and enqueue/execute deterministic normalization. | 8.2 | T | PLANNED |
+| ING-14 | P2b | Persist a retrieval manifest and enqueue/execute deterministic normalization. | 8.2 | T | IMPLEMENTED |
 | ING-15 | P2a | The hash, not retrieval time, is the immutable identity. | 8.2 | T | IMPLEMENTED |
 | ING-16 | P2a | source URI + ETag/Last-Modified | 13 | T | IMPLEMENTED |
 | ING-17 | P2a | Never store identical content twice | 13 | T | IMPLEMENTED |
-| ING-18 | P2b | content hash + parser version + canonical schema version | 6.5, 13 | T | PLANNED |
+| ING-18 | P2b | content hash + parser version + canonical schema version | 6.5, 13 | T | IMPLEMENTED |
 | ING-19 | P3 | Immutable; atomic current-version pointer | 9.3 | T | PLANNED |
 | ING-20 | P4 | Reuse citations and retrieval payloads | 7.3, 13 | T | PLANNED |
 | ING-21 | P4 | tenant + context hash + scope hash + options + catalog/ruleset versions | 11.3 | T | PLANNED |
@@ -1188,16 +1188,16 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| NORM-01 | P2b | Minimum record types: | 6.2 | T | PLANNED |
-| NORM-02 | P2b | Unknown is represented explicitly; it is never replaced with retrieval time. | 6.1 | T | PLANNED |
-| NORM-03 | P2b | Draft/review/publication status belongs to workflow/version records | 6.3 | T | PLANNED |
-| NORM-04 | P2b | Validate source JSON against the pinned OSCAL schema/version. | 8.4 | T | PLANNED |
-| NORM-05 | P2b | Preserve stable NIST identifiers, parameters, related controls, parts, prose structure, and source metadata. | 8.4 | T | PLANNED |
-| NORM-06 | P2b | Do not flatten all control prose into one string. | 8.4 | T | PLANNED |
-| NORM-07 | P2b | Parse XML with DTD and external-entity processing disabled. | 8.4 | T | PLANNED |
-| NORM-08 | P2b | Preserve Title/Part/Subpart/Section/paragraph hierarchy and exact locators. | 8.4 | T | PLANNED |
-| NORM-09 | P2b | Separate definitions, applicability language, requirements, exceptions, and notes. | 8.4 | T | PLANNED |
-| NORM-10 | P2b | Record source/current/as-of dates and never claim the eCFR editorial compilation is the official legal edition. | 8.4 | T | PLANNED |
+| NORM-01 | P2b | Minimum record types: | 6.2 | T | IMPLEMENTED |
+| NORM-02 | P2b | Unknown is represented explicitly; it is never replaced with retrieval time. | 6.1 | T | IMPLEMENTED |
+| NORM-03 | P2b | Draft/review/publication status belongs to workflow/version records | 6.3 | T | IMPLEMENTED |
+| NORM-04 | P2b | Validate source JSON against the pinned OSCAL schema/version. | 8.4 | T | IMPLEMENTED |
+| NORM-05 | P2b | Preserve stable NIST identifiers, parameters, related controls, parts, prose structure, and source metadata. | 8.4 | T | IMPLEMENTED |
+| NORM-06 | P2b | Do not flatten all control prose into one string. | 8.4 | T | IMPLEMENTED |
+| NORM-07 | P2b | Parse XML with DTD and external-entity processing disabled. | 8.4 | T | IMPLEMENTED |
+| NORM-08 | P2b | Preserve Title/Part/Subpart/Section/paragraph hierarchy and exact locators. | 8.4 | T | IMPLEMENTED |
+| NORM-09 | P2b | Separate definitions, applicability language, requirements, exceptions, and notes. | 8.4 | T | IMPLEMENTED |
+| NORM-10 | P2b | Record source/current/as-of dates and never claim the eCFR editorial compilation is the official legal edition. | 8.4 | T | IMPLEMENTED |
 | NORM-11 | P3 | Vertex AI may receive a normalized excerpt and return JSON conforming to a strict schema | 9.4 | T | PLANNED |
 | NORM-12 | P3 | AI output is always `DRAFT_AI_PROPOSED`. | 6.3, 9.4 | T | PLANNED |
 | NORM-13 | P3 | It cannot set `PUBLISHED`, change a current-version pointer, or write directly to production rule tables. | 9.4 | T | PLANNED |
@@ -1213,7 +1213,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
 | AGT-01 | P3 | custom deterministic workflow containing | 9.4 | A:ADR-009 | PLANNED |
-| AGT-02 | P2b | Fetch, hash, parse, validate, publish, and scan have known transitions | 8.2, 9.3, 11.5 | T | PLANNED |
+| AGT-02 | P2b | Fetch, hash, parse, validate, publish, and scan have known transitions | 8.2, 9.3, 11.5 | T | IMPLEMENTED |
 | AGT-03 | P3 | Agents may read approved evidence/context through typed read-only tools | 9.4 | T | PLANNED |
 | AGT-04 | P3 | Separates candidate rule extraction from independent validation | 9.4 | T | PLANNED |
 | AGT-05 | P3 | Legal/compliance rule publication is consequential | 9.2 | T | PLANNED |
@@ -1305,7 +1305,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SEC-14 | P2a | Disable automatic credential forwarding. | 8.3 | T | IMPLEMENTED |
 | SEC-15 | P2a | Apply response byte, decompression, MIME, redirect, and timeout limits. | 8.3 | T | IMPLEMENTED |
 | SEC-16 | P2a | Never render or execute downloaded HTML/JavaScript. | 8.3 | T | IMPLEMENTED |
-| SEC-17 | P2b | Harden XML parsers against XXE and entity expansion. | 8.4 | T | PLANNED |
+| SEC-17 | P2b | Harden XML parsers against XXE and entity expansion. | 8.4 | T | IMPLEMENTED |
 | SEC-18 | P1 | Remove and rotate the exposed credential candidate before implementation. | 2, 16 | T | IMPLEMENTED |
 | SEC-19 | P1 | Add secret scanning and dependency scanning to CI. | 15.3 | C | IMPLEMENTED |
 | SEC-20 | P1 | Use Workload Identity Federation for GitHub Actions. | 15.1 | C | IMPLEMENTED |
@@ -1322,7 +1322,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | REL-04 | P2a | Respect upstream `Retry-After`. | 8.3 | T | IMPLEMENTED |
 | REL-05 | P2a | Retry only classified transient failures. | 8.3, 13 | T | IMPLEMENTED |
 | REL-06 | P4 | Send poison scan commands to a dead-letter topic and expose a controlled replay command. | 11.4 | T | PLANNED |
-| REL-07 | P2b | Checkpoint ingestion by source/content hash/parser version. | 8.2 | T | PLANNED |
+| REL-07 | P2b | Checkpoint ingestion by source/content hash/parser version. | 8.2 | T | IMPLEMENTED |
 | REL-08 | P2a | Preserve raw input and write outputs separately. | 8.2 | T | IMPLEMENTED |
 | REL-09 | P1 | Limit scan-worker Cloud Run instances so maximum Hikari connections remain below Cloud SQL capacity. | 13 | C | IMPLEMENTED |
 | REL-10 | P4 | Start with one scan per worker request and bounded internal parallelism. | 11.5 | T | PLANNED |
@@ -1340,7 +1340,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-04 | P2a | source check success/failure/no-change counts; | 14 | T | IMPLEMENTED |
 | OBS-05 | P2a | source freshness and time since last successful check; | 14 | T | IMPLEMENTED |
 | OBS-06 | P2a | fetch bytes, latency, retry and rate-limit counts; | 14 | T | IMPLEMENTED |
-| OBS-07 | P2b | normalization validation failures and record counts; | 14 | T | PLANNED |
+| OBS-07 | P2b | normalization validation failures and record counts; | 14 | T | IMPLEMENTED |
 | OBS-08 | P3 | draft age and publication lag; | 14 | T | PLANNED |
 | OBS-09 | P4 | scan acceptance/rejection/deduplication counts; | 14 | T | PLANNED |
 | OBS-10 | P4 | active scans per tenant and globally; | 14 | T | PLANNED |
@@ -1362,18 +1362,18 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-26 | P3 | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | PLANNED |
 | OBS-27 | P3 | Log every agent trust boundary without logging secrets | 14 | T | PLANNED |
 | OBS-28 | P2a | (session decision) | 14 | T | IMPLEMENTED |
-| OBS-29 | P2b | (session decision) | 14 | T | PLANNED |
+| OBS-29 | P2b | (session decision) | 14 | T | IMPLEMENTED |
 
 ### A.17 Testing (source §15 + prompt test requirements)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
 | TEST-01 | P1+ | Unit tests for canonicalization, hashing, predicate evaluation, state transitions, and tenant guards. | 15.2 | T | IMPLEMENTED |
-| TEST-02 | P2b | Golden-file parser tests using pinned NIST/eCFR fixtures. | 8.4, 15.2 | T | PLANNED |
+| TEST-02 | P2b | Golden-file parser tests using pinned NIST/eCFR fixtures. | 8.4, 15.2 | T | IMPLEMENTED |
 | TEST-03 | P4 | Property tests for predicate AST evaluation and canonical scan fingerprint stability. | 6.4, 15.2 | T | PLANNED |
 | TEST-04 | P1+ | Integration tests with PostgreSQL/Testcontainers, GCS/Pub/Sub emulators or interfaces, and WireMock upstreams. | 15.2 | T | IMPLEMENTED |
-| TEST-05 | P2b | Contract tests for source adapters and REST/OpenAPI. | 15.2 | T | PLANNED |
-| TEST-06 | P2b | Security tests for SSRF redirects, private IPs, decompression bombs, XXE, oversized inputs, and cross-tenant access. | 12, 15.2 | T | PLANNED |
+| TEST-05 | P2b | Contract tests for source adapters and REST/OpenAPI. | 15.2 | T | IMPLEMENTED |
+| TEST-06 | P2b | Security tests for SSRF redirects, private IPs, decompression bombs, XXE, oversized inputs, and cross-tenant access. | 12, 15.2 | T | IMPLEMENTED |
 | TEST-07 | P4 | Idempotency tests for repeated Scheduler, Pub/Sub, publication, and scan requests. | 13, 15.2 | T | PLANNED |
 | TEST-08 | P4 | Failure-injection tests for timeouts, 429/5xx, database interruption, duplicate messages, and model invalid JSON. | 15.2 | T | PLANNED |
 | TEST-09 | P4 | One full vertical-slice E2E test | 15.2 | T | PLANNED |
@@ -1382,8 +1382,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TEST-12 | P4 | Schema/event compatibility tests plus mixed-version producer/consumer rollout tests. | 11.6 | T | PLANNED |
 | TEST-13 | P4 | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | PLANNED |
 | TEST-14 | P4 | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | PLANNED |
-| TEST-15 | P2b | Temporal tests distinguishing source effective/publication time from retrieval and processing time. | 6.1 | T | PLANNED |
+| TEST-15 | P2b | Temporal tests distinguishing source effective/publication time from retrieval and processing time. | 6.1 | T | IMPLEMENTED |
 | TEST-16 | P2a | WireMock upstream tests; never depend on live authority availability. | 15.2 | T | IMPLEMENTED |
+| TEST-17 | P3 | (session decision) | 15.2 | T | PLANNED |
 
 ### A.18 AI evaluation (source §15)
 
@@ -1429,7 +1430,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-01 | P2a | NIST and HIPAA source checks are allow-listed, conditional, rate-limited, and idempotent. | 8 | T | IMPLEMENTED |
 | AC-02 | P2a | changed raw artifacts and manifests are immutable and content-addressed. | 8.2 | T | IMPLEMENTED |
 | AC-03 | P5 | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | PLANNED |
-| AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | PLANNED |
+| AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | IMPLEMENTED |
 | AC-05 | P3 | no AI proposal can become published without a recorded human approval. | 9.4 | T | PLANNED |
 | AC-06 | P3 | publication creates immutable catalog/ruleset versions atomically. | 9.3 | T | PLANNED |
 | AC-07 | P4 | a tenant-scoped operating context and assessment scope can create an asynchronous scan. | 11.3 | T | PLANNED |
@@ -1459,11 +1460,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | INV-08 | P4 | Every applicability result contains a deterministic evaluation trace and evidence locators. | 6.4, 11.5 | T | PLANNED |
 | INV-09 | P4 | Missing facts yield REQUIRES_MORE_INFORMATION or POTENTIALLY_APPLICABLE, never an invented answer. | 6.4 | T | PLANNED |
 | INV-10 | P4 | An AI explanation cannot modify the deterministic result. | 9.5 | T | PLANNED |
-| INV-11 | P2b | Reprocessing identical content with the same parser/schema version is idempotent. | 8.2 | T | PLANNED |
-| INV-12 | P2b | Reprocessing with a new parser/schema/engine version writes new derived outputs and never rewrites published history. | 6.5 | T | PLANNED |
+| INV-11 | P2b | Reprocessing identical content with the same parser/schema version is idempotent. | 8.2 | T | IMPLEMENTED |
+| INV-12 | P2b | Reprocessing with a new parser/schema/engine version writes new derived outputs and never rewrites published history. | 6.5 | T | IMPLEMENTED |
 | INV-13 | P4 | Derived state is rebuildable and reconcilable from its authoritative input versions. | 7.3 | T | PLANNED |
 | INV-14 | P4 | legal hold blocks disposition without changing the source record. | 7.4 | T | PLANNED |
-| INV-15 | P2b | Unknown source effective/publication time remains unknown and is never replaced by retrieval time. | 6.1 | T | PLANNED |
+| INV-15 | P2b | Unknown source effective/publication time remains unknown and is never replaced by retrieval time. | 6.1 | T | IMPLEMENTED |
 | INV-16 | P4 | Repeated scan commands and Scheduler/Pub/Sub deliveries are safe. | 11.5, 13 | T | PLANNED |
 | INV-17 | P3 | Agents never possess publication credentials or arbitrary database/network access. | 9.4 | T | PLANNED |
 | INV-18 | P3 | Every tool call is authorized, schema-validated, bounded, and auditable. | 9.4 | T | PLANNED |
