@@ -1,4 +1,4 @@
-# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29
+# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07
 spring:
   application:
     name: comply-api
@@ -48,6 +48,12 @@ comply:
   http:
     max-body-bytes: 65536
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
+  operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
+  publisher-pool-size: 2
+  publisher-db:
+    url: ${COMPLY_PUBLISHER_DB_URL:}
+    user: ${COMPLY_PUBLISHER_DB_USER:}
+    password: ${COMPLY_PUBLISHER_DB_PASSWORD:}
   observability:
     metrics:
       # OBS-29: otlp | prometheus | none. Deployed services set COMPLY_METRICS_EXPORT=otlp.

@@ -30,11 +30,20 @@ public final class TenantRefHasher {
 
     /** HMACs the raw UUID text via value(); TenantId.toString() is redacted and must never be used here. */
     public String refFor(TenantId tenantId) {
+        return hmac("tr_", tenantId.value().toString());
+    }
+
+    /** Subject refs are logged only as this keyed hash (OBS-03); same key as tenant refs, different prefix. */
+    public String refForSubject(String subjectRef) {
+        return hmac("sr_", subjectRef);
+    }
+
+    private String hmac(String prefix, String value) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(key);
-            byte[] digest = mac.doFinal(tenantId.value().toString().getBytes(StandardCharsets.UTF_8));
-            return "tr_" + HexFormat.of().formatHex(digest, 0, 16);
+            byte[] digest = mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
+            return prefix + HexFormat.of().formatHex(digest, 0, 16);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HmacSHA256 unavailable", e);
         }

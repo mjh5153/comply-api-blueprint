@@ -70,6 +70,7 @@ class InfraPolicyTest {
         String env = env(envName);
         int apiInstances = intSetting(env, "api_max_instances");
         return apiInstances * poolSize("comply-api")
+                + apiInstances * publisherPoolSize()
                 + intSetting(env, "scan_worker_max_instances") * poolSize("comply-scan-worker")
                 + INGESTION_PARALLELISM * poolSize("comply-ingestion")
                 + FLYWAY_CONNECTIONS_PER_API_INSTANCE * apiInstances
@@ -91,6 +92,14 @@ class InfraPolicyTest {
                 .resolve(runtime).resolve("src/main/resources/application.yaml"));
         Matcher m = Pattern.compile("(?m)^\\s*maximum-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
         assertThat(m.find()).as("%s maximum-pool-size", runtime).isTrue();
+        return Integer.parseInt(m.group(1));
+    }
+
+    static int publisherPoolSize() throws IOException {
+        String yaml = Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-api").resolve("src/main/resources/application.yaml"));
+        Matcher m = Pattern.compile("(?m)^\\s*publisher-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
+        assertThat(m.find()).as("comply-api publisher-pool-size").isTrue();
         return Integer.parseInt(m.group(1));
     }
 

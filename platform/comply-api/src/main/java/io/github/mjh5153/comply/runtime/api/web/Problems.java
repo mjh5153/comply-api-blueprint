@@ -11,14 +11,18 @@ public final class Problems {
     private Problems() {
     }
 
-    public static void write(HttpServletResponse response, ObjectMapper mapper, int status, String type, String title)
-            throws IOException {
+    public static Map<String, Object> body(int status, String type, String title) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", "urn:comply:problem:" + type);
         body.put("title", title);
         body.put("status", status);
+        return body;
+    }
+
+    public static void write(HttpServletResponse response, ObjectMapper mapper, int status, String type, String title)
+            throws IOException {
         response.setStatus(status);
         response.setContentType("application/problem+json");
-        mapper.writeValue(response.getOutputStream(), body);
+        mapper.writeValue(response.getOutputStream(), body(status, type, title));
     }
 }

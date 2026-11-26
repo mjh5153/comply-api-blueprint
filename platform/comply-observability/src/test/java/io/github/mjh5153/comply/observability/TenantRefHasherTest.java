@@ -44,4 +44,17 @@ class TenantRefHasherTest {
         assertThatThrownBy(() -> TenantRefHasher.fromConfiguredKey(""))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @Tag("OBS-03")
+    void OBS03_subjectRefsAreKeyedSrPrefixedAndDistinctFromTenantRefs() throws Exception {
+        String key = "0123456789abcdef0123456789abcdef";
+        TenantRefHasher hasher = TenantRefHasher.fromConfiguredKey(key);
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String expected = "sr_" + HexFormat.of().formatHex(mac.doFinal("alice".getBytes(StandardCharsets.UTF_8)), 0, 16);
+
+        assertThat(hasher.refForSubject("alice")).isEqualTo(expected).matches("sr_[0-9a-f]{32}");
+        assertThat(hasher.refForSubject("bob")).isNotEqualTo(expected);
+    }
 }
