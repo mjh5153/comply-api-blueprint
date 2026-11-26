@@ -5,7 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.mjh5153.comply.Implements;
 import java.util.Optional;
 import javax.sql.DataSource;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
  * The publisher role's own small pool, with its own credentials (AGT-29). Not a DataSource bean: a second DataSource
@@ -14,11 +14,11 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 @Implements({"AGT-29"})
 public final class PublisherPool implements AutoCloseable {
     private final HikariDataSource dataSource;
-    private final DataSourceTransactionManager transactionManager;
+    private final JdbcTransactionManager transactionManager;
 
     private PublisherPool(HikariDataSource dataSource) {
         this.dataSource = dataSource;
-        this.transactionManager = dataSource == null ? null : new DataSourceTransactionManager(dataSource);
+        this.transactionManager = dataSource == null ? null : new JdbcTransactionManager(dataSource);
     }
 
     public static PublisherPool configured(String url, String user, String password, int maximumPoolSize) {
@@ -43,7 +43,7 @@ public final class PublisherPool implements AutoCloseable {
         return Optional.ofNullable(dataSource);
     }
 
-    DataSourceTransactionManager transactionManager() {
+    JdbcTransactionManager transactionManager() {
         return transactionManager;
     }
 

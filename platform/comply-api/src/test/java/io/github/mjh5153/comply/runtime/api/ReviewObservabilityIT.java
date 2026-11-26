@@ -113,8 +113,9 @@ class ReviewObservabilityIT {
     void OBS08_draftAgeAndPublicationLagGaugesAndOneReviewActionLogPerAction(CapturedOutput output) throws Exception {
         String reviewer = TestTenantAuthenticator.tokenFor(OPERATOR, "obs-reviewer-secret-subject", "CATALOG_REVIEWER");
         String publisher = TestTenantAuthenticator.tokenFor(OPERATOR, "obs-publisher", "CATALOG_PUBLISHER");
-        UUID waiting = SEEDS.nistDraft().draftId();
-        UUID draft = SEEDS.nistDraft().draftId();
+        // Test-only seeds: the waiting draft is one hour old and the draft to publish is two hours old.
+        UUID waiting = SEEDS.nistDraftCreatedSecondsAgo(3600).draftId();
+        UUID draft = SEEDS.nistDraftCreatedSecondsAgo(7200).draftId();
         int from = output.getOut().length();
         Probe.REVIEW_SPANS.clear();
 
@@ -136,8 +137,9 @@ class ReviewObservabilityIT {
 
         gauges.refresh();
         Gauge age = meters.get("comply.review.draft.age").tag("status", "draft_parsed").gauge();
-        assertThat(age.value()).isGreaterThanOrEqualTo(0.0);
-        assertThat(meters.get("comply.review.publication.lag").gauge().value()).isGreaterThanOrEqualTo(0.0);
+        assertThat(age.value()).isGreaterThan(0.0).isBetween(3000.0, 7200.0);
+        assertThat(meters.get("comply.review.publication.lag").gauge().value()).isGreaterThan(0.0)
+                .isBetween(6000.0, 8000.0);
         assertThat(meters.find("comply.review.draft.age").gauges()).extracting(g -> g.getId().getTag("status"))
                 .containsExactlyInAnyOrder("draft_parsed", "validated", "human_approved");
         assertThat(waiting).isNotNull();

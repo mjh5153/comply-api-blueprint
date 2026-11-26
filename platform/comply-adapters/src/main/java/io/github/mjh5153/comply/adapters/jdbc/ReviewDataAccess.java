@@ -19,6 +19,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 
 /** SQL and error translation shared by the reviewer repository (API pool) and the publication transaction (publisher pool). */
 @Implements({"FR-07", "DATA-18", "AC-06"})
@@ -69,13 +70,15 @@ final class ReviewDataAccess {
 
     /**
      * A database that cannot be reached is UNAVAILABLE (503); a serialization failure, deadlock or unique violation is
-     * the given conflict (409). Anything else, a ReviewException included, passes through unchanged.
+     * the given conflict (409), also when it surfaces at commit inside a TransactionSystemException.
+     * Anything else, a ReviewException included, passes through unchanged.
      */
     static RuntimeException translate(RuntimeException e, ReviewErrorCode conflict) {
         if (e instanceof CannotGetJdbcConnectionException || e instanceof CannotCreateTransactionException) {
             return new ReviewException(ReviewErrorCode.UNAVAILABLE, e);
         }
-        if (!(e instanceof DataAccessException)) {
+        // A commit-time failure that the transaction manager did not translate arrives as a TransactionSystemException.
+        if (!(e instanceof DataAccessException) && !(e instanceof TransactionSystemException)) {
             return e;
         }
         String state = sqlState(e);

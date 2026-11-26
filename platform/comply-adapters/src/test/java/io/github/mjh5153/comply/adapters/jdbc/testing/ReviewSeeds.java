@@ -28,16 +28,21 @@ public final class ReviewSeeds {
     }
 
     public Seeded nistDraft() {
-        return seed("SUCCEEDED", CONTROL_BODY);
+        return seed("SUCCEEDED", CONTROL_BODY, 0);
+    }
+
+    /** A draft whose created_at lies the given number of seconds in the past (created_at is immutable once inserted). */
+    public Seeded nistDraftCreatedSecondsAgo(long seconds) {
+        return seed("SUCCEEDED", CONTROL_BODY, seconds);
     }
 
     public Seeded nistDraftWithInvalidUnit() {
-        return seed("SUCCEEDED", INVALID_CONTROL_BODY);
+        return seed("SUCCEEDED", INVALID_CONTROL_BODY, 0);
     }
 
     /** A draft over a FAILED run: impossible through ingestion, so it exercises RUN_NOT_SUCCEEDED. */
     public Seeded failedRunDraft() {
-        return seed("FAILED", null);
+        return seed("FAILED", null, 0);
     }
 
     /** Moves a draft to HUMAN_APPROVED as if the reviewer had validated and approved it. */
@@ -59,7 +64,7 @@ public final class ReviewSeeds {
         return db.admin().sql("select count(*) from comply." + table).query(Long.class).single();
     }
 
-    private Seeded seed(String status, String controlBody) {
+    private Seeded seed(String status, String controlBody, long ageSeconds) {
         UUID run = UUID.randomUUID();
         UUID draft = UUID.randomUUID();
         boolean succeeded = status.equals("SUCCEEDED");
@@ -75,8 +80,8 @@ public final class ReviewSeeds {
             unit(run, "nist:catalog", null, "PART", CATALOG_BODY);
             unit(run, "nist:ac-1", "nist:catalog", "CONTROL", controlBody);
         }
-        db.admin().sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) values (:d, :r, 'DRAFT_PARSED', 0, now())")
-                .param("d", draft).param("r", run).update();
+        db.admin().sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) values (:d, :r, 'DRAFT_PARSED', 0, now() - make_interval(secs => :age))")
+                .param("d", draft).param("r", run).param("age", ageSeconds).update();
         return new Seeded(draft, run);
     }
 

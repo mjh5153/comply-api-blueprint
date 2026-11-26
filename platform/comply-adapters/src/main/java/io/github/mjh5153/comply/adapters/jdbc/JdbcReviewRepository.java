@@ -33,7 +33,7 @@ import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -48,31 +48,40 @@ public final class JdbcReviewRepository implements DraftRepository, ReviewDecisi
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
+    private final TransactionTemplate readOnly;
     private final UnitSchemaCheck schema;
 
     public JdbcReviewRepository(DataSource dataSource, UnitSchemaCheck schema) {
         this.jdbc = JdbcClient.create(dataSource);
-        this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        JdbcTransactionManager manager = new JdbcTransactionManager(dataSource);
+        this.transactions = new TransactionTemplate(manager);
+        this.readOnly = new TransactionTemplate(manager);
+        this.readOnly.setReadOnly(true);
         this.schema = schema;
     }
 
     @Override
     public Optional<DraftSnapshot> snapshot(UUID draftId) {
-        return guarded(() -> jdbc.sql("""
-                        select d.draft_id, d.state, d.version, d.created_at, r.run_id, r.source_id, r.request_key,
-                            r.content_hash, r.parser_id, r.status, r.unit_count
-                        from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
-                        where d.draft_id = :id""")
-                .param("id", draftId)
-                .query((rs, n) -> {
-                    MemberRun run = ReviewDataAccess.memberRun(rs);
-                    Optional<ParserId> parser = ParserId.fromWire(rs.getString("parser_id"));
-                    return new DraftSnapshot(draftId, DraftState.valueOf(rs.getString("state")), rs.getLong("version"),
-                            new RecordedInstant(rs.getObject("created_at", OffsetDateTime.class).toInstant()), run,
-                            rs.getString("status").equals("SUCCEEDED"), rs.getInt("unit_count"),
-                            units(run.runId(), parser));
-                })
-                .optional());
+        // One read-only transaction: the draft row and its units use a single connection and one consistent view.
+        return guarded(() -> readOnly.execute(status -> {
+            Optional<DraftRow> row = jdbc.sql("""
+                            select d.draft_id, d.state, d.version, d.created_at, r.run_id, r.source_id, r.request_key,
+                                r.content_hash, r.parser_id, r.status, r.unit_count
+                            from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
+                            where d.draft_id = :id""")
+                    .param("id", draftId)
+                    .query((rs, n) -> new DraftRow(DraftState.valueOf(rs.getString("state")), rs.getLong("version"),
+                            new RecordedInstant(rs.getObject("created_at", OffsetDateTime.class).toInstant()),
+                            ReviewDataAccess.memberRun(rs), ParserId.fromWire(rs.getString("parser_id")),
+                            rs.getString("status").equals("SUCCEEDED"), rs.getInt("unit_count")))
+                    .optional();
+            return row.map(r -> new DraftSnapshot(draftId, r.state(), r.version(), r.createdAt(), r.run(),
+                    r.succeeded(), r.unitCount(), units(r.run().runId(), r.parser())));
+        }));
+    }
+
+    private record DraftRow(DraftState state, long version, RecordedInstant createdAt, MemberRun run,
+                            Optional<ParserId> parser, boolean succeeded, int unitCount) {
     }
 
     private List<UnitCheck> units(UUID runId, Optional<ParserId> parser) {
