@@ -1,0 +1,78 @@
+# implements: TEST-17, SCAN-07, FR-13
+openapi: 3.1.0
+info:
+  title: Comply admin catalog review
+  version: "1"
+paths:
+  /v1/admin/catalog-drafts/{draftId}/validate:
+    post:
+      operationId: validateDraft
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses: &actionResponses
+        "200": {description: Action recorded, content: {application/json: {schema: {$ref: '#/components/schemas/ReviewResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}/approve:
+    post:
+      operationId: approveDraft
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses: *actionResponses
+  /v1/admin/catalog-drafts/{draftId}/reject:
+    post:
+      operationId: rejectDraft
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RejectRequest'}}}
+      responses: *actionResponses
+  /v1/admin/catalog-drafts/{draftId}/publish:
+    post:
+      operationId: publishDraft
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses: *actionResponses
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  parameters:
+    draftId: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  schemas:
+    RejectRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {enum: [SOURCE_DEFECT, PARSER_DEFECT, SUPERSEDED_BY_NEWER_DRAFT, OUT_OF_SCOPE, OTHER]}
+    ReviewResponse:
+      type: object
+      additionalProperties: false
+      required: [draftId, state, version, outcome, findings]
+      properties:
+        draftId: {type: string, format: uuid}
+        state: {enum: [DRAFT_PARSED, DRAFT_AI_PROPOSED, VALIDATED, HUMAN_APPROVED, PUBLISHED, SUPERSEDED, WITHDRAWN, REJECTED]}
+        version: {type: integer, minimum: 0}
+        outcome: {enum: [SUCCEEDED, FAILED]}
+        findings:
+          type: array
+          items: {enum: [RUN_NOT_SUCCEEDED, UNIT_SCHEMA_INVALID, LOCATOR_MISSING, DUPLICATE_CITATION, CURRENT_CONFLICT]}
+        catalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
+        rulesetVersionId: {type: string, pattern: '^ruleset_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
+        acknowledgment: {const: PUBLISHED_COMMITTED}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, pattern: '^urn:comply:problem:[a-z-]+$'}
+        title: {type: string}
+        status: {type: integer}
+        code:
+          enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
+                 ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE]
+security: [{bearer: []}]
