@@ -1,0 +1,43 @@
+package io.github.mjh5153.comply.review.domain;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/** The one general review record (DATA-18). Insert-only. */
+@Implements({"DATA-18", "FR-07", "AGT-05"})
+public record ReviewDecision(UUID decisionId, UUID draftId, ReviewAction action, ReviewOutcome outcome, String subjectRef,
+                             ReviewRole role, RecordedInstant decidedAt, RejectReason reason, List<FindingCode> findings) {
+    public ReviewDecision {
+        Objects.requireNonNull(decisionId, "decisionId");
+        Objects.requireNonNull(draftId, "draftId");
+        Objects.requireNonNull(action, "action");
+        Objects.requireNonNull(outcome, "outcome");
+        Objects.requireNonNull(role, "role");
+        Objects.requireNonNull(decidedAt, "decidedAt");
+        findings = List.copyOf(findings);
+        if (subjectRef == null || subjectRef.isBlank() || subjectRef.length() > 200) {
+            throw new IllegalArgumentException("subjectRef must be 1..200 characters");
+        }
+        if (role != action.requiredRole()) {
+            throw new IllegalArgumentException("role does not match the action");
+        }
+        if ((action == ReviewAction.REJECT) != (reason != null)) {
+            throw new IllegalArgumentException("a reason is required for REJECT and only for REJECT");
+        }
+        if (outcome == ReviewOutcome.FAILED && action != ReviewAction.VALIDATE) {
+            throw new IllegalArgumentException("only VALIDATE can fail");
+        }
+        if ((outcome == ReviewOutcome.FAILED) != !findings.isEmpty()) {
+            throw new IllegalArgumentException("findings are required for a failed VALIDATE and only then");
+        }
+    }
+
+    /** Never prints the subject reference (OBS-03). */
+    @Override
+    public String toString() {
+        return "ReviewDecision[decisionId=" + decisionId + ", action=" + action + ", outcome=" + outcome + "]";
+    }
+}

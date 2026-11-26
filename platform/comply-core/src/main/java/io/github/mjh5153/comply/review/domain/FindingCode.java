@@ -1,0 +1,13 @@
+package io.github.mjh5153.comply.review.domain;
+
+import io.github.mjh5153.comply.Implements;
+
+/** Fixed validation finding codes (spec §5), in the order the validator reports them. Never document text. */
+@Implements({"NORM-16", "OBS-03"})
+public enum FindingCode {
+    RUN_NOT_SUCCEEDED,
+    UNIT_SCHEMA_INVALID,
+    LOCATOR_MISSING,
+    DUPLICATE_CITATION,
+    CURRENT_CONFLICT
+}

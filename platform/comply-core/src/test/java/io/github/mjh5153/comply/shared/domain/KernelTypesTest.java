@@ -98,7 +98,8 @@ class KernelTypesTest {
         UUID id = UUID.fromString("0b6d1c1e-8c1e-4f43-9d55-1f0d0a7f3c21");
 
         assertThat(ScanId.of(id.toString()).value()).isEqualTo(id);
-        assertThat(CatalogVersionId.random().value()).isNotNull();
+        assertThat(CatalogVersionId.of("catalog_2026_11_26_1").value()).isEqualTo("catalog_2026_11_26_1");
+        assertThatThrownBy(() -> CatalogVersionId.of("catalog_2026_11_26_0")).isInstanceOf(IllegalArgumentException.class);
         assertThat(SourceId.of("nist-sp-800-53-r5").value()).isEqualTo("nist-sp-800-53-r5");
         assertThatThrownBy(() -> SourceId.of("../etc")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> TenantId.of("not-a-uuid")).isInstanceOf(IllegalArgumentException.class);
