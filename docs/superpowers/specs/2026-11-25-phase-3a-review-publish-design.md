@@ -1,7 +1,7 @@
 # Phase 3a — Review and Publish: Design Specification
 
 - Date: 2026-11-25
-- Status: Draft for Gate A (design approved in conversation, human, 2026-11-25, "Approve")
+- Status: Approved at Gate A (human, 2026-11-26, "Approve"; design approved 2026-11-25)
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
   (the umbrella spec). This spec narrows it for slice P3a and does not override it. Where
   the two disagree, the umbrella spec governs and this spec is corrected.
