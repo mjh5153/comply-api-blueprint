@@ -10,7 +10,7 @@
 
 **Specs:** `docs/superpowers/specs/2026-11-25-phase-3a-review-publish-design.md` (P3a, Gate A approved 2026-11-26), governed by `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (umbrella). Where they disagree, the umbrella governs.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-11-26, "approve gate b, subagent-driven"; decisions 1–7 approved as written).
 
 ## Global Constraints
 
