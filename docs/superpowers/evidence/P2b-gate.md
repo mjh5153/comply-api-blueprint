@@ -95,3 +95,8 @@ NOT RUN. The human deferred the gitleaks scan for Phase 2b on 2026-11-25 (decisi
 - The three deviations marked PENDING in `P1-gate.md`.
 - The `source_check` purpose-register disposition (P2a Task 8, PENDING).
 - Secret scan for Phase 2b commits (SEC-19, decision 41).
+
+## PROC-08: Phase 2b approval
+- Approved by the human on 2026-11-25 at commit 26eb0e5, in these words: "approve phase 2b".
+- The approval does not cover the open items above. The SEC-19 secret scan (decision 41) and credential rotation (DEC-CRED) are still required before merge or first deployment.
+- No decision was given on loosening `OBS07_anExceptionFromTheWork...` (final review M-3). That assertion is unchanged.
