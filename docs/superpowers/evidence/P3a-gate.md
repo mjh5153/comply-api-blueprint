@@ -180,5 +180,7 @@ Code commit f9b393d ("Fix commit-time error translation, single-connection snaps
 - Restoring an earlier catalog version as current is P4; P3a can only publish a corrected draft.
 - Terraform is unchanged in P3a; the new secrets and the operator tenant must be provisioned at the first deployment, which needs human approval (PRE-05).
 
-## Approval
-PROC-08 human approval: pending
+## PROC-08: Phase 3a approval
+- Approved by the human on 2026-11-26 at commit a42b137, in these words: "Approve P3a".
+- The approval gave no answer to Decisions needed at the gate, items 1-3. They stay open, are not recorded as accepted, and must be answered before P3b's plan (Gate B).
+- The approval does not cover the open items above. The SEC-19 secret scan (P2b decision 41) and credential rotation (DEC-CRED) are still required before merge or first deployment.
