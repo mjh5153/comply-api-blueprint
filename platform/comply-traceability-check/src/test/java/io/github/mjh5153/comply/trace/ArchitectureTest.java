@@ -33,7 +33,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02", "SEC-09", "NG-02"})
+@Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02", "SEC-09", "NG-02",
+        "AGT-32", "INV-17", "NORM-13", "AGT-15", "AGT-25", "ARCH-16"})
 class ArchitectureTest {
 
     static final String ROOT = "io.github.mjh5153.comply";
@@ -347,6 +348,47 @@ class ArchitectureTest {
                 .as("FetchRequest still has the constructor the private-constructor rule pins")
                 .anyMatch(constructor -> parameterNames(constructor.getRawParameterTypes())
                         .equals(constructorParams));
+    }
+
+    @Test
+    @Tag("AGT-32")
+    @Tag("INV-17")
+    @Tag("NORM-13")
+    @Tag("AGT-15")
+    void AGT32_INV17_NORM13_AGT15_inferenceHasNoPathToPublicationJdbcOrThePublisherPool() {
+        noClasses().that().resideInAnyPackage(ROOT + ".inference..", ROOT + ".adapters.inference..")
+                .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".adapters.jdbc..", "java.sql..",
+                        "javax.sql..", "org.springframework.jdbc..")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".review.application.PublicationService")
+                .orShould().dependOnClassesThat()
+                .haveFullyQualifiedName(ROOT + ".review.application.port.PublicationTx")
+                .orShould().dependOnClassesThat()
+                .haveFullyQualifiedName(ROOT + ".review.application.port.PublicationRepository")
+                .check(classes);
+    }
+
+    @Test
+    @Tag("AGT-25")
+    @Tag("ARCH-16")
+    void AGT25_ARCH16_onlyTheWorkflowCallsTheModelAndTheVertexAdapterHasNoJdbc() {
+        // AgentWorkflow's own nested classes (Run, Call) make the model call, so they are part of the workflow.
+        String workflow = ROOT + ".inference.application.AgentWorkflow";
+        DescribedPredicate<JavaClass> inWorkflow = new DescribedPredicate<>("AgentWorkflow or a class nested in it") {
+            @Override
+            public boolean test(JavaClass c) {
+                return c.getName().equals(workflow) || c.getName().startsWith(workflow + "$");
+            }
+        };
+        noClasses().that(DescribedPredicate.not(inWorkflow))
+                .and().resideOutsideOfPackages(ROOT + ".adapters.vertex..", ROOT + ".inference.application.port..")
+                .and().doNotHaveFullyQualifiedName(ROOT + ".runtime.api.config.AiConfiguration")
+                .should().dependOnClassesThat()
+                .haveFullyQualifiedName(ROOT + ".inference.application.port.ModelGateway")
+                .check(classes);
+        noClasses().that().resideInAPackage(ROOT + ".adapters.vertex..")
+                .should().dependOnClassesThat().resideInAnyPackage("java.sql..", "javax.sql..",
+                        "org.springframework.jdbc..", ROOT + ".adapters.jdbc..")
+                .check(classes);
     }
 
     private static List<String> parameterNames(List<JavaClass> types) {

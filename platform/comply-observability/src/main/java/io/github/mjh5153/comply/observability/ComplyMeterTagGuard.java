@@ -11,7 +11,8 @@ import java.util.Set;
 @Implements({"OBS-29"})
 public final class ComplyMeterTagGuard implements MeterFilter {
 
-    static final Set<String> APPROVED_TAG_KEYS = Set.of("source_id", "outcome", "status", "reason", "kind", "error");
+    static final Set<String> APPROVED_TAG_KEYS = Set.of("source_id", "outcome", "status", "reason", "kind", "error",
+            "stage", "direction");
 
     @Override
     public MeterFilterReply accept(Meter.Id id) {

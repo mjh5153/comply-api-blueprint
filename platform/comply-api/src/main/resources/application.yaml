@@ -1,4 +1,4 @@
-# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07
+# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05
 spring:
   application:
     name: comply-api
@@ -50,6 +50,17 @@ comply:
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
   operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
   publisher-pool-size: 2
+  ai:
+    proposals:
+      enabled: ${COMPLY_AI_PROPOSALS_ENABLED:false}
+    vertex:
+      project: ${COMPLY_AI_VERTEX_PROJECT:}
+      location: ${COMPLY_AI_VERTEX_LOCATION:}
+      model-id: ${COMPLY_AI_VERTEX_MODEL_ID:}
+      timeout: PT30S
+    cost:
+      input-micros-per-1k: 300
+      output-micros-per-1k: 2500
   publisher-db:
     url: ${COMPLY_PUBLISHER_DB_URL:}
     user: ${COMPLY_PUBLISHER_DB_USER:}

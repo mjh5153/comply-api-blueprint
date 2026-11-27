@@ -1,4 +1,4 @@
-# implements: TEST-17, SCAN-07, FR-13
+# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05
 openapi: 3.1.0
 info:
   title: Comply admin catalog review
@@ -34,11 +34,54 @@ paths:
       operationId: publishDraft
       parameters: [{$ref: '#/components/parameters/draftId'}]
       responses: *actionResponses
+  /v1/admin/catalog-drafts/{draftId}/ai-proposals:
+    post:
+      operationId: startAiProposalRun
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses:
+        "200": {description: Run ended, content: {application/json: {schema: {$ref: '#/components/schemas/StartRunResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: listAiProposals
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses:
+        "200": {description: Proposals, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalListResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/accept:
+    post:
+      operationId: acceptAiProposal
+      parameters: [{$ref: '#/components/parameters/draftId'}, {$ref: '#/components/parameters/proposalId'}]
+      responses: &decisionResponses
+        "200": {description: Decision recorded, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalDecisionResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/reject:
+    post:
+      operationId: rejectAiProposal
+      parameters: [{$ref: '#/components/parameters/draftId'}, {$ref: '#/components/parameters/proposalId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RejectRequest'}}}
+      responses: *decisionResponses
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
   parameters:
     draftId: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+    proposalId: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
   responses:
     Problem:
       description: RFC 9457 problem
@@ -49,7 +92,8 @@ components:
       additionalProperties: false
       required: [reason]
       properties:
-        reason: {enum: [SOURCE_DEFECT, PARSER_DEFECT, SUPERSEDED_BY_NEWER_DRAFT, OUT_OF_SCOPE, OTHER]}
+        reason: {enum: [SOURCE_DEFECT, PARSER_DEFECT, SUPERSEDED_BY_NEWER_DRAFT, OUT_OF_SCOPE, OTHER, NOT_ENTAILED,
+                CITATION_WRONG, LOGIC_ERROR]}
     ReviewResponse:
       type: object
       additionalProperties: false
@@ -61,7 +105,8 @@ components:
         outcome: {enum: [SUCCEEDED, FAILED]}
         findings:
           type: array
-          items: {enum: [RUN_NOT_SUCCEEDED, UNIT_SCHEMA_INVALID, LOCATOR_MISSING, DUPLICATE_CITATION, CURRENT_CONFLICT]}
+          items: {enum: [RUN_NOT_SUCCEEDED, UNIT_SCHEMA_INVALID, LOCATOR_MISSING, DUPLICATE_CITATION, CURRENT_CONFLICT,
+                         STALE_DRAFT, PROPOSAL_UNDECIDED, PREDICATE_INVALID, FACT_UNDEFINED]}
         catalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         rulesetVersionId: {type: string, pattern: '^ruleset_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         acknowledgment: {const: PUBLISHED_COMMITTED}
@@ -76,4 +121,51 @@ components:
           enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
                  ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE, PROPOSAL_NOT_FOUND,
                  FEATURE_DISABLED]
+    StartRunResponse:
+      type: object
+      additionalProperties: false
+      required: [runId, state, reason, proposalIds]
+      properties:
+        runId: {type: string, format: uuid}
+        state: {enum: [STAGED, FAILED_CLOSED]}
+        reason:
+          enum: [null, SCHEMA_INVALID, OPERATION_NOT_ALLOWED, COUNT_EXCEEDED, CITATION_UNKNOWN, LEAK_DETECTED,
+                 SIZE_EXCEEDED, TRANSITION_NOT_ALLOWED, MODEL_ERROR, MODEL_TIMEOUT, BUDGET_UNITS, BUDGET_CALLS,
+                 BUDGET_TOKENS, BUDGET_TIME, BUDGET_COST, SOURCE_UNREADABLE, VERIFIER_INVALID, ROUTE_UNKNOWN,
+                 TOOL_DENIED, ABANDONED]
+        proposalIds: {type: array, items: {type: string, format: uuid}}
+    ProposalListResponse:
+      type: object
+      additionalProperties: false
+      required: [draftId, proposals]
+      properties:
+        draftId: {type: string, format: uuid}
+        proposals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [proposalId, unitLocator, status, proposal, findings]
+            properties:
+              proposalId: {type: string, format: uuid}
+              unitLocator: {type: string, minLength: 1, maxLength: 512}
+              status: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}
+              proposal: {type: object}
+              findings:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [code, locator]
+                  properties:
+                    code: {enum: [NOT_ENTAILED, MISSING_CONDITION, LOGIC_ERROR, OVERGENERALIZED, CONFLICT,
+                                  CITATION_WRONG, SOURCE_STALE]}
+                    locator: {type: string}
+    ProposalDecisionResponse:
+      type: object
+      additionalProperties: false
+      required: [proposalId, status]
+      properties:
+        proposalId: {type: string, format: uuid}
+        status: {enum: [ACCEPTED, REJECTED]}
 security: [{bearer: []}]

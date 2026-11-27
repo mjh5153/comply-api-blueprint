@@ -77,7 +77,7 @@ public class AdminCatalogDraftController {
         return operators.actorFor(TenantContext.requireCurrent());
     }
 
-    private static UUID id(String draftId) {
+    static UUID id(String draftId) {
         try {
             return UUID.fromString(draftId);
         } catch (IllegalArgumentException e) {
@@ -85,7 +85,7 @@ public class AdminCatalogDraftController {
         }
     }
 
-    private static void requireNoBody(String body) {
+    static void requireNoBody(String body) {
         if (body != null && !body.isBlank()) {
             throw new InvalidRequest();
         }
