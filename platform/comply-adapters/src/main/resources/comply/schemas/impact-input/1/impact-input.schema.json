@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/impact-input/1/impact-input.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "units", "publishedBodies"],
+  "properties": {
+    "schemaVersion": {"const": "impact-input/1"},
+    "units": {
+      "type": "array", "maxItems": 500,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["locator", "parentLocator", "kind", "body"],
+        "properties": {
+          "locator": {"type": "string", "minLength": 1, "maxLength": 512},
+          "parentLocator": {"type": ["string", "null"], "maxLength": 512},
+          "kind": {"type": "string", "minLength": 1, "maxLength": 64},
+          "body": {"type": "object"}
+        }
+      }
+    },
+    "publishedBodies": {
+      "type": "object",
+      "propertyNames": {"maxLength": 512},
+      "additionalProperties": {"type": "object"}
+    }
+  }
+}

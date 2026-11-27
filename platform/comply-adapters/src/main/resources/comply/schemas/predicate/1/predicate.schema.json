@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/predicate/1/predicate.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "root"],
+  "properties": {
+    "schemaVersion": {"const": "predicate/1"},
+    "root": {"$ref": "#/definitions/node"}
+  },
+  "definitions": {
+    "fact": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$", "maxLength": 100},
+    "locator": {"type": "string", "pattern": "^(nist|ecfr):[A-Za-z0-9][A-Za-z0-9._/~()-]*$", "maxLength": 512},
+    "node": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["op", "of"],
+         "properties": {"op": {"enum": ["all", "any"]},
+                        "of": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"$ref": "#/definitions/node"}}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "of"],
+         "properties": {"op": {"const": "not"}, "of": {"$ref": "#/definitions/node"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "fact", "value"],
+         "properties": {"op": {"const": "fact.equals"}, "fact": {"$ref": "#/definitions/fact"},
+                        "value": {"type": ["boolean", "string", "number"], "maxLength": 100}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "fact", "values"],
+         "properties": {"op": {"const": "fact.in"}, "fact": {"$ref": "#/definitions/fact"},
+                        "values": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true,
+                                   "items": {"type": "string", "minLength": 1, "maxLength": 100}}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "fact"],
+         "properties": {"op": {"const": "fact.exists"}, "fact": {"$ref": "#/definitions/fact"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "fact", "min"],
+         "properties": {"op": {"const": "fact.atLeast"}, "fact": {"$ref": "#/definitions/fact"}, "min": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "locator"],
+         "properties": {"op": {"const": "scope.includes"}, "locator": {"$ref": "#/definitions/locator"}}},
+        {"type": "object", "additionalProperties": false, "required": ["op", "locator", "unless"],
+         "properties": {"op": {"const": "exception"}, "locator": {"$ref": "#/definitions/locator"},
+                        "unless": {"$ref": "#/definitions/node"}}}
+      ]
+    }
+  }
+}

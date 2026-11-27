@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/verifier-input/1/verifier-input.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "proposal", "unit", "definitions"],
+  "properties": {
+    "schemaVersion": {"const": "verifier-input/1"},
+    "proposal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unitLocator", "predicate", "requiredFacts", "supportingLocators"],
+      "properties": {
+        "unitLocator": {"type": "string", "minLength": 1, "maxLength": 512},
+        "predicate": {"$ref": "https://comply.invalid/schemas/predicate/1/predicate.schema.json"},
+        "requiredFacts": {"type": "array", "maxItems": 20,
+                          "items": {"$ref": "https://comply.invalid/schemas/predicate/1/predicate.schema.json#/definitions/fact"}},
+        "supportingLocators": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 512}}
+      }
+    },
+    "unit": {"$ref": "#/definitions/unit"},
+    "definitions": {"type": "array", "maxItems": 5, "items": {"$ref": "#/definitions/unit"}}
+  },
+  "definitions": {
+    "unit": {
+      "type": "object", "additionalProperties": false, "required": ["locator", "parentLocator", "kind", "body"],
+      "properties": {
+        "locator": {"type": "string", "minLength": 1, "maxLength": 512},
+        "parentLocator": {"type": ["string", "null"], "maxLength": 512},
+        "kind": {"type": "string", "minLength": 1, "maxLength": 64},
+        "body": {"type": "object"}
+      }
+    }
+  }
+}

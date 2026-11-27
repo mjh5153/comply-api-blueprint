@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/proposal-input/1/proposal-input.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "unit", "definitions", "facts", "priorFindings"],
+  "properties": {
+    "schemaVersion": {"const": "proposal-input/1"},
+    "unit": {"$ref": "#/definitions/unit"},
+    "definitions": {"type": "array", "maxItems": 5, "items": {"$ref": "#/definitions/unit"}},
+    "facts": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["factId", "type", "allowedValues"],
+        "properties": {
+          "factId": {"$ref": "https://comply.invalid/schemas/predicate/1/predicate.schema.json#/definitions/fact"},
+          "type": {"enum": ["BOOLEAN", "ENUM", "NUMBER", "STRING"]},
+          "allowedValues": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 100}}
+        }
+      }
+    },
+    "priorFindings": {
+      "type": "array", "maxItems": 20,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "locator"],
+        "properties": {
+          "code": {"enum": ["NOT_ENTAILED", "MISSING_CONDITION", "LOGIC_ERROR", "OVERGENERALIZED", "CONFLICT",
+                            "CITATION_WRONG", "SOURCE_STALE"]},
+          "locator": {"type": "string", "minLength": 1, "maxLength": 512}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "unit": {
+      "type": "object", "additionalProperties": false, "required": ["locator", "parentLocator", "kind", "body"],
+      "properties": {
+        "locator": {"type": "string", "minLength": 1, "maxLength": 512},
+        "parentLocator": {"type": ["string", "null"], "maxLength": 512},
+        "kind": {"type": "string", "minLength": 1, "maxLength": 64},
+        "body": {"type": "object"}
+      }
+    }
+  }
+}

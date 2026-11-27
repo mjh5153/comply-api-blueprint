@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://comply.invalid/schemas/verifier-findings/1/verifier-findings.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "outcome", "findings"],
+  "properties": {
+    "schemaVersion": {"const": "verifier-findings/1"},
+    "outcome": {"enum": ["PASS", "FAIL"]},
+    "findings": {
+      "type": "array", "maxItems": 20,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "locator"],
+        "properties": {
+          "code": {"enum": ["NOT_ENTAILED", "MISSING_CONDITION", "LOGIC_ERROR", "OVERGENERALIZED", "CONFLICT",
+                            "CITATION_WRONG", "SOURCE_STALE"]},
+          "locator": {"$ref": "https://comply.invalid/schemas/predicate/1/predicate.schema.json#/definitions/locator"}
+        }
+      }
+    }
+  }
+}
