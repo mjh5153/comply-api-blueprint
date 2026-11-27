@@ -48,6 +48,16 @@ logAttributes:
   - subject_ref
   - outcome
   - reason
+  # agent_boundary events (OBS-27, DATA-32): a trust-boundary crossing of the proposal agent; hashes and counts only,
+  # consumed by the operator log review. Never prompts, model output or proposal text.
+  - boundary
+  - agent_run_id
+  - stage
+  - proposal_id
+  - input_hash
+  - output_hash
+  - input_tokens
+  - output_tokens
 
 indexes:
   - name: source_check_by_request

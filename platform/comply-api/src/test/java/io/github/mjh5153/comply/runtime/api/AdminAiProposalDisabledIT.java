@@ -54,7 +54,11 @@ class AdminAiProposalDisabledIT {
                 exchange(HttpMethod.POST, draft + "/ai-proposals/" + UUID.randomUUID() + "/reject", REVIEWER,
                         "{\"reason\": \"OTHER\"}"),
                 // checked before the role
-                exchange(HttpMethod.POST, draft + "/ai-proposals", PUBLISHER, null));
+                exchange(HttpMethod.POST, draft + "/ai-proposals", PUBLISHER, null),
+                // and before the body is read, so a malformed or missing reject body still gets 404 (NG-05)
+                exchange(HttpMethod.POST, draft + "/ai-proposals/" + UUID.randomUUID() + "/reject", REVIEWER,
+                        "{\"reason\":\"nope\"}"),
+                exchange(HttpMethod.POST, draft + "/ai-proposals/" + UUID.randomUUID() + "/reject", REVIEWER, null));
         for (ResponseEntity<String> response : responses) {
             AiTestConfiguration.assertProblem(response, 404, "FEATURE_DISABLED");
         }

@@ -15,6 +15,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +42,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.yaml.snakeyaml.Yaml;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "comply.ai.proposals.enabled=true")
@@ -112,6 +115,21 @@ class AgentObservabilityIT {
         return lines;
     }
 
+    /** The purpose register's log allow-list, parsed from the YAML as ObservabilityIT does (no copy of the list). */
+    @SuppressWarnings("unchecked")
+    static Set<String> registerLogAttributes() throws IOException {
+        Map<String, Object> register = new Yaml().load(
+                Files.readString(Path.of("..", "data-dictionary", "purpose-register.yaml")));
+        Set<String> allowed = Set.copyOf((List<String>) register.get("logAttributes"));
+        assertThat(allowed).as("allow-list parsed from the register").contains("@timestamp", "event", "error_type");
+        return allowed;
+    }
+
+    static void assertKeysInRegister(JsonNode line, Set<String> registered) {
+        line.fieldNames().forEachRemaining(name -> assertThat(registered).as("log attribute %s in %s", name, line)
+                .contains(name));
+    }
+
     @Test
     @Tag("OBS-14")
     @Tag("OBS-26")
@@ -181,5 +199,42 @@ class AgentObservabilityIT {
         String logged = output.getOut().substring(from);
         assertThat(logged).doesNotContain(marker).doesNotContain("fact.equals").doesNotContain("Bearer ")
                 .doesNotContain(REVIEWER);
+        // every key of every agent_boundary line is declared in the purpose register's logAttributes (DATA-32)
+        Set<String> registered = registerLogAttributes();
+        for (JsonNode line : lines) {
+            assertKeysInRegister(line, registered);
+        }
+    }
+
+    @Test
+    @Tag("OBS-27")
+    @Tag("DATA-32")
+    void OBS27_DATA32_anUnexpectedFailureIsAGenericProblemLoggedByClassNameOnly(CapturedOutput output)
+            throws IOException {
+        UUID draft = SEEDS.nistDraft().draftId();
+        String marker = "unexpected-failure-marker-7f3a";
+        model.answer(AgentStage.CHANGE_IMPACT, new IllegalStateException(marker));
+        int from = output.getOut().length();
+        ResponseEntity<String> response = exchange(HttpMethod.POST, draft + "/ai-proposals", REVIEWER, null);
+
+        AiTestConfiguration.assertProblem(response, 503, "UNAVAILABLE");
+        assertThat(response.getBody()).doesNotContain(marker).doesNotContain("IllegalStateException");
+        String logged = output.getOut().substring(from);
+        assertThat(logged).doesNotContain(marker);
+
+        Set<String> registered = registerLogAttributes();
+        List<JsonNode> errors = new ArrayList<>();
+        for (String text : logged.split("\\R")) {
+            if (text.startsWith("{")) {
+                JsonNode line = JSON.readTree(text);
+                if ("ai_proposal_error".equals(line.path("event").asText())) {
+                    errors.add(line);
+                }
+            }
+        }
+        assertThat(errors).hasSize(1);
+        assertThat(errors.get(0).path("error_type").asText()).isEqualTo("IllegalStateException");
+        assertKeysInRegister(errors.get(0), registered);
+        assertThat(errors.get(0).has("exception_class")).isFalse();
     }
 }
