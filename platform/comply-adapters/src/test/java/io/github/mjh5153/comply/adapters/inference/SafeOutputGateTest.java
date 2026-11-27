@@ -31,6 +31,12 @@ class SafeOutputGateTest {
         assertReason(() -> gate.impact("[]", locators), FailReason.SCHEMA_INVALID);
         assertReason(() -> gate.verdict("{\"outcome\":\"PASS\"}", locators), FailReason.SCHEMA_INVALID);
         assertThat(gate.proposal(AgentFakes.proposal(TARGET), TARGET, locators, 0).unitLocator()).isEqualTo(TARGET);
+        assertReason(() -> gate.impact(AgentFakes.impact(TARGET, "NEW", TARGET, "SUBSTANTIVE"), locators),
+                FailReason.SCHEMA_INVALID);
+        assertReason(() -> gate.impact(AgentFakes.impact(TARGET, "NEW", TARGET, "NEW"), locators),
+                FailReason.SCHEMA_INVALID);
+        assertThat(gate.impact(AgentFakes.impact(TARGET, "NEW", "ecfr:45/164.105", "NEW"), locators).targets())
+                .containsExactly(TARGET, "ecfr:45/164.105");
     }
 
     @Test

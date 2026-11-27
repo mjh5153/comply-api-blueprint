@@ -9,6 +9,8 @@ import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.inference.domain.VerifierVerdict;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -30,6 +32,11 @@ public final class SafeOutputGate {
         ChangeImpact impact = codec.decodeImpact(raw);
         if (!impact.units().stream().allMatch(u -> locators.contains(u.locator()))) {
             throw new FailClosed(FailReason.CITATION_UNKNOWN);
+        }
+        List<String> targets = impact.targets();
+        if (new HashSet<>(targets).size() != targets.size()) {
+            // One proposal per unit: a repeated target would stage two proposals for the same unit.
+            throw new FailClosed(FailReason.SCHEMA_INVALID);
         }
         return impact;
     }
