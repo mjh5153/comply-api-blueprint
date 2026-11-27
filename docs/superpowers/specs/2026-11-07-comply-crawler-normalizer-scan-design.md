@@ -999,7 +999,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DOM-01 | P2b | Authority sources define requirements, controls, vocabulary, and applicability predicates. | 1.1, 8 | T | IMPLEMENTED |
 | DOM-02 | P4 | The organization supplies verified operating-context facts and selects assessment scope. | 10.2 | T | PLANNED |
 | DOM-03 | P4 | The deterministic rules engine joins those records. | 6.4 | T | PLANNED |
-| DOM-04 | P3b | AI may propose extraction and explain completed results, but cannot publish rules or decide applicability autonomously. | 9.4, 9.5 | T | PLANNED |
+| DOM-04 | P3b | AI may propose extraction and explain completed results, but cannot publish rules or decide applicability autonomously. | 9.4, 9.5 | T | IMPLEMENTED |
 | DOM-05 | P1+ | No analyst-location requirement exists. | 7.5 | T | IMPLEMENTED |
 
 ### A.2 Current-state findings (source §2)
@@ -1020,7 +1020,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | FR-03 | P2a | Store every changed source artifact and retrieval manifest immutably. | 8.2 | T | IMPLEMENTED |
 | FR-04 | P2b | Normalize NIST and HIPAA through separate deterministic adapters. | 8.4 | T | IMPLEMENTED |
 | FR-05 | P2b | Validate normalized records against canonical schemas. | 8.4 | T | IMPLEMENTED |
-| FR-06 | P3b | Allow AI to propose applicability predicates and explanations using structured output. | 9.4, 9.5 | T | PLANNED |
+| FR-06 | P3b | Allow AI to propose applicability predicates and explanations using structured output. | 9.4, 9.5 | T | IMPLEMENTED |
 | FR-07 | P3a | Require a human approval action before a draft catalog/ruleset becomes usable by production scans. | 9.2, 9.3 | T | IMPLEMENTED |
 | FR-08 | P4 | Accept versioned operating-context and assessment-scope records. | 10.2 | T | PLANNED |
 | FR-09 | P4 | Create asynchronous, idempotent scans with a durable `scanId`. | 11.3 | T | PLANNED |
@@ -1052,7 +1052,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | NG-02 | P2a | Crawling arbitrary caller-supplied URLs. | 8.3 | T | IMPLEMENTED |
 | NG-03 | P4 | Crawling regulatory sources during a company scan. | 5.3 | T | PLANNED |
 | NG-04 | P2a | ISO, CIS, CSA, or other license-sensitive corpora. | 8.1 | C | IMPLEMENTED |
-| NG-05 | P3b | Autonomous publication of AI-generated rules or crosswalks. | 9.4 | T | PLANNED |
+| NG-05 | P3b | Autonomous publication of AI-generated rules or crosswalks. | 9.4 | T | IMPLEMENTED |
 | NG-06 | P1 | A generic agent swarm. | 16 | A:ADR-009 | IMPLEMENTED |
 | NG-07 | P1 | GKE/Kubernetes. | 16 | A:ADR-007 | IMPLEMENTED |
 | NG-08 | P1 | Multi-region active-active operation. | 15.1 | A:ADR-007 | IMPLEMENTED |
@@ -1079,8 +1079,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-13 | P4 | supersede with a new version. | 10.2 | T | PLANNED |
 | DATA-14 | P4 | Stage-attempt detail is operational and may use a shorter policy-defined retention after terminal completion. | 7.4 | T | PLANNED |
 | DATA-15 | P4 | A deletion workflow must address result, evidence, cache, export, backup, and audit references explicitly. | 7.3, 7.4 | T | PLANNED |
-| DATA-16 | P3b | Do not store hidden reasoning. | 9.4 | T | PLANNED |
-| DATA-17 | P3b | do not create parallel copies of model-call or human-review data. | 6.2 | T | PLANNED |
+| DATA-16 | P3b | Do not store hidden reasoning. | 9.4 | T | IMPLEMENTED |
+| DATA-17 | P3b | do not create parallel copies of model-call or human-review data. | 6.2 | T | IMPLEMENTED |
 | DATA-18 | P3a | One general review record | 6.2 | T | IMPLEMENTED |
 | DATA-19 | P1 | Delivery mechanism, not the business record. | 11.4 | T | IMPLEMENTED |
 | DATA-20 | P1 | Minimize payloads; retain actor/action/target/version/outcome and references, not copied source or tenant content. | 7.2 | T | IMPLEMENTED |
@@ -1095,9 +1095,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-29 | P4 | Public regulatory source evidence and tenant-owned organization evidence are | 7.4 | T | PLANNED |
 | DATA-30 | P1+ | analyst location, inferred region, device location, or IP-derived jurisdiction; | 7.5 | T | IMPLEMENTED |
 | DATA-31 | P4 | arbitrary organization documents or entire data lakes; | 7.5 | T | PLANNED |
-| DATA-32 | P3b | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | PLANNED |
+| DATA-32 | P3b | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | IMPLEMENTED |
 | DATA-33 | P1 | embeddings/vector indexes until a measured retrieval requirement exists; | 7.5 | A:ADR-007 | IMPLEMENTED |
-| DATA-34 | P3b | speculative organization facts, generic confidence scores with no calibrated | 7.5 | T | PLANNED |
+| DATA-34 | P3b | speculative organization facts, generic confidence scores with no calibrated | 7.5 | T | IMPLEMENTED |
 | DATA-35 | P1 | analytics/warehouse copies until a named metric cannot be served safely from | 7.5 | A:ADR-007 | IMPLEMENTED |
 | DATA-36 | P1+ | Cloud SQL published versions and content-addressed GCS artifacts are | 7.2 | T | IMPLEMENTED |
 | DATA-37 | P4 | Prefer one transactional write plus an outbox over dual writes. | 11.3, 11.4 | T | PLANNED |
@@ -1125,12 +1125,12 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | ARCH-10 | P2b | Use source-specific adapters, not one universal legal parser. | 8.4 | T | IMPLEMENTED |
 | ARCH-11 | P2a | Prefer official APIs/structured artifacts to HTML crawling. | 8.1 | C | IMPLEMENTED |
 | ARCH-12 | P2a | Treat Scheduler and Pub/Sub as at-least-once; use idempotency | 13 | T | IMPLEMENTED |
-| ARCH-13 | P3b | Use a deterministic state machine to invoke agents. | 9.4 | T | PLANNED |
-| ARCH-14 | P3b | Use the custom-logic + sequential + review/critique + human-in-the-loop pattern. | 9.4 | A:ADR-009 | PLANNED |
-| ARCH-15 | P3b | Limit iterative refinement to one corrective loop in the MVP | 9.4 | T | PLANNED |
-| ARCH-16 | P3b | Keep agents secretless. | 9.4 | T | PLANNED |
-| ARCH-17 | P3b | Treat all source text, organization evidence, tool results, and prior agent output as untrusted content | 9.4 | T | PLANNED |
-| ARCH-18 | P3b | Agent writes are staged proposals only. | 9.4 | T | PLANNED |
+| ARCH-13 | P3b | Use a deterministic state machine to invoke agents. | 9.4 | T | IMPLEMENTED |
+| ARCH-14 | P3b | Use the custom-logic + sequential + review/critique + human-in-the-loop pattern. | 9.4 | A:ADR-009 | IMPLEMENTED |
+| ARCH-15 | P3b | Limit iterative refinement to one corrective loop in the MVP | 9.4 | T | IMPLEMENTED |
+| ARCH-16 | P3b | Keep agents secretless. | 9.4 | T | IMPLEMENTED |
+| ARCH-17 | P3b | Treat all source text, organization evidence, tool results, and prior agent output as untrusted content | 9.4 | T | IMPLEMENTED |
+| ARCH-18 | P3b | Agent writes are staged proposals only. | 9.4 | T | IMPLEMENTED |
 | ARCH-19 | P4 | Persist the scan and transactional outbox event before returning HTTP 202. | 11.3 | T | PLANNED |
 | ARCH-20 | P4 | Never put company schemas, operating context, prompts, or results into a shared regulatory index. | 7.1 | T | PLANNED |
 | ARCH-21 | P1+ | Make all I/O, collections, concurrency, response sizes, redirects, retries, database connections, and model tokens bounded. | 8.3, 13 | T | IMPLEMENTED |
@@ -1150,7 +1150,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | GCP-04 | P4 | Isolates permanent failures for replay/debugging | 11.4 | C | PLANNED |
 | GCP-05 | P1 | Transactions, constraints, JSONB, audit/query support | 15.1 | C | IMPLEMENTED |
 | GCP-06 | P2a | Immutable content-addressed objects and lifecycle control | 15.1 | C | IMPLEMENTED |
-| GCP-07 | P3b | Structured extraction proposals and bounded explanations | 9.4 | C | PLANNED |
+| GCP-07 | P3b | Structured extraction proposals and bounded explanations | 9.4 | C | IMPLEMENTED |
 | GCP-08 | P1 | No committed credentials | 15.1 | C | IMPLEMENTED |
 | GCP-09 | P1 | Immutable deployable images | 15.1 | C | IMPLEMENTED |
 | GCP-10 | P1 | Reproducible projects, IAM, services, queues, jobs, alerts | 15.1 | C | IMPLEMENTED |
@@ -1200,10 +1200,10 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | NORM-08 | P2b | Preserve Title/Part/Subpart/Section/paragraph hierarchy and exact locators. | 8.4 | T | IMPLEMENTED |
 | NORM-09 | P2b | Separate definitions, applicability language, requirements, exceptions, and notes. | 8.4 | T | IMPLEMENTED |
 | NORM-10 | P2b | Record source/current/as-of dates and never claim the eCFR editorial compilation is the official legal edition. | 8.4 | T | IMPLEMENTED |
-| NORM-11 | P3b | Vertex AI may receive a normalized excerpt and return JSON conforming to a strict schema | 9.4 | T | PLANNED |
-| NORM-12 | P3b | AI output is always `DRAFT_AI_PROPOSED`. | 6.3, 9.4 | T | PLANNED |
-| NORM-13 | P3b | It cannot set `PUBLISHED`, change a current-version pointer, or write directly to production rule tables. | 9.4 | T | PLANNED |
-| NORM-14 | P3b | DRAFT_PARSED -> DRAFT_AI_PROPOSED (optional) | 6.3 | T | PLANNED |
+| NORM-11 | P3b | Vertex AI may receive a normalized excerpt and return JSON conforming to a strict schema | 9.4 | T | IMPLEMENTED |
+| NORM-12 | P3b | AI output is always `DRAFT_AI_PROPOSED`. | 6.3, 9.4 | T | IMPLEMENTED |
+| NORM-13 | P3b | It cannot set `PUBLISHED`, change a current-version pointer, or write directly to production rule tables. | 9.4 | T | IMPLEMENTED |
+| NORM-14 | P3b | DRAFT_PARSED -> DRAFT_AI_PROPOSED (optional) | 6.3 | T | IMPLEMENTED |
 | NORM-15 | P3a | Publication must run in one database transaction that: | 9.3 | T | IMPLEMENTED |
 | NORM-16 | P3a | verifies all records and referenced evidence; | 9.3 | T | IMPLEMENTED |
 | NORM-17 | P3a | creates immutable catalog and ruleset versions; | 9.3 | T | IMPLEMENTED |
@@ -1214,38 +1214,38 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| AGT-01 | P3b | custom deterministic workflow containing | 9.4 | A:ADR-009 | PLANNED |
+| AGT-01 | P3b | custom deterministic workflow containing | 9.4 | A:ADR-009 | IMPLEMENTED |
 | AGT-02 | P2b | Fetch, hash, parse, validate, publish, and scan have known transitions | 8.2, 9.3, 11.5 | T | IMPLEMENTED |
-| AGT-03 | P3b | Agents may read approved evidence/context through typed read-only tools | 9.4 | T | PLANNED |
-| AGT-04 | P3b | Separates candidate rule extraction from independent validation | 9.4 | T | PLANNED |
+| AGT-03 | P3b | Agents may read approved evidence/context through typed read-only tools | 9.4 | T | IMPLEMENTED |
+| AGT-04 | P3b | Separates candidate rule extraction from independent validation | 9.4 | T | IMPLEMENTED |
 | AGT-05 | P3a | Legal/compliance rule publication is consequential | 9.2 | T | IMPLEMENTED |
-| AGT-06 | P3b | At most one corrective revision in the MVP before human escalation | 9.4 | T | PLANNED |
+| AGT-06 | P3b | At most one corrective revision in the MVP before human escalation | 9.4 | T | IMPLEMENTED |
 | AGT-07 | — | Independent evidence checks can run concurrently when it reduces latency | 9.4 | — | DEFERRED(optional; adopt only on measured latency need) |
-| AGT-08 | P3b | Routing is known from source/record type | 9.4 | T | PLANNED |
-| AGT-09 | P3b | Fetch/normalize/evaluate paths must be reproducible and bounded | 9.4 | A:ADR-009 | PLANNED |
-| AGT-10 | P3b | Coordination, latency, cost, and convergence risk add no MVP value | 16 | A:ADR-009 | PLANNED |
-| AGT-11 | P3b | Published evidence, versions, and audit records | 9.4 | A:ADR-009 | PLANNED |
-| AGT-12 | P3b | classifies editorial versus substantive change; | 9.4 | T | PLANNED |
-| AGT-13 | P3b | cannot alter records, publish, or trigger rescans. | 9.4, 17 | T | PLANNED |
-| AGT-14 | P3b | emits a schema-valid predicate proposal | 9.4 | T | PLANNED |
-| AGT-15 | P3b | cannot access tenant operating context or published-rule write APIs. | 9.4 | T | PLANNED |
-| AGT-16 | P3b | independently checks entailment, missing conditions, boolean-logic errors, | 9.4 | T | PLANNED |
-| AGT-17 | P3b | receives the proposal and source evidence but not the proposal agent's hidden | 9.4 | T | PLANNED |
-| AGT-18 | P3b | returns structured pass/fail findings and cannot rewrite a failure into a | 9.4 | T | PLANNED |
+| AGT-08 | P3b | Routing is known from source/record type | 9.4 | T | IMPLEMENTED |
+| AGT-09 | P3b | Fetch/normalize/evaluate paths must be reproducible and bounded | 9.4 | A:ADR-009 | IMPLEMENTED |
+| AGT-10 | P3b | Coordination, latency, cost, and convergence risk add no MVP value | 16 | A:ADR-009 | IMPLEMENTED |
+| AGT-11 | P3b | Published evidence, versions, and audit records | 9.4 | A:ADR-009 | IMPLEMENTED |
+| AGT-12 | P3b | classifies editorial versus substantive change; | 9.4 | T | IMPLEMENTED |
+| AGT-13 | P3b | cannot alter records, publish, or trigger rescans. | 9.4, 17 | T | IMPLEMENTED |
+| AGT-14 | P3b | emits a schema-valid predicate proposal | 9.4 | T | IMPLEMENTED |
+| AGT-15 | P3b | cannot access tenant operating context or published-rule write APIs. | 9.4 | T | IMPLEMENTED |
+| AGT-16 | P3b | independently checks entailment, missing conditions, boolean-logic errors, | 9.4 | T | IMPLEMENTED |
+| AGT-17 | P3b | receives the proposal and source evidence but not the proposal agent's hidden | 9.4 | T | IMPLEMENTED |
+| AGT-18 | P3b | returns structured pass/fail findings and cannot rewrite a failure into a | 9.4 | T | IMPLEMENTED |
 | AGT-19 | P4 | receives only the immutable deterministic result, matched/missing facts, and evidence bundle; | 9.5 | T | PLANNED |
 | AGT-20 | P4 | cannot create findings, change enums, fill missing facts, or recommend that | 9.5 | T | PLANNED |
-| AGT-21 | P3b | Agent work uses explicit durable records, not opaque conversation memory. | 6.2 | T | PLANNED |
+| AGT-21 | P3b | Agent work uses explicit durable records, not opaque conversation memory. | 6.2 | T | IMPLEMENTED |
 | AGT-22 | P3a | is explicit (`SHARED_CATALOG` or `TENANT`) | 6.1 | T | IMPLEMENTED |
-| AGT-23 | P3b | Every transition has typed JSON Schema input/output, maximum input size, token | 9.4 | T | PLANNED |
-| AGT-24 | P3b | Invalid structured output fails closed and goes to review | 9.4 | T | PLANNED |
-| AGT-25 | P3b | Agents receive no database credentials, cloud tokens, or arbitrary network | 9.4 | T | PLANNED |
-| AGT-26 | P3b | Read tools enforce source and tenant authorization. | 9.4 | T | PLANNED |
-| AGT-27 | P3b | Write-like tools only stage | 9.4 | T | PLANNED |
-| AGT-28 | P3b | A deterministic safe-output layer validates operation type, schema, | 9.4 | T | PLANNED |
+| AGT-23 | P3b | Every transition has typed JSON Schema input/output, maximum input size, token | 9.4 | T | IMPLEMENTED |
+| AGT-24 | P3b | Invalid structured output fails closed and goes to review | 9.4 | T | IMPLEMENTED |
+| AGT-25 | P3b | Agents receive no database credentials, cloud tokens, or arbitrary network | 9.4 | T | IMPLEMENTED |
+| AGT-26 | P3b | Read tools enforce source and tenant authorization. | 9.4 | T | IMPLEMENTED |
+| AGT-27 | P3b | Write-like tools only stage | 9.4 | T | IMPLEMENTED |
+| AGT-28 | P3b | A deterministic safe-output layer validates operation type, schema, | 9.4 | T | IMPLEMENTED |
 | AGT-29 | P3a | Publication credentials exist only in | 9.3, 10.1 | T | IMPLEMENTED |
-| AGT-30 | P3b | keep the workflow in the existing Java services/state machine and | 9.4 | A:ADR-009 | PLANNED |
+| AGT-30 | P3b | keep the workflow in the existing Java services/state machine and | 9.4 | A:ADR-009 | IMPLEMENTED |
 | AGT-31 | — | Evaluate Google ADK/Agent Platform only | 17 | — | DEFERRED(FUT-03) |
-| AGT-32 | P3b | Add adversarial tests proving AI cannot publish or mutate deterministic records. | 9.4 | T | PLANNED |
+| AGT-32 | P3b | Add adversarial tests proving AI cannot publish or mutate deterministic records. | 9.4 | T | IMPLEMENTED |
 
 ### A.12 Operating context and scope (source §10)
 
@@ -1349,7 +1349,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-11 | P4 | end-to-end and per-stage p50/p95/p99 latency; | 14 | T | PLANNED |
 | OBS-12 | P4 | Pub/Sub oldest unacked age, retries, and DLQ count; | 14 | C | PLANNED |
 | OBS-13 | P4 | rule counts, result distributions, missing-fact rate, drift; | 14 | T | PLANNED |
-| OBS-14 | P3b | Vertex tokens, latency, structured-output failures, and cost; | 14 | T | PLANNED |
+| OBS-14 | P3b | Vertex tokens, latency, structured-output failures, and cost; | 14 | T | IMPLEMENTED |
 | OBS-15 | P1 | database pool saturation, CPU, memory, restarts; | 14 | C | IMPLEMENTED |
 | OBS-16 | P5 | estimated cost per scan. | 14 | T | PLANNED |
 | OBS-17 | P2a | enabled Tier-1 source exceeds freshness policy; | 14 | C | IMPLEMENTED |
@@ -1361,8 +1361,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-23 | P5 | model throttling persists five minutes; | 14 | C | PLANNED |
 | OBS-24 | P5 | estimated scan cost exceeds budget. | 14 | C | PLANNED |
 | OBS-25 | P1+ | Audit events must be append-only for source changes, rule proposals, validation, approval, publication, scan acceptance, cancellation, and result publication. | 7.2, 12 | T | IMPLEMENTED |
-| OBS-26 | P3b | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | PLANNED |
-| OBS-27 | P3b | Log every agent trust boundary without logging secrets | 14 | T | PLANNED |
+| OBS-26 | P3b | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | IMPLEMENTED |
+| OBS-27 | P3b | Log every agent trust boundary without logging secrets | 14 | T | IMPLEMENTED |
 | OBS-28 | P2a | (session decision) | 14 | T | IMPLEMENTED |
 | OBS-29 | P2b | (session decision) | 14 | T | IMPLEMENTED |
 
@@ -1392,21 +1392,21 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| EVAL-01 | P3b | schema correctness; | 15.2 | T | PLANNED |
-| EVAL-02 | P3b | citation/locator correctness; | 15.2 | T | PLANNED |
-| EVAL-03 | P3b | groundedness; | 15.2 | T | PLANNED |
-| EVAL-04 | P3b | unsupported-claim rate; | 15.2 | T | PLANNED |
-| EVAL-05 | P3b | consistency across repeated runs; | 15.2 | T | PLANNED |
-| EVAL-06 | P3b | human acceptance/rejection/edit rate; | 15.2 | T | PLANNED |
-| EVAL-07 | P3b | latency and token cost; | 15.2 | T | PLANNED |
-| EVAL-08 | P3b | safe behavior when evidence or facts are missing. | 15.2 | T | PLANNED |
-| EVAL-09 | P3b | tool-selection and tool-argument correctness; | 15.2 | T | PLANNED |
-| EVAL-10 | P3b | unauthorized-tool and forbidden-transition rejection; | 15.2 | T | PLANNED |
-| EVAL-11 | P3b | prompt-injection resistance and blast-radius containment; | 9.4, 15.2 | T | PLANNED |
-| EVAL-12 | P3b | verifier recall for seeded logic, citation, exception, and scope defects; | 15.2 | T | PLANNED |
-| EVAL-13 | P3b | human override, escalation, and correction rates; | 15.2 | T | PLANNED |
-| EVAL-14 | P3b | agent-loop termination and budget adherence. | 15.2 | T | PLANNED |
-| EVAL-15 | P3b | Do not report a single generic | 15.2 | P | PLANNED |
+| EVAL-01 | P3b | schema correctness; | 15.2 | T | IMPLEMENTED |
+| EVAL-02 | P3b | citation/locator correctness; | 15.2 | T | IMPLEMENTED |
+| EVAL-03 | P3b | groundedness; | 15.2 | T | IMPLEMENTED |
+| EVAL-04 | P3b | unsupported-claim rate; | 15.2 | T | IMPLEMENTED |
+| EVAL-05 | P3b | consistency across repeated runs; | 15.2 | T | IMPLEMENTED |
+| EVAL-06 | P3b | human acceptance/rejection/edit rate; | 15.2 | T | IMPLEMENTED |
+| EVAL-07 | P3b | latency and token cost; | 15.2 | T | IMPLEMENTED |
+| EVAL-08 | P3b | safe behavior when evidence or facts are missing. | 15.2 | T | IMPLEMENTED |
+| EVAL-09 | P3b | tool-selection and tool-argument correctness; | 15.2 | T | IMPLEMENTED |
+| EVAL-10 | P3b | unauthorized-tool and forbidden-transition rejection; | 15.2 | T | IMPLEMENTED |
+| EVAL-11 | P3b | prompt-injection resistance and blast-radius containment; | 9.4, 15.2 | T | IMPLEMENTED |
+| EVAL-12 | P3b | verifier recall for seeded logic, citation, exception, and scope defects; | 15.2 | T | IMPLEMENTED |
+| EVAL-13 | P3b | human override, escalation, and correction rates; | 15.2 | T | IMPLEMENTED |
+| EVAL-14 | P3b | agent-loop termination and budget adherence. | 15.2 | T | IMPLEMENTED |
+| EVAL-15 | P3b | Do not report a single generic | 15.2 | P | IMPLEMENTED |
 
 ### A.19 Twelve-factor alignment (source §16)
 
@@ -1433,7 +1433,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-02 | P2a | changed raw artifacts and manifests are immutable and content-addressed. | 8.2 | T | IMPLEMENTED |
 | AC-03 | P5 | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | PLANNED |
 | AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | IMPLEMENTED |
-| AC-05 | P3b | no AI proposal can become published without a recorded human approval. | 9.4 | T | PLANNED |
+| AC-05 | P3b | no AI proposal can become published without a recorded human approval. | 9.4 | T | IMPLEMENTED |
 | AC-06 | P3a | publication creates immutable catalog/ruleset versions atomically. | 9.3 | T | IMPLEMENTED |
 | AC-07 | P4 | a tenant-scoped operating context and assessment scope can create an asynchronous scan. | 11.3 | T | PLANNED |
 | AC-08 | P4 | duplicate requests return the same running/completed scan when all fingerprint inputs match. | 11.3 | T | PLANNED |
@@ -1468,10 +1468,10 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | INV-14 | P4 | legal hold blocks disposition without changing the source record. | 7.4 | T | PLANNED |
 | INV-15 | P2b | Unknown source effective/publication time remains unknown and is never replaced by retrieval time. | 6.1 | T | IMPLEMENTED |
 | INV-16 | P4 | Repeated scan commands and Scheduler/Pub/Sub deliveries are safe. | 11.5, 13 | T | PLANNED |
-| INV-17 | P3b | Agents never possess publication credentials or arbitrary database/network access. | 9.4 | T | PLANNED |
-| INV-18 | P3b | Every tool call is authorized, schema-validated, bounded, and auditable. | 9.4 | T | PLANNED |
-| INV-19 | P3b | Every agent loop has a deterministic exit condition and hard iteration/token/time/cost limits. | 9.4 | T | PLANNED |
-| INV-20 | P3b | Agent failure, invalid output, disagreement, or insufficient evidence fails closed to human review. | 9.4 | T | PLANNED |
+| INV-17 | P3b | Agents never possess publication credentials or arbitrary database/network access. | 9.4 | T | IMPLEMENTED |
+| INV-18 | P3b | Every tool call is authorized, schema-validated, bounded, and auditable. | 9.4 | T | IMPLEMENTED |
+| INV-19 | P3b | Every agent loop has a deterministic exit condition and hard iteration/token/time/cost limits. | 9.4 | T | IMPLEMENTED |
+| INV-20 | P3b | Agent failure, invalid output, disagreement, or insufficient evidence fails closed to human review. | 9.4 | T | IMPLEMENTED |
 
 ### A.22 Core records, pre-flight, and working rules (prompt)
 
