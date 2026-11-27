@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.mjh5153.comply.Implements;
@@ -21,6 +22,8 @@ import io.github.mjh5153.comply.inference.domain.ToolName;
 import io.github.mjh5153.comply.inference.domain.VerifierCode;
 import io.github.mjh5153.comply.inference.domain.VerifierFinding;
 import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
+import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.rules.domain.FactDefinition;
 import io.github.mjh5153.comply.rules.domain.FactType;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
@@ -152,6 +155,32 @@ class JdbcAgentRepositoryIT {
                                 "[{\"code\": \"NOT_ENTAILED\", \"locator\": \"nist:catalog\"}]", 1));
         assertThat(proposals.stageAll(draft, context.version(), run.agentRunId(), List.of(ok), AT))
                 .as("the draft has moved; a second staging is refused").isFalse();
+
+        // Atomicity proper: the compare-and-set succeeds, then the second insert violates
+        // UNIQUE (draft_id, agent_run_id, unit_locator). The whole transaction must roll back.
+        UUID other = SEEDS.nistDraft().draftId();
+        DraftContext otherContext = evidence.load(other).orElseThrow();
+        AgentRunRecord otherRun = run(other);
+        assertThat(records.start(otherRun)).isTrue();
+        UUID otherInference = UUID.randomUUID();
+        records.inference(new InferenceRecord(otherInference, otherRun.agentRunId(), AgentStage.RULE_PROPOSAL,
+                "nist:ac-1", "model-x", "rule-proposal.v1", hash("in"), hash("out"), "rule-proposal/1",
+                InferenceRecord.Validation.VALID, null, 100, 50, 12, 155, AT));
+        StagedProposal first = new StagedProposal(UUID.randomUUID(), "nist:ac-1", ProposalStatusCode.AI_PROPOSED, body,
+                hash(body), List.of(), List.of(otherInference));
+        StagedProposal duplicate = new StagedProposal(UUID.randomUUID(), "nist:ac-1", ProposalStatusCode.AI_PROPOSED,
+                body, hash(body), List.of(), List.of(otherInference));
+
+        ReviewException refused = catchThrowableOfType(ReviewException.class,
+                () -> proposals.stageAll(other, otherContext.version(), otherRun.agentRunId(),
+                        List.of(first, duplicate), AT));
+
+        assertThat(refused).as("the duplicate locator is refused after the compare-and-set").isNotNull();
+        assertThat(refused.code()).isEqualTo(ReviewErrorCode.CONCURRENT_UPDATE);
+        assertThat(SEEDS.state(other)).as("the compare-and-set rolled back").isEqualTo("DRAFT_PARSED");
+        assertThat(evidence.load(other).orElseThrow().version()).isEqualTo(otherContext.version());
+        assertThat(SEEDS.count("rule_proposal where draft_id = '" + other + "'"))
+                .as("the first insert rolled back too").isZero();
     }
 
     @Test
