@@ -5,22 +5,30 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
 import io.github.mjh5153.comply.adapters.jdbc.testing.AgentSeeds;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.ReviewSeeds;
 import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalValidator;
+import io.github.mjh5153.comply.inference.domain.Confidence;
+import io.github.mjh5153.comply.inference.domain.ConfidenceLevel;
+import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
+import io.github.mjh5153.comply.review.domain.ProposalCheck;
 import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.review.domain.UnitCheck;
+import io.github.mjh5153.comply.rules.domain.FactDefinition;
+import io.github.mjh5153.comply.rules.domain.Predicate;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
@@ -70,6 +78,65 @@ class JdbcReviewRepositoryIT {
             // the seeded body is not a full rule-proposal/1 document, so its predicate is invalid
             assertThat(p.predicateValid()).isFalse();
         });
+    }
+
+    static final Set<String> RUN_LOCATORS = Set.of("nist:ac-1", "nist:catalog");
+    static final String IN_SCOPE = "nist.system_in_scope";
+
+    /** The check of one rule-proposal/1 document against the real fact catalog and the locators of the run. */
+    static ProposalCheck checkOf(Predicate predicate, List<String> requiredFacts, List<String> supporting,
+            String unitLocator) {
+        String body = new JacksonStageCodec().encodeProposal(new RuleProposal(unitLocator, predicate, requiredFacts,
+                List.of(), new Confidence(ConfidenceLevel.HIGH, ConfidenceLevel.MEDIUM), supporting,
+                RuleProposal.OPERATION));
+        Map<String, FactDefinition> facts = JdbcFactCatalog.load(DB.admin());
+        return JdbcReviewRepository.check(UUID.randomUUID(), ProposalStatus.ACCEPTED, unitLocator, body, facts,
+                RUN_LOCATORS);
+    }
+
+    /** predicateValid, factsDefined, locatorsPresent, in that order. */
+    static List<Boolean> flags(ProposalCheck c) {
+        return List.of(c.predicateValid(), c.factsDefined(), c.locatorsPresent());
+    }
+
+    @Test
+    @Tag("DATA-34")
+    void DATA34_aValidProposalOverDefinedFactsAndRunLocatorsPassesAllThreeChecks() {
+        ProposalCheck c = checkOf(new Predicate.FactEquals(IN_SCOPE, true), List.of(IN_SCOPE),
+                List.of("nist:ac-1", "nist:catalog"), "nist:ac-1");
+        assertThat(flags(c)).containsExactly(true, true, true);
+        assertThat(c.status()).isEqualTo(ProposalStatus.ACCEPTED);
+    }
+
+    @Test
+    @Tag("DATA-34")
+    void DATA34_eachDefectClearsExactlyItsOwnFlag() {
+        // an undefined fact clears factsDefined only
+        assertThat(flags(checkOf(new Predicate.FactEquals("nist.no_such_fact", true), List.of("nist.no_such_fact"),
+                List.of("nist:ac-1"), "nist:ac-1"))).containsExactly(true, false, true);
+        // a supporting locator outside the run clears locatorsPresent only
+        assertThat(flags(checkOf(new Predicate.FactEquals(IN_SCOPE, true), List.of(IN_SCOPE),
+                List.of("nist:ac-1", "nist:zz-9"), "nist:ac-1"))).containsExactly(true, true, false);
+        // a locator the predicate names that is outside the run clears locatorsPresent only
+        assertThat(flags(checkOf(new Predicate.ScopeIncludes("nist:zz-9"), List.of(),
+                List.of("nist:ac-1"), "nist:ac-1"))).containsExactly(true, true, false);
+        // the proposal's own unit outside the run clears locatorsPresent only
+        assertThat(flags(checkOf(new Predicate.FactEquals(IN_SCOPE, true), List.of(IN_SCOPE),
+                List.of("nist:ac-1"), "nist:zz-9"))).containsExactly(true, true, false);
+        // a value of the wrong type for the fact clears predicateValid only
+        assertThat(flags(checkOf(new Predicate.FactEquals(IN_SCOPE, "yes"), List.of(IN_SCOPE),
+                List.of("nist:ac-1"), "nist:ac-1"))).containsExactly(false, true, true);
+    }
+
+    @Test
+    @Tag("DATA-34")
+    void DATA34_aBodyThatDoesNotDecodeIsAnInvalidPredicateAndKeepsTheUnitLocatorCheck() {
+        Map<String, FactDefinition> facts = JdbcFactCatalog.load(DB.admin());
+        String undecodable = "{\"schemaVersion\":\"rule-proposal/1\"}";
+        assertThat(flags(JdbcReviewRepository.check(UUID.randomUUID(), ProposalStatus.AI_PROPOSED, "nist:ac-1",
+                undecodable, facts, RUN_LOCATORS))).containsExactly(false, true, true);
+        assertThat(flags(JdbcReviewRepository.check(UUID.randomUUID(), ProposalStatus.AI_PROPOSED, "nist:zz-9",
+                undecodable, facts, RUN_LOCATORS))).containsExactly(false, true, false);
     }
 
     @Test
