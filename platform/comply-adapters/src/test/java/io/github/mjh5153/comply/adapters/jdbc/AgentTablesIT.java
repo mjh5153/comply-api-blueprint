@@ -9,12 +9,15 @@ import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
-@Implements({"DATA-16", "DATA-17", "DATA-32", "ARCH-18", "AGT-21", "INV-17", "NORM-13", "AGT-32"})
+@Implements({"DATA-16", "DATA-17", "DATA-32", "ARCH-18", "AC-05", "AGT-21", "INV-17", "NORM-13", "AGT-32"})
 class AgentTablesIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final Set<String> FORBIDDEN_COLUMN_WORDS =
@@ -69,11 +72,100 @@ class AgentTablesIT {
         assertThatThrownBy(() -> as("api_rw").sql("UPDATE comply.rule_proposal SET body = '{}'::jsonb "
                 + "WHERE proposal_id = :id").param("id", staged.proposalId()).update()).rootCause()
                 .hasMessageContaining("permission denied");
-        assertThat(status(staged.proposalId(), "ACCEPTED")).isEqualTo(1);
+        AgentSeeds.acceptProposal(DB, staged);
+        assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", staged.proposalId()).query(String.class).single()).isEqualTo("ACCEPTED");
         assertThatThrownBy(() -> status(staged.proposalId(), "REJECTED")).rootCause()
                 .hasMessageContaining("rule_proposal transition not allowed");
         assertThatThrownBy(() -> as("api_rw").sql("DELETE FROM comply.rule_proposal WHERE proposal_id = :id")
                 .param("id", staged.proposalId()).update()).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    @Tag("ARCH-18")
+    @Tag("AC-05")
+    void ARCH18_AC05_aProposalCannotBeStagedAlreadyDecided() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        for (String status : List.of("ACCEPTED", "REJECTED")) {
+            assertThatThrownBy(() -> as("api_rw").sql("""
+                    INSERT INTO comply.rule_proposal (proposal_id, draft_id, agent_run_id, unit_locator, status, version,
+                        body, body_hash, findings, inference_ids, staged_at)
+                    SELECT gen_random_uuid(), draft_id, agent_run_id, 'nist:ac-9', :s, 0, body, body_hash, findings,
+                        inference_ids, now() FROM comply.rule_proposal WHERE proposal_id = :p""")
+                    .param("s", status).param("p", staged.proposalId()).update())
+                    .rootCause().hasMessageContaining("rule_proposal must be staged undecided");
+        }
+        assertThatThrownBy(() -> as("api_rw").sql("""
+                INSERT INTO comply.rule_proposal (proposal_id, draft_id, agent_run_id, unit_locator, status, version,
+                    body, body_hash, findings, inference_ids, staged_at)
+                SELECT gen_random_uuid(), draft_id, agent_run_id, 'nist:ac-9', 'AI_PROPOSED', 3, body, body_hash,
+                    findings, inference_ids, now() FROM comply.rule_proposal WHERE proposal_id = :p""")
+                .param("p", staged.proposalId()).update())
+                .rootCause().hasMessageContaining("rule_proposal must be staged undecided");
+    }
+
+    @Test
+    @Tag("ARCH-18")
+    @Tag("AC-05")
+    void ARCH18_AC05_aProposalCannotBeDecidedWithoutAMatchingReviewDecision() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        assertThatThrownBy(() -> status(staged.proposalId(), "ACCEPTED")).rootCause()
+                .hasMessageContaining("rule_proposal decision has no matching review_decision");
+        assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", staged.proposalId()).query(String.class).single()).isEqualTo("AI_PROPOSED");
+        // a decision of the wrong action does not satisfy the guard
+        assertThatThrownBy(() -> decideAs("api_rw", staged, "ACCEPTED", "REJECT_PROPOSAL", "NOT_ENTAILED")).rootCause()
+                .hasMessageContaining("rule_proposal decision has no matching review_decision");
+    }
+
+    @Test
+    @Tag("ARCH-18")
+    @Tag("AC-05")
+    void ARCH18_AC05_aProposalIsDecidedWhenItsMatchingReviewDecisionIsInTheSameTransaction() {
+        AgentSeeds.Staged accepted = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        decideAs("api_rw", accepted, "ACCEPTED", "ACCEPT_PROPOSAL", null);
+        AgentSeeds.Staged rejected = AgentSeeds.stagedProposal(DB, "VERIFIER_FAILED");
+        decideAs("api_rw", rejected, "REJECTED", "REJECT_PROPOSAL", "NOT_ENTAILED");
+        assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", accepted.proposalId()).query(String.class).single()).isEqualTo("ACCEPTED");
+        assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", rejected.proposalId()).query(String.class).single()).isEqualTo("REJECTED");
+    }
+
+    @Test
+    @Tag("ARCH-18")
+    @Tag("AC-05")
+    void ARCH18_AC05_theDecisionMayBeRecordedBeforeTheStatusUpdateInTheSameTransaction() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        DataSource dataSource = DB.loginAs("api_rw").dataSource();
+        new TransactionTemplate(new DataSourceTransactionManager(dataSource)).executeWithoutResult(tx -> {
+            JdbcClient jdbc = JdbcClient.create(dataSource);
+            insertDecision(jdbc, staged, "ACCEPT_PROPOSAL", null);
+            jdbc.sql("UPDATE comply.rule_proposal SET status = 'ACCEPTED', version = version + 1 WHERE proposal_id = :p")
+                    .param("p", staged.proposalId()).update();
+        });
+        assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", staged.proposalId()).query(String.class).single()).isEqualTo("ACCEPTED");
+    }
+
+    /** Status update, then decision, in one transaction as the given role. */
+    static void decideAs(String role, AgentSeeds.Staged staged, String status, String action, String reason) {
+        DataSource dataSource = DB.loginAs(role).dataSource();
+        new TransactionTemplate(new DataSourceTransactionManager(dataSource)).executeWithoutResult(tx -> {
+            JdbcClient jdbc = JdbcClient.create(dataSource);
+            jdbc.sql("UPDATE comply.rule_proposal SET status = :s, version = version + 1 WHERE proposal_id = :p")
+                    .param("s", status).param("p", staged.proposalId()).update();
+            insertDecision(jdbc, staged, action, reason);
+        });
+    }
+
+    static void insertDecision(JdbcClient jdbc, AgentSeeds.Staged staged, String action, String reason) {
+        jdbc.sql("""
+                INSERT INTO comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role, decided_at,
+                    reason, findings, artifact_type, proposal_id)
+                VALUES (:id, :d, :a, 'SUCCEEDED', 'reviewer-it', 'CATALOG_REVIEWER', now(), :r, '{}', 'RULE_PROPOSAL', :p)""")
+                .param("id", UUID.randomUUID()).param("d", staged.draftId()).param("a", action).param("r", reason)
+                .param("p", staged.proposalId()).update();
     }
 
     @Test

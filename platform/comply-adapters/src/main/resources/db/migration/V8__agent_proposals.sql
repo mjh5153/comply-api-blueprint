@@ -178,6 +178,36 @@ END
 $$;
 REVOKE EXECUTE ON FUNCTION comply.check_rule_proposal_update() FROM PUBLIC;
 
+-- A proposal is staged only undecided: AI_PROPOSED or VERIFIER_FAILED at version 0 (P3b decision 21; ARCH-18, AC-05).
+CREATE FUNCTION comply.check_rule_proposal_insert() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.status NOT IN ('AI_PROPOSED', 'VERIFIER_FAILED') OR NEW.version <> 0 THEN
+        RAISE EXCEPTION 'rule_proposal must be staged undecided' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END
+$$;
+REVOKE EXECUTE ON FUNCTION comply.check_rule_proposal_insert() FROM PUBLIC;
+
+-- A decided proposal has its matching successful review decision at commit, in either statement order
+-- (P3b decision 21; DATA-17, AC-05).
+CREATE FUNCTION comply.check_rule_proposal_decided() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.status IN ('ACCEPTED', 'REJECTED') AND NOT EXISTS (
+            SELECT 1 FROM comply.review_decision d
+            WHERE d.proposal_id = NEW.proposal_id AND d.draft_id = NEW.draft_id AND d.outcome = 'SUCCEEDED'
+              AND d.action = CASE NEW.status WHEN 'ACCEPTED' THEN 'ACCEPT_PROPOSAL' ELSE 'REJECT_PROPOSAL' END) THEN
+        RAISE EXCEPTION 'rule_proposal decision has no matching review_decision' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END
+$$;
+REVOKE EXECUTE ON FUNCTION comply.check_rule_proposal_decided() FROM PUBLIC;
+
 -- The draft state machine (DraftState.canMoveTo) for every role; PUBLISHED needs its catalog version
 -- (P3a decision 3; INV-01, FR-07, AC-05). Fires after catalog_draft_identity (triggers run in name order).
 CREATE FUNCTION comply.check_catalog_draft_transition() RETURNS trigger
@@ -254,6 +284,10 @@ CREATE TRIGGER agent_tool_invocation_no_truncate BEFORE TRUNCATE ON comply.agent
     FOR EACH STATEMENT EXECUTE FUNCTION comply.reject_mutation();
 CREATE TRIGGER rule_proposal_update_guard BEFORE UPDATE ON comply.rule_proposal
     FOR EACH ROW EXECUTE FUNCTION comply.check_rule_proposal_update();
+CREATE TRIGGER rule_proposal_insert_guard BEFORE INSERT ON comply.rule_proposal
+    FOR EACH ROW EXECUTE FUNCTION comply.check_rule_proposal_insert();
+CREATE CONSTRAINT TRIGGER rule_proposal_decided AFTER UPDATE OF status ON comply.rule_proposal
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION comply.check_rule_proposal_decided();
 CREATE TRIGGER rule_proposal_no_delete BEFORE DELETE ON comply.rule_proposal
     FOR EACH ROW EXECUTE FUNCTION comply.reject_mutation();
 CREATE TRIGGER rule_proposal_no_truncate BEFORE TRUNCATE ON comply.rule_proposal

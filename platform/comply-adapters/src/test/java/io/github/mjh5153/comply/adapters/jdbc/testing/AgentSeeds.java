@@ -4,6 +4,10 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Seeds a finished agent run and one staged proposal for the agent table ITs. */
 @Implements({"AGT-21"})
@@ -52,6 +56,32 @@ public final class AgentSeeds {
                 .param("body", "{\"schemaVersion\":\"rule-proposal/1\"}").param("bodyHash", hash())
                 .param("inference", inference.toString()).update();
         return new Staged(draft, run, proposal);
+    }
+
+    /** Accepts an AI_PROPOSED proposal: the guarded status update and the ACCEPT_PROPOSAL decision in one transaction. */
+    public static void acceptProposal(PostgresTestDatabase db, Staged staged) {
+        decide(db, staged, "ACCEPTED", "ACCEPT_PROPOSAL", null);
+    }
+
+    /** Rejects a proposal: the guarded status update and the REJECT_PROPOSAL decision in one transaction. */
+    public static void rejectProposal(PostgresTestDatabase db, Staged staged) {
+        decide(db, staged, "REJECTED", "REJECT_PROPOSAL", "NOT_ENTAILED");
+    }
+
+    private static void decide(PostgresTestDatabase db, Staged staged, String status, String action, String reason) {
+        DataSource dataSource = db.superuser().dataSource();
+        new TransactionTemplate(new DataSourceTransactionManager(dataSource)).executeWithoutResult(tx -> {
+            JdbcClient jdbc = JdbcClient.create(dataSource);
+            jdbc.sql("update comply.rule_proposal set status = :s, version = version + 1 where proposal_id = :p")
+                    .param("s", status).param("p", staged.proposalId()).update();
+            jdbc.sql("""
+                    insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role,
+                        decided_at, reason, findings, artifact_type, proposal_id)
+                    values (:id, :d, :a, 'SUCCEEDED', 'reviewer-it', 'CATALOG_REVIEWER', now(), :r, '{}',
+                        'RULE_PROPOSAL', :p)""")
+                    .param("id", UUID.randomUUID()).param("d", staged.draftId()).param("a", action)
+                    .param("r", reason).param("p", staged.proposalId()).update();
+        });
     }
 
     private static String hash() {
