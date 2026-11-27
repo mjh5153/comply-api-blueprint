@@ -23,6 +23,11 @@ public final class AgentSeeds {
      * the given status.
      */
     public static Staged stagedProposal(PostgresTestDatabase db, String status) {
+        return stagedProposal(db, status, "{\"schemaVersion\":\"rule-proposal/1\"}");
+    }
+
+    /** As above, with the given proposal body (a full rule-proposal/1 document when the test reads its predicate). */
+    public static Staged stagedProposal(PostgresTestDatabase db, String status, String bodyJson) {
         UUID draft = new ReviewSeeds(db).nistDraft().draftId();
         UUID run = UUID.randomUUID();
         UUID inference = UUID.randomUUID();
@@ -53,7 +58,7 @@ public final class AgentSeeds {
                 values (:proposal, :draft, :run, 'nist:ac-1', :status, 0, cast(:body as jsonb), :bodyHash,
                     '[]'::jsonb, array[cast(:inference as uuid)], now())""")
                 .param("proposal", proposal).param("draft", draft).param("run", run).param("status", status)
-                .param("body", "{\"schemaVersion\":\"rule-proposal/1\"}").param("bodyHash", hash())
+                .param("body", bodyJson).param("bodyHash", hash())
                 .param("inference", inference.toString()).update();
         return new Staged(draft, run, proposal);
     }

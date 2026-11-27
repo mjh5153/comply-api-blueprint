@@ -7,9 +7,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** The one general review record (DATA-18). Insert-only. */
-@Implements({"DATA-18", "FR-07", "AGT-05"})
+@Implements({"DATA-18", "FR-07", "AGT-05", "DATA-17"})
 public record ReviewDecision(UUID decisionId, UUID draftId, ReviewAction action, ReviewOutcome outcome, String subjectRef,
-                             ReviewRole role, RecordedInstant decidedAt, RejectReason reason, List<FindingCode> findings) {
+                             ReviewRole role, RecordedInstant decidedAt, RejectReason reason, List<FindingCode> findings,
+                             UUID proposalId) {
     public ReviewDecision {
         Objects.requireNonNull(decisionId, "decisionId");
         Objects.requireNonNull(draftId, "draftId");
@@ -24,8 +25,12 @@ public record ReviewDecision(UUID decisionId, UUID draftId, ReviewAction action,
         if (role != action.requiredRole()) {
             throw new IllegalArgumentException("role does not match the action");
         }
-        if ((action == ReviewAction.REJECT) != (reason != null)) {
-            throw new IllegalArgumentException("a reason is required for REJECT and only for REJECT");
+        boolean rejects = action == ReviewAction.REJECT || action == ReviewAction.REJECT_PROPOSAL;
+        if (rejects != (reason != null)) {
+            throw new IllegalArgumentException("a reason is required for a reject and only for a reject");
+        }
+        if (action.onProposal() != (proposalId != null)) {
+            throw new IllegalArgumentException("a proposal id is required for a proposal action and only for one");
         }
         if (outcome == ReviewOutcome.FAILED && action != ReviewAction.VALIDATE) {
             throw new IllegalArgumentException("only VALIDATE can fail");

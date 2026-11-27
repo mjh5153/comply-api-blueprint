@@ -4,18 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.audit.domain.AuditOutcome;
+import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ProposalCheck;
+import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
+import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.Scope;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19"})
+@Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "AC-05"})
 class PublicationServiceTest {
     final ReviewFakes.Store store = new ReviewFakes.Store();
     final ReviewService review = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
@@ -153,5 +158,26 @@ class PublicationServiceTest {
         UUID racing = approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'd'));
         store.loseNextPointerCas = true;
         ReviewServiceTest.assertCode(() -> publication.publish(racing, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+    }
+
+    @Test
+    @Tag("AC-05")
+    @Tag("NORM-16")
+    void AC05_NORM16_publishRefusesUndecidedProposals() {
+        UUID draft = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b'));
+        UUID proposal = UUID.randomUUID();
+        store.proposals(draft, new ProposalCheck(proposal, ProposalStatus.AI_PROPOSED, true, true, true));
+        ReviewServiceTest.assertCode(() -> publication.publish(draft, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        assertThat(store.catalogs).isEmpty();
+
+        store.proposals(draft, new ProposalCheck(proposal, ProposalStatus.ACCEPTED, true, true, true));
+        AcceptedRule rule = new AcceptedRule(proposal, "ecfr:45/164.104",
+                "{\"schemaVersion\":\"predicate/1\",\"root\":{\"op\":\"fact.equals\",\"fact\":\"hipaa.covered_entity\",\"value\":true}}",
+                ContentHash.parse("sha256:" + "d".repeat(64)), List.of("ecfr:45/164.104"));
+        store.accepted.put(draft, List.of(rule));
+        ReviewResult result = publication.publish(draft, publisher);
+        assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
+        assertThat(store.rules.get(result.rulesetVersionId())).containsExactly(rule);
+        assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isEqualTo(1));
     }
 }

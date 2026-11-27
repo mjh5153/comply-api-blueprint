@@ -60,13 +60,16 @@ final class ReviewDataAccess {
     static void insertDecision(JdbcClient jdbc, ReviewDecision d) {
         jdbc.sql("""
                         insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role,
-                            decided_at, reason, findings)
-                        values (:id, :draft, :action, :outcome, :subject, :role, :at, :reason, :findings)""")
+                            decided_at, reason, findings, artifact_type, proposal_id)
+                        values (:id, :draft, :action, :outcome, :subject, :role, :at, :reason, :findings, :artifact,
+                            :proposal)""")
                 .param("id", d.decisionId()).param("draft", d.draftId()).param("action", d.action().name())
                 .param("outcome", d.outcome().name()).param("subject", d.subjectRef()).param("role", d.role().name())
                 .param("at", d.decidedAt().value().atOffset(ZoneOffset.UTC))
                 .param("reason", d.reason() == null ? null : d.reason().name())
                 .param("findings", d.findings().stream().map(Enum::name).toArray(String[]::new))
+                .param("artifact", d.proposalId() == null ? "DRAFT" : "RULE_PROPOSAL")
+                .param("proposal", d.proposalId())
                 .update();
     }
 

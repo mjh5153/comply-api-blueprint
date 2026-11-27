@@ -84,6 +84,6 @@ public final class ReviewService {
     private ReviewDecision decision(UUID draftId, ReviewAction action, ReviewOutcome outcome, ReviewActor actor,
                                     RejectReason reason, List<FindingCode> findings) {
         return new ReviewDecision(UUID.randomUUID(), draftId, action, outcome, actor.subjectRef(), action.requiredRole(),
-                RecordedInstant.now(clock), reason, findings);
+                RecordedInstant.now(clock), reason, findings, null);
     }
 }

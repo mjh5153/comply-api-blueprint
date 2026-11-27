@@ -5,6 +5,7 @@ import io.github.mjh5153.comply.audit.domain.AuditEvent;
 import io.github.mjh5153.comply.review.application.CurrentPointer;
 import io.github.mjh5153.comply.review.application.LockedDraft;
 import io.github.mjh5153.comply.review.application.RunRecord;
+import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
 import io.github.mjh5153.comply.review.domain.DraftState;
@@ -20,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** The publication steps, in order (spec §4). Reads lock what they read. */
-@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12"})
+@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05"})
 public interface PublicationTx {
     Optional<LockedDraft> lockDraft(UUID draftId);
 
@@ -51,4 +52,13 @@ public interface PublicationTx {
     boolean casDraft(UUID draftId, long expectedVersion, DraftState from, DraftState to);
 
     void insertDecision(ReviewDecision decision);
+
+    /** Proposals of the draft still AI_PROPOSED. Publication refuses while any remain (AC-05). */
+    int undecidedProposals(UUID draftId);
+
+    /** The draft's ACCEPTED proposals, ordered by unit locator. */
+    List<AcceptedRule> acceptedRules(UUID draftId);
+
+    /** Copies the accepted proposals into catalog_rule under the ruleset (decision 5). */
+    void insertRules(RulesetVersionId ruleset, List<AcceptedRule> rules, RecordedInstant at);
 }

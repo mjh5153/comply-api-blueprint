@@ -10,11 +10,16 @@ import org.springframework.context.annotation.Configuration;
 
 /** Review and publication adapters; imported by comply-api only (decision 10). */
 @Configuration(proxyBeanMethods = false)
-@Implements({"ARCH-02", "AGT-29"})
+@Implements({"ARCH-02", "AGT-29", "DATA-17"})
 public class ReviewAdapters {
     @Bean
     JdbcReviewRepository jdbcReviewRepository(DataSource dataSource) {
         return new JdbcReviewRepository(dataSource, new NetworkntCanonicalValidator());
+    }
+
+    @Bean
+    JdbcProposalDecisionRepository jdbcProposalDecisionRepository(DataSource dataSource) {
+        return new JdbcProposalDecisionRepository(dataSource);
     }
 
     @Bean(destroyMethod = "close")

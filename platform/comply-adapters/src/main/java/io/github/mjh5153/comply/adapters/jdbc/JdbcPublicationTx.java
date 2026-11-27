@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.review.application.CurrentPointer;
 import io.github.mjh5153.comply.review.application.LockedDraft;
 import io.github.mjh5153.comply.review.application.RunRecord;
 import io.github.mjh5153.comply.review.application.port.PublicationTx;
+import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
 import io.github.mjh5153.comply.review.domain.DraftState;
@@ -13,8 +14,10 @@ import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.RulesetVersion;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
+import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -24,7 +27,7 @@ import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** One publication's statements, all inside the caller's SERIALIZABLE transaction on the publisher pool. */
-@Implements({"NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AGT-29"})
+@Implements({"NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AGT-29", "AC-05"})
 final class JdbcPublicationTx implements PublicationTx {
     private final JdbcClient jdbc;
     private final JdbcAuditLog auditLog;
@@ -42,6 +45,46 @@ final class JdbcPublicationTx implements PublicationTx {
                 .query((rs, n) -> new LockedDraft(draftId, rs.getObject("run_id", UUID.class),
                         DraftState.valueOf(rs.getString("state")), rs.getLong("version")))
                 .optional();
+    }
+
+    @Override
+    public int undecidedProposals(UUID draftId) {
+        return jdbc.sql("select count(*) from comply.rule_proposal where draft_id = :d and status = 'AI_PROPOSED'")
+                .param("d", draftId).query(Integer.class).single();
+    }
+
+    @Override
+    public List<AcceptedRule> acceptedRules(UUID draftId) {
+        return jdbc.sql("""
+                        select proposal_id, unit_locator, (body -> 'predicate')::text as predicate,
+                               array(select jsonb_array_elements_text(body -> 'supportingLocators')) as locators
+                        from comply.rule_proposal
+                        where draft_id = :d and status = 'ACCEPTED'
+                        order by unit_locator, proposal_id""")
+                .param("d", draftId)
+                .query((rs, n) -> {
+                    String predicate = rs.getString("predicate");
+                    return new AcceptedRule(rs.getObject("proposal_id", UUID.class), rs.getString("unit_locator"),
+                            predicate, ContentHash.of(predicate.getBytes(StandardCharsets.UTF_8)),
+                            List.of((String[]) rs.getArray("locators").getArray()));
+                })
+                .list();
+    }
+
+    @Override
+    public void insertRules(RulesetVersionId ruleset, List<AcceptedRule> rules, RecordedInstant at) {
+        for (AcceptedRule r : rules) {
+            jdbc.sql("""
+                            insert into comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator,
+                                predicate, predicate_hash, supporting_locators, created_at)
+                            values (:id, :ruleset, :proposal, :locator, cast(:predicate as jsonb), :hash, :locators, :at)""")
+                    .param("id", UUID.randomUUID()).param("ruleset", ruleset.value())
+                    .param("proposal", r.proposalId()).param("locator", r.unitLocator())
+                    .param("predicate", r.predicateJson()).param("hash", r.predicateHash().value())
+                    .param("locators", r.supportingLocators().toArray(String[]::new))
+                    .param("at", at.value().atOffset(ZoneOffset.UTC))
+                    .update();
+        }
     }
 
     @Override

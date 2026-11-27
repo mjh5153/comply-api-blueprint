@@ -12,7 +12,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"NORM-16"})
+@Implements({"NORM-16", "DATA-34", "AC-05"})
 class DraftValidatorTest {
     static final ContentHash H1 = ContentHash.parse("sha256:" + "a".repeat(64));
     static final RecordedInstant T0 = new RecordedInstant(Instant.parse("2026-11-01T00:00:00Z"));
@@ -20,7 +20,8 @@ class DraftValidatorTest {
 
     static DraftSnapshot draft(boolean runSucceeded, UnitCheck... units) {
         return new DraftSnapshot(UUID.randomUUID(), DraftState.DRAFT_PARSED, 0,
-                new RecordedInstant(Instant.parse("2026-11-26T12:00:00Z")), RUN, runSucceeded, units.length, List.of(units));
+                new RecordedInstant(Instant.parse("2026-11-26T12:00:00Z")), RUN, runSucceeded, units.length, List.of(units),
+                List.of());
     }
 
     static final UnitCheck ROOT = new UnitCheck("nist:ac-1", null, true);
@@ -93,5 +94,35 @@ class DraftValidatorTest {
                 new RecordedInstant(T0.value().plusSeconds(1)));
         assertThat(DraftValidator.check(draft(true, ROOT), List.of(newer))).containsExactly(FindingCode.STALE_DRAFT);
         assertThat(DraftValidator.check(draft(true, ROOT), List.of(otherRequest))).isEmpty();
+    }
+
+    static DraftSnapshot withProposals(DraftSnapshot d, ProposalCheck... proposals) {
+        return new DraftSnapshot(d.draftId(), DraftState.DRAFT_AI_PROPOSED, d.version(), d.createdAt(), d.run(),
+                d.runSucceeded(), d.recordedUnitCount(), d.units(), List.of(proposals));
+    }
+
+    static ProposalCheck check(ProposalStatus status, boolean predicate, boolean facts, boolean locators) {
+        return new ProposalCheck(UUID.randomUUID(), status, predicate, facts, locators);
+    }
+
+    @Test
+    @Tag("DATA-34")
+    @Tag("AC-05")
+    void DATA34_AC05_acceptedProposalsMustNameDefinedFactsAndValidPredicates() {
+        DraftSnapshot clean = draft(true, ROOT);
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.ACCEPTED, true, true, true),
+                check(ProposalStatus.REJECTED, false, false, false),
+                check(ProposalStatus.VERIFIER_FAILED, true, true, true)), List.of())).isEmpty();
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.AI_PROPOSED, true, true, true)), List.of()))
+                .containsExactly(FindingCode.PROPOSAL_UNDECIDED);
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.ACCEPTED, false, false, false),
+                check(ProposalStatus.ACCEPTED, true, false, true)), List.of()))
+                .containsExactly(FindingCode.LOCATOR_MISSING, FindingCode.PREDICATE_INVALID, FindingCode.FACT_UNDEFINED);
+        // a rejected proposal's defects never block the draft
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.REJECTED, false, false, false)), List.of())).isEmpty();
     }
 }

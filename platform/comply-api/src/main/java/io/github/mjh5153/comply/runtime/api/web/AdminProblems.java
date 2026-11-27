@@ -28,6 +28,8 @@ public final class AdminProblems {
             case SEPARATION_OF_DUTIES:
                 return 403;
             case DRAFT_NOT_FOUND:
+            case PROPOSAL_NOT_FOUND:
+            case FEATURE_DISABLED:
                 return 404;
             case ILLEGAL_TRANSITION:
             case CONCURRENT_UPDATE:
@@ -50,6 +52,10 @@ public final class AdminProblems {
                 return "The approver of a draft cannot publish it";
             case DRAFT_NOT_FOUND:
                 return "No such catalog draft";
+            case PROPOSAL_NOT_FOUND:
+                return "No such rule proposal";
+            case FEATURE_DISABLED:
+                return "AI rule proposals are disabled";
             case ILLEGAL_TRANSITION:
                 return "The draft is not in a state that allows this action";
             case CONCURRENT_UPDATE:

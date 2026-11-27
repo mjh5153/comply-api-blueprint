@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
+import io.github.mjh5153.comply.inference.domain.FailClosed;
+import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.normalization.application.port.UnitSchemaCheck;
 import io.github.mjh5153.comply.normalization.domain.NormalizedUnit;
 import io.github.mjh5153.comply.normalization.domain.ParserId;
@@ -15,9 +18,14 @@ import io.github.mjh5153.comply.review.application.port.ReviewMetricsSource;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ProposalCheck;
+import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.UnitCheck;
+import io.github.mjh5153.comply.rules.domain.FactDefinition;
+import io.github.mjh5153.comply.rules.domain.PredicateFinding;
+import io.github.mjh5153.comply.rules.domain.PredicateTypeCheck;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -28,8 +36,10 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,9 +50,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Reviewer reads and writes on the API pool. Shared-catalog tables carry no tenant column or RLS policy, so no tenant
  * binding applies; grants govern access (V7). Loading a draft re-runs the canonical schema check per unit (NORM-16).
  */
-@Implements({"FR-07", "DATA-18", "NORM-16", "OBS-08"})
+@Implements({"FR-07", "DATA-18", "NORM-16", "OBS-08", "DATA-34", "AC-05"})
 public final class JdbcReviewRepository implements DraftRepository, ReviewDecisionRepository, ReviewMetricsSource {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final JacksonStageCodec CODEC = new JacksonStageCodec();
     private static final TypeReference<Map<String, Object>> BODY = new TypeReference<>() {
     };
 
@@ -75,8 +86,12 @@ public final class JdbcReviewRepository implements DraftRepository, ReviewDecisi
                             ReviewDataAccess.memberRun(rs), ParserId.fromWire(rs.getString("parser_id")),
                             rs.getString("status").equals("SUCCEEDED"), rs.getInt("unit_count")))
                     .optional();
-            return row.map(r -> new DraftSnapshot(draftId, r.state(), r.version(), r.createdAt(), r.run(),
-                    r.succeeded(), r.unitCount(), units(r.run().runId(), r.parser())));
+            return row.map(r -> {
+                List<UnitCheck> units = units(r.run().runId(), r.parser());
+                Set<String> locators = units.stream().map(UnitCheck::locator).collect(Collectors.toSet());
+                return new DraftSnapshot(draftId, r.state(), r.version(), r.createdAt(), r.run(), r.succeeded(),
+                        r.unitCount(), units, proposals(draftId, locators));
+            });
         }));
     }
 
@@ -92,6 +107,46 @@ public final class JdbcReviewRepository implements DraftRepository, ReviewDecisi
                 .query((rs, n) -> new UnitCheck(rs.getString("locator"), rs.getString("parent_locator"),
                         parser.isPresent() && schemaValid(parser.get(), rs)))
                 .list();
+    }
+
+    /** One precomputed check per proposal; review never reads predicates itself (decision 12). */
+    private List<ProposalCheck> proposals(UUID draftId, Set<String> runLocators) {
+        Map<String, FactDefinition> facts = JdbcFactCatalog.load(jdbc);
+        return jdbc.sql("""
+                        select proposal_id, status, unit_locator, body::text as body
+                        from comply.rule_proposal where draft_id = :id order by unit_locator, proposal_id""")
+                .param("id", draftId)
+                .query((rs, n) -> check(rs.getObject("proposal_id", UUID.class),
+                        ProposalStatus.valueOf(rs.getString("status")), rs.getString("unit_locator"),
+                        rs.getString("body"), facts, runLocators))
+                .list();
+    }
+
+    static ProposalCheck check(UUID id, ProposalStatus status, String unitLocator, String body,
+            Map<String, FactDefinition> facts, Set<String> runLocators) {
+        RuleProposal p;
+        try {
+            p = CODEC.decodeProposal(body);
+        } catch (FailClosed e) {
+            return new ProposalCheck(id, status, false, true, runLocators.contains(unitLocator));
+        }
+        boolean predicateValid = true;
+        boolean factsDefined = true;
+        boolean locatorsPresent = runLocators.contains(unitLocator) && runLocators.containsAll(p.supportingLocators());
+        for (PredicateFinding f : PredicateTypeCheck.check(p.predicate(), facts, runLocators)) {
+            switch (f.kind()) {
+                case FACT_UNDEFINED:
+                    factsDefined = false;
+                    break;
+                case LOCATOR_UNKNOWN:
+                    locatorsPresent = false;
+                    break;
+                default:
+                    predicateValid = false;
+                    break;
+            }
+        }
+        return new ProposalCheck(id, status, predicateValid, factsDefined, locatorsPresent);
     }
 
     private boolean schemaValid(ParserId parser, ResultSet rs) throws SQLException {

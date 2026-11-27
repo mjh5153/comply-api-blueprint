@@ -9,5 +9,8 @@ public enum RejectReason {
     PARSER_DEFECT,
     SUPERSEDED_BY_NEWER_DRAFT,
     OUT_OF_SCOPE,
-    OTHER
+    OTHER,
+    NOT_ENTAILED,
+    CITATION_WRONG,
+    LOGIC_ERROR
 }

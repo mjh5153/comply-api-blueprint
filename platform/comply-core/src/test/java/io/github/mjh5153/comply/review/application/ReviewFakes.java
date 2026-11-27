@@ -6,11 +6,14 @@ import io.github.mjh5153.comply.review.application.port.PublicationRepository;
 import io.github.mjh5153.comply.review.application.port.PublicationTx;
 import io.github.mjh5153.comply.review.application.port.ReviewDecisionRepository;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
+import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.ProposalCheck;
+import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
@@ -77,12 +80,37 @@ final class ReviewFakes {
         int storedUnitDelta;
         boolean loseNextCompareAndSet;
         boolean loseNextPointerCas;
+        final Map<UUID, List<AcceptedRule>> accepted = new HashMap<>();
+        final Map<RulesetVersionId, List<AcceptedRule>> rules = new HashMap<>();
+
+        /** Replaces the draft's proposal checks. */
+        void proposals(UUID draftId, ProposalCheck... checks) {
+            DraftSnapshot d = drafts.get(draftId);
+            drafts.put(draftId, new DraftSnapshot(d.draftId(), d.state(), d.version(), d.createdAt(), d.run(),
+                    d.runSucceeded(), d.recordedUnitCount(), d.units(), List.of(checks)));
+        }
+
+        @Override
+        public int undecidedProposals(UUID draftId) {
+            return (int) drafts.get(draftId).proposals().stream()
+                    .filter(p -> p.status() == ProposalStatus.AI_PROPOSED).count();
+        }
+
+        @Override
+        public List<AcceptedRule> acceptedRules(UUID draftId) {
+            return accepted.getOrDefault(draftId, List.of());
+        }
+
+        @Override
+        public void insertRules(RulesetVersionId ruleset, List<AcceptedRule> list, RecordedInstant at) {
+            rules.put(ruleset, List.copyOf(list));
+        }
 
         UUID add(DraftState state, MemberRun run, boolean runSucceeded, UnitCheck... units) {
             UUID id = UUID.randomUUID();
             runs.put(run.runId(), run);
             drafts.put(id, new DraftSnapshot(id, state, 0, new RecordedInstant(NOW), run, runSucceeded, units.length,
-                    List.of(units)));
+                    List.of(units), List.of()));
             return id;
         }
 
@@ -101,7 +129,7 @@ final class ReviewFakes {
                 return false;
             }
             drafts.put(draftId, new DraftSnapshot(draftId, to, expected + 1, d.createdAt(), d.run(), d.runSucceeded(),
-                    d.recordedUnitCount(), d.units()));
+                    d.recordedUnitCount(), d.units(), d.proposals()));
             return true;
         }
 

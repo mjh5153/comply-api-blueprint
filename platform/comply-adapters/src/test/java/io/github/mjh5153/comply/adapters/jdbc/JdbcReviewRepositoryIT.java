@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.jdbc.testing.AgentSeeds;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.ReviewSeeds;
 import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalValidator;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
+import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
@@ -26,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-@Implements({"DATA-18", "DATA-11", "FR-07", "NORM-16"})
+@Implements({"DATA-18", "DATA-11", "FR-07", "NORM-16", "DATA-34"})
 class JdbcReviewRepositoryIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final ReviewSeeds SEEDS = new ReviewSeeds(DB);
@@ -35,7 +37,7 @@ class JdbcReviewRepositoryIT {
 
     static ReviewDecision decision(UUID draft, ReviewAction action, ReviewOutcome outcome, List<FindingCode> findings) {
         return new ReviewDecision(UUID.randomUUID(), draft, action, outcome, "reviewer-it", action.requiredRole(),
-                new RecordedInstant(Instant.parse("2026-11-26T12:00:00Z")), null, findings);
+                new RecordedInstant(Instant.parse("2026-11-26T12:00:00Z")), null, findings, null);
     }
 
     @Test
@@ -55,6 +57,19 @@ class JdbcReviewRepositoryIT {
         assertThat(repository.snapshot(bad.draftId()).orElseThrow().units()).extracting(UnitCheck::schemaValid)
                 .containsExactly(false, true);
         assertThat(repository.snapshot(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    @Tag("DATA-34")
+    void DATA34_theSnapshotCarriesAPrecomputedCheckPerProposal() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        DraftSnapshot snapshot = repository.snapshot(staged.draftId()).orElseThrow();
+        assertThat(snapshot.proposals()).singleElement().satisfies(p -> {
+            assertThat(p.proposalId()).isEqualTo(staged.proposalId());
+            assertThat(p.status()).isEqualTo(ProposalStatus.AI_PROPOSED);
+            // the seeded body is not a full rule-proposal/1 document, so its predicate is invalid
+            assertThat(p.predicateValid()).isFalse();
+        });
     }
 
     @Test

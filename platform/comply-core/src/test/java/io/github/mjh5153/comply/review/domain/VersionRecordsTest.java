@@ -53,8 +53,9 @@ class VersionRecordsTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new RulesetVersion(RulesetVersionId.boundTo(id), id, 0, tenant))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RulesetVersion(RulesetVersionId.boundTo(id), id, 1, Scope.sharedCatalog()))
+        assertThatThrownBy(() -> new RulesetVersion(RulesetVersionId.boundTo(id), id, -1, Scope.sharedCatalog()))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThat(RulesetVersion.forRules(version, 2).ruleCount()).isEqualTo(2);
         assertThatThrownBy(() -> new RulesetVersion(RulesetVersionId.of("ruleset_2026_11_26_4"), id, 0, Scope.sharedCatalog()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new CatalogVersion(id, UUID.randomUUID(), null, List.of(), "p", AT, Scope.sharedCatalog()))

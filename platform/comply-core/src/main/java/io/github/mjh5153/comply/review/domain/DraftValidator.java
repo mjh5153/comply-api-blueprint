@@ -2,12 +2,13 @@ package io.github.mjh5153.comply.review.domain;
 
 import io.github.mjh5153.comply.Implements;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /** Spec §5, catalog part. Returns fixed finding codes in declaration order; never document text (OBS-03). */
-@Implements({"NORM-16", "OBS-03", "FR-07"})
+@Implements({"NORM-16", "OBS-03", "FR-07", "DATA-34", "AC-05"})
 public final class DraftValidator {
     private DraftValidator() {
     }
@@ -37,6 +38,25 @@ public final class DraftValidator {
         if (CatalogMembership.stale(currentMembers, draft.run())) {
             findings.add(FindingCode.STALE_DRAFT);
         }
-        return List.copyOf(findings);
+        if (draft.proposals().stream().anyMatch(p -> p.status() == ProposalStatus.AI_PROPOSED)) {
+            findings.add(FindingCode.PROPOSAL_UNDECIDED);
+        }
+        for (ProposalCheck p : draft.proposals()) {
+            if (p.status() != ProposalStatus.ACCEPTED) {
+                continue;
+            }
+            if (!p.predicateValid()) {
+                findings.add(FindingCode.PREDICATE_INVALID);
+            }
+            if (!p.factsDefined()) {
+                findings.add(FindingCode.FACT_UNDEFINED);
+            }
+            if (!p.locatorsPresent()) {
+                findings.add(FindingCode.LOCATOR_MISSING);
+            }
+        }
+        EnumSet<FindingCode> ordered = EnumSet.noneOf(FindingCode.class);
+        ordered.addAll(findings);
+        return List.copyOf(ordered);
     }
 }
