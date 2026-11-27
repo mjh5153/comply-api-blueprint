@@ -188,6 +188,7 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
 18. The `ruleset_version.rule_count = 0` check becomes `rule_count >= 0` plus a deferred constraint trigger: at commit, `rule_count` equals the number of `catalog_rule` rows for that ruleset. That is stricter than before for any non-zero count, and existing empty rulesets still satisfy it.
 19. `catalog_rule` insert is refused unless its proposal is `ACCEPTED` and belongs to the draft of the ruleset's catalog version (trigger), so even the publisher role cannot publish an undecided proposal.
 20. **human. The Vertex HTTP transport lives in `adapters.fetch`.** CUR-02 allows OkHttp only in `adapters.fetch`. `adapters/vertex/VertexTransport` is the port-like interface the gateway calls; `adapters/fetch/VertexHttpTransport` implements it with OkHttp. The bearer comes from `AdcBearer` (google-auth, ADC) and is never logged. No IAM, Terraform or GCP auth is part of P3b.
+21. **human (2026-11-27, Task 1 review). The database refuses an unreviewed acceptance.** A `BEFORE INSERT` trigger on `rule_proposal` allows only `AI_PROPOSED` or `VERIFIER_FAILED` at version 0. A deferred constraint trigger requires, at commit, a matching successful `ACCEPT_PROPOSAL` or `REJECT_PROPOSAL` `review_decision` for every move to `ACCEPTED` or `REJECTED`. `AgentSeeds` seeds accepted or rejected proposals only through helpers that insert the decision in the same transaction. Residual risk, recorded at the gate: `api_rw` can still insert a forged decision row; a separate decision role is out of P3b scope.
 
 ## File Structure
 
@@ -6627,7 +6628,7 @@ Expected: PASS. TraceabilityIT rule 7 finds every P3b row named in this plan and
 Create `docs/superpowers/evidence/P3b-gate.md` with:
 1. **Scope.** The 65 rows and the commits from Tasks 1-8 (`git log --oneline 04a183f..HEAD`).
 2. **PROC-04 assertion changes.** Copy decision 9's list. For each line, give the old assertion, the new one and why it is not weaker. Add any change made during execution. Add any `ArchitectureTest` exclusion added in Task 7 Step 3, with its reason.
-3. **Decisions.** Decisions 1-20, each with its outcome. Mark the human ones and record who approved each, and when.
+3. **Decisions.** Decisions 1-21, each with its outcome. Mark the human ones and record who approved each, and when.
 4. **Evaluation.** A link to `P3b-eval.md`, its table copied in, and the sentence that live model quality is not measured.
 5. **Not done.** List these:
    - SEC-19 not run;
