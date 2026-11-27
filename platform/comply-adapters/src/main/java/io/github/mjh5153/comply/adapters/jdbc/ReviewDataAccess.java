@@ -9,6 +9,7 @@ import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
+import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import io.github.mjh5153.comply.shared.domain.SourceId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -29,7 +30,8 @@ final class ReviewDataAccess {
 
     static MemberRun memberRun(ResultSet rs) throws SQLException {
         return new MemberRun(rs.getObject("run_id", UUID.class), SourceId.of(rs.getString("source_id")),
-                rs.getString("request_key"), ContentHash.parse(rs.getString("content_hash")));
+                rs.getString("request_key"), ContentHash.parse(rs.getString("content_hash")),
+                new RecordedInstant(rs.getTimestamp("processed_at").toInstant()));
     }
 
     static CurrentPointer currentPointer(JdbcClient jdbc, boolean lock) {
@@ -41,7 +43,7 @@ final class ReviewDataAccess {
 
     static List<MemberRun> membersOf(JdbcClient jdbc, CatalogVersionId id) {
         return jdbc.sql("""
-                        select r.run_id, r.source_id, r.request_key, r.content_hash
+                        select r.run_id, r.source_id, r.request_key, r.content_hash, r.processed_at
                         from comply.catalog_version_member m join comply.normalization_run r on r.run_id = m.run_id
                         where m.catalog_version_id = :id order by r.source_id, r.request_key""")
                 .param("id", id.value()).query((rs, n) -> memberRun(rs)).list();

@@ -1,0 +1,106 @@
+package io.github.mjh5153.comply.adapters.jdbc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.jdbc.testing.AgentSeeds;
+import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@Implements({"DATA-16", "DATA-17", "DATA-32", "ARCH-18", "AGT-21", "INV-17", "NORM-13", "AGT-32"})
+class AgentTablesIT {
+    static final PostgresTestDatabase DB = PostgresTestDatabase.get();
+    static final Set<String> FORBIDDEN_COLUMN_WORDS =
+            Set.of("prompt", "response", "reasoning", "completion", "message", "text", "tenant", "subject");
+    /** A version identifier of a prompt template, not prompt content (DATA-16 records versions). */
+    static final Set<String> VERSION_COLUMNS = Set.of("inference_run.prompt_version");
+
+    static JdbcClient admin() {
+        return DB.admin();
+    }
+
+    static JdbcClient as(String role) {
+        return JdbcClient.create(DB.loginAs(role).dataSource());
+    }
+
+    static int status(UUID proposalId, String status) {
+        return as("api_rw").sql("UPDATE comply.rule_proposal SET status = :s, version = version + 1 "
+                + "WHERE proposal_id = :id").param("s", status).param("id", proposalId).update();
+    }
+
+    @Test
+    @Tag("DATA-16")
+    @Tag("DATA-32")
+    void DATA16_DATA32_agentRecordsHaveNoColumnForPromptsResponsesOrReasoning() {
+        List<String> columns = admin().sql("SELECT table_name || '.' || column_name FROM information_schema.columns "
+                + "WHERE table_schema = 'comply' AND table_name IN ('agent_run', 'inference_run', 'agent_tool_invocation')")
+                .query(String.class).list();
+        assertThat(columns).hasSizeGreaterThan(30);
+        assertThat(columns).contains(VERSION_COLUMNS.toArray(new String[0]));
+        assertThat(columns).filteredOn(c -> !VERSION_COLUMNS.contains(c))
+                .noneMatch(c -> FORBIDDEN_COLUMN_WORDS.stream().anyMatch(c::contains));
+    }
+
+    @Test
+    @Tag("DATA-17")
+    void DATA17_proposalDecisionsAreReviewDecisionsNotACopy() {
+        List<String> tables = admin().sql("SELECT table_name FROM information_schema.tables WHERE table_schema = 'comply' "
+                + "AND (table_name LIKE '%decision%' OR table_name LIKE '%review%')").query(String.class).list();
+        assertThat(tables).containsExactly("review_decision");
+        assertThat(admin().sql("SELECT column_name FROM information_schema.columns WHERE table_schema = 'comply' "
+                + "AND table_name = 'rule_proposal'").query(String.class).list())
+                .doesNotContain("decided_by", "decided_at", "reason", "subject_ref");
+    }
+
+    @Test
+    @Tag("ARCH-18")
+    void ARCH18_proposalStatusMovesOnlyAlongItsStateMachine() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        UUID failed = AgentSeeds.stagedProposal(DB, "VERIFIER_FAILED").proposalId();
+        assertThatThrownBy(() -> status(failed, "ACCEPTED")).rootCause()
+                .hasMessageContaining("rule_proposal transition not allowed");
+        assertThatThrownBy(() -> as("api_rw").sql("UPDATE comply.rule_proposal SET body = '{}'::jsonb "
+                + "WHERE proposal_id = :id").param("id", staged.proposalId()).update()).rootCause()
+                .hasMessageContaining("permission denied");
+        assertThat(status(staged.proposalId(), "ACCEPTED")).isEqualTo(1);
+        assertThatThrownBy(() -> status(staged.proposalId(), "REJECTED")).rootCause()
+                .hasMessageContaining("rule_proposal transition not allowed");
+        assertThatThrownBy(() -> as("api_rw").sql("DELETE FROM comply.rule_proposal WHERE proposal_id = :id")
+                .param("id", staged.proposalId()).update()).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    @Tag("AGT-21")
+    void AGT21_agentRecordsAreAppendOnlyAndAFinishedRunCannotChange() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");   // its run is STAGED
+        assertThatThrownBy(() -> as("api_rw").sql("UPDATE comply.agent_run SET iterations = 2 WHERE agent_run_id = :id")
+                .param("id", staged.runId()).update()).rootCause().hasMessageContaining("agent_run is finished");
+        for (String table : List.of("inference_run", "agent_tool_invocation")) {
+            assertThatThrownBy(() -> admin().sql("DELETE FROM comply." + table).update())
+                    .isInstanceOf(DataAccessException.class);
+        }
+    }
+
+    @Test
+    @Tag("INV-17")
+    @Tag("NORM-13")
+    @Tag("AGT-32")
+    void INV17_NORM13_AGT32_theApiRoleCannotWriteRulesPublishedTablesOrThePointer() {
+        for (String sql : List.of(
+                "INSERT INTO comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator, predicate, "
+                        + "predicate_hash, supporting_locators, created_at) VALUES (gen_random_uuid(), 'x', "
+                        + "gen_random_uuid(), 'x', '{}', 'sha256:" + "0".repeat(64) + "', ARRAY['x'], now())",
+                "UPDATE comply.current_published SET version = version + 1",
+                "INSERT INTO comply.catalog_version_status (catalog_version_id, status, recorded_at) VALUES ('x', 'PUBLISHED', now())",
+                "INSERT INTO comply.fact_definition (fact_id, version, fact_type, status) VALUES ('a.b', 9, 'BOOLEAN', 'CONFIRMED')")) {
+            assertThatThrownBy(() -> as("api_rw").sql(sql).update()).rootCause().hasMessageContaining("permission denied");
+        }
+    }
+}

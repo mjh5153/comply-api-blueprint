@@ -66,7 +66,7 @@ public final class JdbcReviewRepository implements DraftRepository, ReviewDecisi
         return guarded(() -> readOnly.execute(status -> {
             Optional<DraftRow> row = jdbc.sql("""
                             select d.draft_id, d.state, d.version, d.created_at, r.run_id, r.source_id, r.request_key,
-                                r.content_hash, r.parser_id, r.status, r.unit_count
+                                r.content_hash, r.processed_at, r.parser_id, r.status, r.unit_count
                             from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
                             where d.draft_id = :id""")
                     .param("id", draftId)

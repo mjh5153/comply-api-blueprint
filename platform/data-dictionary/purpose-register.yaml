@@ -1,4 +1,4 @@
-# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-27, DATA-30, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
+# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-16, DATA-17, DATA-27, DATA-30, DATA-32, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
 # Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
 # with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
 version: 1
@@ -59,6 +59,21 @@ indexes:
   - name: review_decision_by_draft
     table: review_decision
     accessPath: who approved this draft (JdbcPublicationTx.approverOf)
+  - name: agent_run_one_active_per_draft
+    table: agent_run
+    accessPath: at most one active run per draft, the conflict target of starting a run (JdbcAgentRecordRepository.start)
+  - name: inference_run_by_run
+    table: inference_run
+    accessPath: the model calls of one agent run (JdbcAgentRecordRepository.inferencesOf)
+  - name: agent_tool_invocation_by_run
+    table: agent_tool_invocation
+    accessPath: the tool calls of one agent run (JdbcAgentRecordRepository.invocationsOf)
+  - name: catalog_rule_by_ruleset
+    table: catalog_rule
+    accessPath: the rules of one ruleset version (JdbcPublicationTx.rulesOf)
+  - name: review_decision_by_proposal
+    table: review_decision
+    accessPath: the decision recorded for one rule proposal (JdbcProposalDecisionRepository.decisionOf)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -246,6 +261,8 @@ classes:
       decided_at: {purpose: ordering of decisions, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       reason: {purpose: why a draft was rejected, missing: store SQL NULL unless the action is REJECT, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
       findings: {purpose: validation findings for a failed VALIDATE (empty array otherwise), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      artifact_type: {purpose: whether the decision is on a draft or on a rule proposal (DATA-17), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      proposal_id: {purpose: which rule proposal an ACCEPT_PROPOSAL or REJECT_PROPOSAL decided, missing: store SQL NULL unless the artifact is a RULE_PROPOSAL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
 
   - name: catalog_version
     table: comply.catalog_version
@@ -294,7 +311,7 @@ classes:
     columns:
       ruleset_version_id: {purpose: immutable version identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       catalog_version_id: {purpose: the one catalog version it binds, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      rule_count: {purpose: number of rules (zero in P3a), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_count: {purpose: number of rules; equals its catalog_rule rows at commit, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
 
   - name: catalog_version_status
     table: comply.catalog_version_status
@@ -448,3 +465,143 @@ classes:
       state: {purpose: workflow state, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
       version: {purpose: compare-and-set guard, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
       created_at: {purpose: system-recorded creation time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: agent_run
+    table: comply.agent_run
+    consumers: [agent run accountability (AGT-21), one active run per draft (DATA-16), run outcome review (OBS-03)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: started_at and ended_at are system-recorded; state is the current run state only
+    lineage: inserted STARTED by the agent workflow on the API pool; only state, iterations, reason, budget_outcome and ended_at change, until STAGED or FAILED_CLOSED; never deleted; holds codes, counts and versions only (DATA-32)
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      agent_run_id: {purpose: run identity and join key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      draft_id: {purpose: which draft the run proposes rules for, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_type: {purpose: scope guard (always SHARED_CATALOG), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      agent_type: {purpose: which agent workflow ran, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      agent_version: {purpose: which agent workflow version ran, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      tool_policy_version: {purpose: which tool policy governed the run, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      state: {purpose: run state machine position, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason: {purpose: fixed fail reason of a FAILED_CLOSED run, missing: store SQL NULL unless the state is FAILED_CLOSED, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      iterations: {purpose: verifier correction iterations used (at most 2), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      budget_outcome: {purpose: whether the run stayed within its budget, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      started_at: {purpose: system-recorded start time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ended_at: {purpose: system-recorded end time of a finished run, missing: store SQL NULL until the run is finished, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: inference_run
+    table: comply.inference_run
+    consumers: [model call accountability (AGT-21), hashes and counts only (DATA-16), cost and latency review (OBS-03)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: recorded_at is system-recorded; latency_ms is measured by the workflow
+    lineage: inserted once per model call by the agent workflow; never updated or deleted; holds hashes, counts, codes and versions only, never a prompt or response (DATA-32)
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      inference_id: {purpose: model call identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      agent_run_id: {purpose: which agent run made the call, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_type: {purpose: scope guard (always SHARED_CATALOG), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      stage: {purpose: which workflow stage called the model, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_locator: {purpose: which unit the call concerned, missing: store SQL NULL for a call about the whole draft, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      model_id: {purpose: which model answered, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      prompt_version: {purpose: which prompt template version was used, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      input_hash: {purpose: hash of the rendered input (never the input itself), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      output_hash: {purpose: hash of the model output (never the output itself), missing: store SQL NULL when the call produced no output, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      schema_name: {purpose: which output contract the output was checked against, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      validation: {purpose: result of the output contract check, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: whether the call succeeded, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      failure: {purpose: fixed failure code of a failed call, missing: store SQL NULL unless the call failed, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      input_tokens: {purpose: token accounting and budget, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      output_tokens: {purpose: token accounting and budget, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      latency_ms: {purpose: latency review, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      cost_micros: {purpose: cost accounting and budget in micro-dollars, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      recorded_at: {purpose: system-recorded call time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: agent_tool_invocation
+    table: comply.agent_tool_invocation
+    consumers: [tool call accountability (AGT-21), hashes and counts only (DATA-16), tool policy review (OBS-03)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: recorded_at is system-recorded
+    lineage: inserted once per tool call by the agent workflow; never updated or deleted; holds an argument hash and a count only (DATA-32)
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      invocation_id: {purpose: tool call identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      agent_run_id: {purpose: which agent run made the call, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      tool: {purpose: which tool was called, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      argument_hash: {purpose: hash of the call arguments (never the arguments themselves), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      decision: {purpose: whether the tool policy allowed the call, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      result_count: {purpose: how many records the call returned, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      recorded_at: {purpose: system-recorded call time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: rule_proposal
+    table: comply.rule_proposal
+    consumers: [human review of proposed rules (ARCH-18), per-proposal decision (AC-05), source of published rules (NORM-13)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: staged_at is system-recorded; status is the current review state only
+    lineage: inserted AI_PROPOSED or VERIFIER_FAILED by the agent workflow; only status and version change, once, by the proposal decision; never deleted
+    # Rows with status <> 'ACCEPTED' follow POL-OPS-ATTEMPT; accepted proposals follow POL-REG-EVIDENCE (the P3a decision 16 pattern used on review_decision).
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      proposal_id: {purpose: proposal identity and decision join key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      draft_id: {purpose: which draft the proposal belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      agent_run_id: {purpose: which agent run staged the proposal, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_locator: {purpose: which unit the rule is proposed for, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: proposal review state, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      version: {purpose: compare-and-set guard for the proposal decision, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      body: {purpose: the proposed rule document (rule-proposal/1), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      body_hash: {purpose: integrity and repeatability check of the body, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      findings: {purpose: verifier findings as fixed codes and locators, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      inference_ids: {purpose: which model calls produced the proposal, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      staged_at: {purpose: system-recorded staging time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: fact_definition
+    table: comply.fact_definition
+    consumers: [type check of proposed predicates (NORM-13), fact validation at validate (AC-05)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: not time-bearing; versioned by fact_id and version
+    lineage: seeded PROVISIONAL by migration V8; the owner confirms or replaces the seed at the P3b gate; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      fact_id: {purpose: fact identity used by predicates, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      version: {purpose: fact definition version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      fact_type: {purpose: value type of the fact, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      allowed_values: {purpose: allowed values of an ENUM fact (empty array otherwise), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: whether the owner confirmed the definition, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_rule
+    table: comply.catalog_rule
+    consumers: [published applicability rules for scans (NORM-13), immutable ruleset content (INV-01)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: created_at is system-recorded at publication
+    lineage: inserted by the publisher with its ruleset version, only from an ACCEPTED proposal of the ruleset's own draft; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      rule_id: {purpose: published rule identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ruleset_version_id: {purpose: which ruleset version carries the rule, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      proposal_id: {purpose: the accepted proposal the rule was published from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_locator: {purpose: which unit the rule applies to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      predicate: {purpose: the rule predicate (predicate/1), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      predicate_hash: {purpose: integrity and repeatability check of the predicate, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      supporting_locators: {purpose: units that support the rule, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      created_at: {purpose: system-recorded publication time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

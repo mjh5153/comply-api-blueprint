@@ -64,11 +64,34 @@ class PublicationServiceTest {
 
         MemberRun first = ReviewFakes.run("hipaa-45-cfr", "part-164", 'b');
         UUID firstDraft = approved(first);
-        // approved before the first publication, so validation (which sees an empty catalog) passes; publish must still refuse it
-        UUID sameContent = approved(new MemberRun(UUID.randomUUID(), first.sourceId(), first.requestKey(), first.contentHash()));
+        // a second draft of the same normalization run, approved before the first publication
+        UUID sameRun = approved(first);
         publication.publish(firstDraft, publisher);
-        ReviewServiceTest.assertCode(() -> publication.publish(sameContent, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        ReviewServiceTest.assertCode(() -> publication.publish(sameRun, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
         assertThat(store.catalogs).hasSize(1);
+    }
+
+    @Test
+    @Tag("NORM-16")
+    @Tag("FR-07")
+    void NORM16_FR07_aParserFixWithTheSameContentHashPublishes() {
+        UUID firstDraft = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b', ReviewFakes.NOW.minusSeconds(60)));
+        UUID parserFix = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b', ReviewFakes.NOW));
+        publication.publish(firstDraft, publisher);
+        assertThat(publication.publish(parserFix, publisher).state()).isEqualTo(DraftState.PUBLISHED);
+        assertThat(store.catalogs).hasSize(2);
+    }
+
+    @Test
+    @Tag("NORM-16")
+    @Tag("INV-01")
+    void NORM16_INV01_publishRefusesAStaleDraft() {
+        UUID older = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b', ReviewFakes.NOW.minusSeconds(60)));
+        UUID newer = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'c', ReviewFakes.NOW));
+        publication.publish(newer, publisher);
+        ReviewServiceTest.assertCode(() -> publication.publish(older, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        assertThat(store.catalogs).hasSize(1);
+        assertThat(store.pointerVersion).isEqualTo(1);
     }
 
     @Test

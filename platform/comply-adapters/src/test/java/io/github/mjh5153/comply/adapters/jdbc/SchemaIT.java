@@ -26,7 +26,8 @@ class SchemaIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check",
             "normalization_run", "normalized_unit", "catalog_draft", "review_decision", "catalog_version",
-            "catalog_version_member", "ruleset_version", "catalog_version_status", "current_published");
+            "catalog_version_member", "ruleset_version", "catalog_version_status", "current_published",
+            "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule");
     static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
@@ -75,7 +76,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);

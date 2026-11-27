@@ -26,7 +26,7 @@ class VersionRecordsTest {
     static final ContentHash H2 = ContentHash.parse("sha256:" + "b".repeat(64));
 
     static MemberRun run(String source, String request, ContentHash hash) {
-        return new MemberRun(UUID.randomUUID(), SourceId.of(source), request, hash);
+        return new MemberRun(UUID.randomUUID(), SourceId.of(source), request, hash, AT);
     }
 
     @Test
@@ -73,7 +73,8 @@ class VersionRecordsTest {
 
         assertThat(CatalogMembership.next(List.of(), nistOld)).containsExactly(nistOld.runId());
         assertThat(CatalogMembership.next(List.of(nistOld, hipaa), nistNew)).containsExactly(hipaa.runId(), nistNew.runId());
-        assertThat(CatalogMembership.conflicts(List.of(nistOld, hipaa), run("nist-sp-800-53-r5", "catalog", H1))).isTrue();
+        assertThat(CatalogMembership.conflicts(List.of(nistOld, hipaa), nistOld)).isTrue();
+        assertThat(CatalogMembership.conflicts(List.of(nistOld, hipaa), run("nist-sp-800-53-r5", "catalog", H1))).isFalse();
         assertThat(CatalogMembership.conflicts(List.of(nistOld, hipaa), nistNew)).isFalse();
         assertThatThrownBy(() -> CatalogMembership.next(List.of(nistOld), nistOld)).isInstanceOf(IllegalArgumentException.class);
     }

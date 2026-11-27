@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 /** Spec §5, catalog part. Returns fixed finding codes in declaration order; never document text (OBS-03). */
-@Implements({"NORM-16", "OBS-03"})
+@Implements({"NORM-16", "OBS-03", "FR-07"})
 public final class DraftValidator {
     private DraftValidator() {
     }
@@ -33,6 +33,9 @@ public final class DraftValidator {
         }
         if (CatalogMembership.conflicts(currentMembers, draft.run())) {
             findings.add(FindingCode.CURRENT_CONFLICT);
+        }
+        if (CatalogMembership.stale(currentMembers, draft.run())) {
+            findings.add(FindingCode.STALE_DRAFT);
         }
         return List.copyOf(findings);
     }

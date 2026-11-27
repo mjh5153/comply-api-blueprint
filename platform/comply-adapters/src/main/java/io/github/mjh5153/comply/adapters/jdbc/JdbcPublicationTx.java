@@ -56,7 +56,7 @@ final class JdbcPublicationTx implements PublicationTx {
     @Override
     public RunRecord run(UUID runId) {
         return jdbc.sql("""
-                        select run_id, source_id, request_key, content_hash, status, unit_count
+                        select run_id, source_id, request_key, content_hash, processed_at, status, unit_count
                         from comply.normalization_run where run_id = :id""")
                 .param("id", runId)
                 .query((rs, n) -> new RunRecord(ReviewDataAccess.memberRun(rs), rs.getString("status").equals("SUCCEEDED"),

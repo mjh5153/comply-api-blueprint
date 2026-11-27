@@ -45,10 +45,12 @@ public final class ReviewSeeds {
         return seed("FAILED", null, 0);
     }
 
-    /** Moves a draft to HUMAN_APPROVED as if the reviewer had validated and approved it. */
+    /** Moves a draft to HUMAN_APPROVED through VALIDATED as if the reviewer had validated and approved it. */
     public void approve(UUID draftId, String subjectRef) {
-        db.admin().sql("update comply.catalog_draft set state = 'HUMAN_APPROVED', version = version + 2 where draft_id = :d")
-                .param("d", draftId).update();
+        db.admin().sql("update comply.catalog_draft set state = 'VALIDATED', version = version + 1 "
+                + "where draft_id = :d and state = 'DRAFT_PARSED'").param("d", draftId).update();
+        db.admin().sql("update comply.catalog_draft set state = 'HUMAN_APPROVED', version = version + 1 "
+                + "where draft_id = :d and state = 'VALIDATED'").param("d", draftId).update();
         db.admin().sql("""
                 insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role, decided_at, findings)
                 values (:id, :d, 'APPROVE', 'SUCCEEDED', :s, 'CATALOG_REVIEWER', now(), '{}')""")

@@ -68,7 +68,7 @@ public final class PublicationService {
         CurrentPointer pointer = tx.currentPointer();
         List<MemberRun> current = pointer.catalogVersionId() == null ? List.of() : tx.membersOf(pointer.catalogVersionId());
         if (!run.succeeded() || tx.storedUnitCount(draft.runId()) != run.recordedUnitCount()
-                || CatalogMembership.conflicts(current, run.run())) {
+                || CatalogMembership.conflicts(current, run.run()) || CatalogMembership.stale(current, run.run())) {
             throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
         }
 

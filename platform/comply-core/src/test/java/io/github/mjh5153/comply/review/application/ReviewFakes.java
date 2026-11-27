@@ -54,8 +54,12 @@ final class ReviewFakes {
     }
 
     static MemberRun run(String source, String request, char hash) {
+        return run(source, request, hash, NOW);
+    }
+
+    static MemberRun run(String source, String request, char hash, Instant processedAt) {
         return new MemberRun(UUID.randomUUID(), SourceId.of(source), request,
-                ContentHash.parse("sha256:" + String.valueOf(hash).repeat(64)));
+                ContentHash.parse("sha256:" + String.valueOf(hash).repeat(64)), new RecordedInstant(processedAt));
     }
 
     static final class Store implements DraftRepository, ReviewDecisionRepository, PublicationRepository, PublicationTx {

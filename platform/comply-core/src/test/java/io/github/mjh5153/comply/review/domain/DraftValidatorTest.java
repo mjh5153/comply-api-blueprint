@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 @Implements({"NORM-16"})
 class DraftValidatorTest {
     static final ContentHash H1 = ContentHash.parse("sha256:" + "a".repeat(64));
-    static final MemberRun RUN = new MemberRun(UUID.randomUUID(), SourceId.of("nist-sp-800-53-r5"), "catalog", H1);
+    static final RecordedInstant T0 = new RecordedInstant(Instant.parse("2026-11-01T00:00:00Z"));
+    static final MemberRun RUN = new MemberRun(UUID.randomUUID(), SourceId.of("nist-sp-800-53-r5"), "catalog", H1, T0);
 
     static DraftSnapshot draft(boolean runSucceeded, UnitCheck... units) {
         return new DraftSnapshot(UUID.randomUUID(), DraftState.DRAFT_PARSED, 0,
@@ -61,10 +62,36 @@ class DraftValidatorTest {
     @Test
     @Tag("NORM-16")
     void NORM16_currentConflictAndFindingsComeInCodeOrder() {
-        MemberRun sameContent = new MemberRun(UUID.randomUUID(), RUN.sourceId(), RUN.requestKey(), H1);
-        assertThat(DraftValidator.check(draft(true, ROOT), List.of(sameContent))).containsExactly(FindingCode.CURRENT_CONFLICT);
-        assertThat(DraftValidator.check(draft(false, ROOT, new UnitCheck("nist:ac-1", "nist:zz", false)), List.of(sameContent)))
+        MemberRun sameRun = RUN;
+        assertThat(DraftValidator.check(draft(true, ROOT), List.of(sameRun))).containsExactly(FindingCode.CURRENT_CONFLICT);
+        MemberRun newer = new MemberRun(UUID.randomUUID(), RUN.sourceId(), RUN.requestKey(), H1,
+                new RecordedInstant(T0.value().plusSeconds(60)));
+        assertThat(DraftValidator.check(draft(false, ROOT, new UnitCheck("nist:ac-1", "nist:zz", false)),
+                List.of(sameRun, newer)))
                 .containsExactly(FindingCode.RUN_NOT_SUCCEEDED, FindingCode.UNIT_SCHEMA_INVALID,
-                        FindingCode.LOCATOR_MISSING, FindingCode.DUPLICATE_CITATION, FindingCode.CURRENT_CONFLICT);
+                        FindingCode.LOCATOR_MISSING, FindingCode.DUPLICATE_CITATION, FindingCode.CURRENT_CONFLICT,
+                        FindingCode.STALE_DRAFT);
+    }
+
+    @Test
+    @Tag("NORM-16")
+    @Tag("FR-07")
+    void NORM16_FR07_aConflictMeansTheSameNormalizationRun() {
+        MemberRun parserFix = new MemberRun(UUID.randomUUID(), RUN.sourceId(), RUN.requestKey(), RUN.contentHash(),
+                new RecordedInstant(T0.value().minusSeconds(60)));
+        assertThat(DraftValidator.check(draft(true, ROOT), List.of(parserFix))).isEmpty();
+        assertThat(DraftValidator.check(draft(true, ROOT), List.of(RUN))).containsExactly(FindingCode.CURRENT_CONFLICT);
+    }
+
+    @Test
+    @Tag("NORM-16")
+    @Tag("FR-07")
+    void NORM16_FR07_aDraftOlderThanTheCurrentMemberIsStale() {
+        MemberRun newer = new MemberRun(UUID.randomUUID(), RUN.sourceId(), RUN.requestKey(), H1,
+                new RecordedInstant(T0.value().plusSeconds(1)));
+        MemberRun otherRequest = new MemberRun(UUID.randomUUID(), RUN.sourceId(), "other-key", H1,
+                new RecordedInstant(T0.value().plusSeconds(1)));
+        assertThat(DraftValidator.check(draft(true, ROOT), List.of(newer))).containsExactly(FindingCode.STALE_DRAFT);
+        assertThat(DraftValidator.check(draft(true, ROOT), List.of(otherRequest))).isEmpty();
     }
 }
