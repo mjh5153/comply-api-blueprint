@@ -18,7 +18,7 @@
 
 **Specs:** `docs/superpowers/specs/2026-11-26-phase-3b-agent-proposals-design.md` (P3b, Gate A approved 2026-11-26, recorded 04a183f), governed by `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (umbrella). Where they disagree, the umbrella governs. ADR: `docs/adr/ADR-009-deterministic-workflow-bounded-agents.md`.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-11-27, "Approved"; decisions 1–9 and 20 approved as written; subagent-driven execution as recommended).
 
 ## Global Constraints
 
