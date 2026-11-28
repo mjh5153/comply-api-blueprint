@@ -238,7 +238,8 @@ class PurposeRegisterIT {
                 "service", "span_id", "http_method", "http_route", "http_status", "duration_ms", "error_type",
                 "event", "request_key", "parser_id", "status", "failure_reason", "unit_count", "review_action", "draft_id",
                 "subject_ref", "outcome", "reason", "boundary", "agent_run_id", "stage", "proposal_id", "input_hash",
-                "output_hash", "input_tokens", "output_tokens"));
+                "output_hash", "input_tokens", "output_tokens", "rule_count", "active_tenant", "active_global",
+                "published_count"));
         Arrays.stream(CorrelationKey.values()).map(CorrelationKey::key).forEach(allowed::add);
         assertThat((List<String>) register.get("logAttributes")).isSubsetOf(allowed);
     }

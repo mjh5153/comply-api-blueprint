@@ -16,7 +16,8 @@ import org.testcontainers.utility.DockerImageName;
 /** One PostgreSQL 16 container per JVM, migrated once. Superuser bypasses RLS: use loginAs(...) for RLS tests. */
 @Implements({"TEST-04", "TF-10"})
 public final class PostgresTestDatabase {
-    private static final Set<String> GROUP_ROLES = Set.of("api_rw", "worker_rw", "ingestion_rw", "publisher");
+    private static final Set<String> GROUP_ROLES = Set.of("api_rw", "worker_rw", "ingestion_rw", "publisher",
+            "outbox_relay");
     private static final PostgreSQLContainer<?> CONTAINER =
             new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
     private static final String MIGRATOR_LOGIN = "comply_migrator_login";

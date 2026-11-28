@@ -58,6 +58,11 @@ logAttributes:
   - output_hash
   - input_tokens
   - output_tokens
+  # Phase 4a scan path: counts only (OBS-03, DATA-32).
+  - rule_count
+  - active_tenant
+  - active_global
+  - published_count
 
 indexes:
   - name: source_check_by_request
@@ -84,6 +89,12 @@ indexes:
   - name: review_decision_by_proposal
     table: review_decision
     accessPath: the decision recorded for one rule proposal (JdbcProposalDecisionRepository.decisionOf)
+  - name: scan_by_fingerprint
+    table: scan
+    accessPath: the scans of one tenant with the same input fingerprint, for deduplication (scan repository, P4a Task 5)
+  - name: scan_by_status
+    table: scan
+    accessPath: the scans of one tenant in a given status, for tenant admission counts and expiry sweeps (scan repository, P4a Task 5)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -186,6 +197,9 @@ derivedCopies:
   - name: normalized_unit
     rebuildFrom: its run's raw artifact and parser version
     purgeBy: with its run
+  - name: evidence_bundle
+    rebuildFrom: the catalog version's normalized units, by the ordered rule ids hashed in rule_set_hash
+    purgeBy: disposition of POL-REG-EVIDENCE; a bundle is rebuilt on demand, so a purge loses nothing
 
 classes:
   - name: tenant
@@ -615,3 +629,243 @@ classes:
       predicate_hash: {purpose: integrity and repeatability check of the predicate, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       supporting_locators: {purpose: units that support the rule, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       created_at: {purpose: system-recorded publication time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: operating_context_version
+    table: comply.operating_context_version
+    consumers: [tenant operating context versions pinned by scans (CTX-03; DATA-13), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: created_at is the system-recorded acceptance time; a change is a new version
+    lineage: inserted by the context service with its assertions; never updated or deleted, not even by the owner
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      context_version_id: {purpose: immutable context version identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      supersedes: {purpose: the context version this one replaces, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      content_hash: {purpose: integrity and repeatability check of the context content, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      created_at: {purpose: system-recorded acceptance time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: fact_assertion
+    table: comply.fact_assertion
+    consumers: [operating facts the tenant asserts for applicability (CTX-03; CTX-05; DATA-13), fact provenance and verification (FR-10)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: observed_at is when the tenant observed the fact; received_at is system-recorded; late flags a stale observation
+    lineage: inserted with its context version; never updated or deleted, not even by the owner
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      context_version_id: {purpose: which context version holds the assertion, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ordinal: {purpose: stable order of assertions within the context version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      fact_id: {purpose: which defined fact is asserted, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      fact_version: {purpose: which version of the fact definition applies, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      subject: {purpose: what the fact is about (an opaque tenant-chosen reference), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      value_state: {purpose: whether the value is known or unknown or absent, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      value: {purpose: the asserted boolean or string or number, missing: store SQL NULL when state is UNKNOWN or ABSENT; reject otherwise, unknown: state UNKNOWN; value is SQL NULL, notApplicable: state ABSENT; value is SQL NULL, stale: not applicable}
+      source: {purpose: who is the source of the assertion, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      method: {purpose: how the fact was established, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      observed_at: {purpose: when the fact was observed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      received_at: {purpose: system-recorded time the assertion was received, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      verification: {purpose: how far the assertion has been verified, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      verifier_ref: {purpose: who verified the assertion (opaque reference), missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      evidence_ref: {purpose: where the supporting evidence lives (reference only; never the evidence), missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      late: {purpose: whether the observation was older than the late threshold when received, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: assessment_scope_version
+    table: comply.assessment_scope_version
+    consumers: [assessment scope versions pinned by scans (CTX-03; DATA-13), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: created_at is the system-recorded acceptance time; a change is a new version
+    lineage: inserted with its regulations and items; never updated or deleted, not even by the owner
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_version_id: {purpose: immutable scope version identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      context_version_id: {purpose: the operating context version the scope was written against, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      supersedes: {purpose: the scope version this one replaces, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      content_hash: {purpose: integrity and repeatability check of the scope content, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      created_at: {purpose: system-recorded acceptance time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scope_regulation
+    table: comply.scope_regulation
+    consumers: [regulations in or out of an assessment scope (CTX-03; DATA-13)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: not time-bearing; fixed with its scope version
+    lineage: inserted with its scope version; never updated or deleted, not even by the owner
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_version_id: {purpose: which scope version holds the regulation, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      prefix: {purpose: catalog citation prefix of the regulation, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      included: {purpose: whether the regulation is in scope, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scope_item
+    table: comply.scope_item
+    consumers: [scoped entities and systems and datasets and processes and locations (CTX-03; DATA-13)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: not time-bearing; fixed with its scope version
+    lineage: inserted with its scope version; never updated or deleted, not even by the owner
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_version_id: {purpose: which scope version holds the item, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ordinal: {purpose: stable order of items within the scope version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      kind: {purpose: kind of scoped item, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ref: {purpose: tenant-chosen reference to the item, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      included: {purpose: whether the item is in scope, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason: {purpose: why the item is in or out of scope, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scan
+    table: comply.scan
+    consumers: [scan acceptance and state for the tenant (SCAN-15; INV-02), admission accounting (REL-11), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: accepted_at and status_changed_at are system-recorded; status is current state only
+    lineage: inserted ACCEPTED with its pinned versions; only status, version, resume status, status time, completion time and failure code change, along the allowed moves; never deleted
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scan_id: {purpose: scan identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: current scan state, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
+      version: {purpose: compare-and-set counter; rises by one on every update, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
+      resume_status: {purpose: the state a retryable failure resumes into, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      context_version_id: {purpose: the pinned operating context version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scope_version_id: {purpose: the pinned assessment scope version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      catalog_version_id: {purpose: the pinned catalog version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      ruleset_version_id: {purpose: the pinned ruleset version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      engine_version: {purpose: the pinned evaluation engine version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      classifier_version: {purpose: the pinned classifier version when one is used, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      prompt_version: {purpose: the pinned prompt version when explanation is used, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      model_version: {purpose: the pinned model version when explanation is used, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      fingerprint: {purpose: hash of every pinned input (the deduplication key), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      options_hash: {purpose: hash of the request options, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      accepted_at: {purpose: system-recorded acceptance time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status_changed_at: {purpose: when the status last changed (for lease and expiry checks), missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each change}
+      completed_at: {purpose: when the scan completed, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      failure_code: {purpose: machine code of the last failure, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: scan_idempotency_key
+    table: comply.scan_idempotency_key
+    consumers: [idempotent scan requests (SCAN-15), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: created_at is system-recorded
+    lineage: inserted with its scan; never updated or deleted
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      idempotency_key: {purpose: the caller-supplied idempotency key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      request_hash: {purpose: hash of the request the key was first used with, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scan_id: {purpose: the scan the key resolved to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      created_at: {purpose: system-recorded first use time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scan_result
+    table: comply.scan_result
+    consumers: [the persisted scan result summary (SCAN-15; DATA-13), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: evaluated_at is the system-recorded evaluation time
+    lineage: inserted once by the scan worker with the applicability results; never updated or deleted
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scan_id: {purpose: which scan the result belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_count: {purpose: number of rules evaluated, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      applicable_count: {purpose: rules that apply, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      not_applicable_count: {purpose: rules that do not apply, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      exempt_count: {purpose: rules the tenant is exempt from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      out_of_scope_count: {purpose: rules outside the assessment scope, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      requires_more_information_count: {purpose: rules that need more facts, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      potentially_applicable_count: {purpose: rules that may apply, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      content_hash: {purpose: integrity and repeatability check of the result, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      evidence_bundle_hash: {purpose: hash of the evidence bundle the result cites, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      engine_version: {purpose: engine version that produced the result, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      evaluated_at: {purpose: system-recorded evaluation time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: applicability_result
+    table: comply.applicability_result
+    consumers: [the per-rule applicability outcome and trace (SCAN-15; DATA-13), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: evaluated_at is the system-recorded evaluation time
+    lineage: inserted by the scan worker with the scan result; never updated or deleted
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scan_id: {purpose: which scan the result belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_id: {purpose: which published rule was evaluated, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      predicate_hash: {purpose: hash of the predicate that was evaluated, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      result: {purpose: the applicability outcome, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      value: {purpose: the three-valued predicate value, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      review_status: {purpose: whether human review is needed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      trace: {purpose: structured evaluation trace without fact values, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      matched: {purpose: conditions that matched, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unmatched: {purpose: conditions that did not match, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      facts_used: {purpose: fact ids the evaluation used, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      missing_facts: {purpose: fact ids the evaluation needed and lacked, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      locators: {purpose: catalog units the rule cites, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      engine_version: {purpose: engine version that produced the outcome, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      evaluated_at: {purpose: system-recorded evaluation time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scan_admission
+    table: comply.scan_admission
+    consumers: [global active scan count for admission control (REL-11)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: current count only
+    lineage: one row inserted by migration V9; changed only by the scan admission trigger
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      singleton: {purpose: single-row key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      active_count: {purpose: number of active scans across all tenants, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each admission}
+
+  - name: evidence_bundle
+    table: comply.evidence_bundle
+    consumers: [clause bodies cited by scan results (NFR-07; ARCH-20; DEC-LOCALE)]
+    owner: platform-team
+    systemOfRecord: false
+    classification: derived
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: created_at is system-recorded; keyed by catalog version and rule set
+    lineage: rebuilt from the catalog version and the ordered rule ids; holds catalog text only, never a tenant column or tenant data
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      catalog_version_id: {purpose: which catalog version the bundle was built from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_set_hash: {purpose: hash of the ordered rule ids the bundle covers, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      bundle_hash: {purpose: integrity check of the bundle body, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      body: {purpose: the cited catalog clause bodies, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      created_at: {purpose: system-recorded build time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

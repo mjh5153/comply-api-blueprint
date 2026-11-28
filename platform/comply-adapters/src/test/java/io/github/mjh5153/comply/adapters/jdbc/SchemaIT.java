@@ -2,6 +2,7 @@ package io.github.mjh5153.comply.adapters.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
@@ -27,15 +28,16 @@ class SchemaIT {
     static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check",
             "normalization_run", "normalized_unit", "catalog_draft", "review_decision", "catalog_version",
             "catalog_version_member", "ruleset_version", "catalog_version_status", "current_published",
-            "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule");
-    static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator");
+            "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule",
+            "scan_admission", "evidence_bundle");
+    static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
     static final String INSERT_OUTBOX = """
             insert into comply.outbox_event (tenant_id, event_id, event_type, schema_version, payload, created_at)
             values (:t, :e, 'scan.requested', 1, '{}'::jsonb, now())""";
 
-    record KeyConstraint(String table, String name, String type, List<String> columns) {
+    record KeyConstraint(String table, String name, String type, List<String> columns, String referenced) {
     }
 
     static <T> T inContext(Login login, String tenantSetting, Function<JdbcClient, T> work) {
@@ -76,7 +78,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);
@@ -92,6 +94,7 @@ class SchemaIT {
 
         List<KeyConstraint> keys = DB.admin().sql("""
                 select rel.relname as tbl, con.conname as name, con.contype::text as type,
+                       (select r.relname from pg_class r where r.oid = con.confrelid) as referenced,
                        array(select att.attname::text from unnest(con.conkey) k
                              join pg_attribute att on att.attrelid = con.conrelid and att.attnum = k) as cols
                 from pg_constraint con
@@ -99,15 +102,19 @@ class SchemaIT {
                 join pg_namespace n on n.oid = rel.relnamespace
                 where n.nspname = 'comply' and con.contype in ('p', 'u', 'f')""")
                 .query((rs, i) -> new KeyConstraint(rs.getString("tbl"), rs.getString("name"), rs.getString("type"),
-                        Arrays.asList((String[]) rs.getArray("cols").getArray())))
+                        Arrays.asList((String[]) rs.getArray("cols").getArray()), rs.getString("referenced")))
                 .list();
 
+        // A tenant table may reference a shared catalog table (a scan pins a published ruleset), whose key has no
+        // tenant_id; every other key of a tenant table, including a reference to another tenant table, carries it.
         assertThat(keys).filteredOn(k -> tenantTables.contains(k.table()))
+                .filteredOn(k -> !(k.type().equals("f") && SHARED_TABLES.contains(k.referenced())))
                 .isNotEmpty()
                 .allSatisfy(k -> assertThat(k.columns()).as(k.name()).contains("tenant_id"));
     }
 
-    record PolicyRow(String table, String name, String permissive, String cmd, String qual, String withCheck) {
+    record PolicyRow(String table, String name, String permissive, String cmd, String qual, String withCheck,
+                     String roles) {
     }
 
     @Test
@@ -126,24 +133,35 @@ class SchemaIT {
         List<PolicyRow> policies = new TransactionTemplate(new DataSourceTransactionManager(adminDs)).execute(status -> {
             adminJdbc.sql("select set_config('search_path', 'pg_catalog', true)").query(String.class).single();
             return adminJdbc.sql("""
-                    select tablename, policyname, permissive, cmd, qual, with_check
+                    select tablename, policyname, permissive, cmd, qual, with_check, roles::text
                     from pg_policies where schemaname = 'comply'""")
                     .query((rs, i) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3),
-                            rs.getString(4), rs.getString(5), rs.getString(6)))
+                            rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)))
                     .list();
         });
 
         assertThat(tenantTables).isNotEmpty();
         assertThat(rlsForced).containsAll(tenantTables);
         for (String table : tenantTables) {
-            List<PolicyRow> forTable = policies.stream().filter(p -> p.table().equals(table)).toList();
+            // P4a decision 7: exactly one policy applies to PUBLIC (every role); the relay policies below are
+            // role-specific and are pinned separately.
+            List<PolicyRow> forTable = policies.stream()
+                    .filter(p -> p.table().equals(table) && p.roles().equals("{public}")).toList();
             assertThat(forTable).as("policies on %s", table).hasSize(1);
             PolicyRow policy = forTable.get(0);
+            assertThat(policy.name()).as("%s name", table).isEqualTo("tenant_isolation");
             assertThat(policy.permissive()).as("%s permissive", table).isEqualTo("PERMISSIVE");
             assertThat(policy.cmd()).as("%s cmd", table).isEqualTo("ALL");
             assertThat(policy.qual()).as("%s using", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
             assertThat(policy.withCheck()).as("%s with check", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
         }
+        // The only policies for a named role are the two outbox relay policies (DEC-RELAY-ROLE).
+        List<PolicyRow> roleSpecific = policies.stream().filter(p -> !p.roles().equals("{public}")).toList();
+        assertThat(roleSpecific).extracting(PolicyRow::table, PolicyRow::name, PolicyRow::permissive, PolicyRow::cmd,
+                        PolicyRow::roles, PolicyRow::qual, PolicyRow::withCheck)
+                .containsExactlyInAnyOrder(
+                        tuple("outbox_event", "relay_read", "PERMISSIVE", "SELECT", "{outbox_relay}", "true", null),
+                        tuple("outbox_event", "relay_publish", "PERMISSIVE", "UPDATE", "{outbox_relay}", "true", "true"));
     }
 
     @Test
@@ -152,18 +170,18 @@ class SchemaIT {
     void ARCH23_SEC03_runtimeRolesAreUnprivilegedNoLoginGroupsAndOwnNoTables() {
         List<String> privilegedRoles = DB.admin().sql("""
                 select rolname from pg_roles
-                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator')
+                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay')
                   and (rolcanlogin or rolcreaterole or rolcreatedb or rolsuper or rolbypassrls)""")
                 .query(String.class).list();
         List<String> ownedByRuntimeRole = DB.admin().sql("""
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 join pg_roles r on r.oid = c.relowner
                 where n.nspname = 'comply' and c.relkind = 'r'
-                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher')""")
+                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'outbox_relay')""")
                 .query(String.class).list();
         long existingGroupRoles = DB.admin().sql("""
                 select count(*) from pg_roles
-                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator')""")
+                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay')""")
                 .query(Long.class).single();
 
         assertThat(existingGroupRoles).isEqualTo(GROUP_ROLES.size());
