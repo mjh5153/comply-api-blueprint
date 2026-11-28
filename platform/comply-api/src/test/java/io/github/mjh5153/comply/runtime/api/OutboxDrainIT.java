@@ -186,7 +186,7 @@ class OutboxDrainIT {
             ResponseEntity<String> drained = running.get(30, TimeUnit.SECONDS);
             assertThat(drained.getStatusCode().value()).as(drained.getBody()).isEqualTo(200);
             ContextScopeApiIT.assertValid("DrainResponse", drained);
-            assertThat(body(drained).path("published").asInt()).isGreaterThanOrEqualTo(2);
+            assertThat(body(drained).path("published").asInt()).isEqualTo(2);
             assertThat(body(drained).path("failed").asInt()).isZero();
         } finally {
             release.countDown();
@@ -285,7 +285,7 @@ class OutboxDrainIT {
             assertThat(seen(scan)).isZero();
         }
         ResponseEntity<String> recovered = drain(operator);
-        assertThat(body(recovered).path("published").asInt()).isGreaterThanOrEqualTo(3);
+        assertThat(body(recovered).path("published").asInt()).isEqualTo(3);
         assertThat(body(recovered).path("failed").asInt()).isZero();
         for (String scan : next) {
             assertThat(seen(scan)).as("scan %s", scan).isEqualTo(1);

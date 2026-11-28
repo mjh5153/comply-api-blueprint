@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
  * itself runs on the relay pool and touches no tenant data on the API pool.
  */
 @RestController
-@Implements({"DEC-RELAY", "DEC-RELAY-ROLE", "SCAN-14"})
+@Implements({"DEC-RELAY", "DEC-RELAY-ROLE", "DATA-37", "SCAN-14"})
 public class OutboxDrainController {
     static final String ROLE = "OUTBOX_RELAY";
 

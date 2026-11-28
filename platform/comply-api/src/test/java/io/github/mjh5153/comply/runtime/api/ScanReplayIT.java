@@ -125,6 +125,12 @@ class ScanReplayIT {
         JsonNode second = JSON.readTree(rows.get(1).get("payload").toString());
         assertThat(second.path("scanId")).isEqualTo(first.path("scanId"));
         assertThat(second.path("fingerprint")).isEqualTo(first.path("fingerprint"));
+        assertThat(first.path("schemaVersion").asInt()).as("the payload carries its schema version").isEqualTo(1);
+        assertThat(first.path("tenantRef").asText()).as("the payload carries the tenant")
+                .isEqualTo(a.id.value().toString());
+        assertThat(second.path("schemaVersion")).isEqualTo(first.path("schemaVersion"));
+        assertThat(second.path("tenantRef")).isEqualTo(first.path("tenantRef"));
+        assertThat(second).as("the replayed payload is the same decoded ScanRequested").isEqualTo(first);
         assertThat(seen(scanId)).as("the publisher saw the replay").isEqualTo(2);
         assertThat(rows.get(1).get("published_at")).as("the fast path marked the replayed row").isNotNull();
         assertThat(admin.sql("select status, version from comply.scan where scan_id = :s")
