@@ -83,7 +83,7 @@ class RegisterRulesTest {
     void DECP3SPLIT_PROC02_phaseThreeSlicesOrderBetweenP2bAndP4() {
         assertThat(Phase.rank("P2b")).isLessThan(Phase.rank("P3a"));
         assertThat(Phase.rank("P3a")).isLessThan(Phase.rank("P3b"));
-        assertThat(Phase.rank("P3b")).isLessThan(Phase.rank("P4"));
+        assertThat(Phase.rank("P3b")).isLessThan(Phase.rank("P4a"));
         assertThat(Phase.isDue("P3a", "P3a")).isTrue();
         assertThat(Phase.isDue("P3b", "P3a")).isFalse();
         assertThat(Phase.isDue("P3a", "P3b")).isTrue();
@@ -91,5 +91,22 @@ class RegisterRulesTest {
         assertThatThrownBy(() -> Phase.rank("P3")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Phase.rank("P3c")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Phase.rank("P3a+")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("DEC-P4-SPLIT")
+    @Tag("PROC-02")
+    @Implements({"DEC-P4-SPLIT", "PROC-02"})
+    void DECP4SPLIT_PROC02_phaseFourSlicesOrderBetweenP3bAndP5() {
+        assertThat(Phase.rank("P3b")).isLessThan(Phase.rank("P4a"));
+        assertThat(Phase.rank("P4a")).isLessThan(Phase.rank("P4b"));
+        assertThat(Phase.rank("P4b")).isLessThan(Phase.rank("P5"));
+        assertThat(Phase.isDue("P4a", "P4a")).isTrue();
+        assertThat(Phase.isDue("P4b", "P4a")).isFalse();
+        assertThat(Phase.isDue("P4a", "P4b")).isTrue();
+        assertThat(Phase.isDue("P3b", "P4a")).isTrue();
+        assertThatThrownBy(() -> Phase.rank("P4")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P4c")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Phase.rank("P4a+")).isInstanceOf(IllegalArgumentException.class);
     }
 }
