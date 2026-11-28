@@ -27,10 +27,20 @@ public final class ScanProblems {
     }
 
     public static ResponseEntity<Map<String, Object>> of(ScanError error) {
+        if (error == ScanError.SCAN_RULE_INVALID || error == ScanError.PINNED_VERSION_MISSING) {
+            // Worker failure codes are never returned to a tenant: the response is the generic internal error.
+            return internal();
+        }
         Map<String, Object> body = Problems.body(error.status(), error.code().toLowerCase(Locale.ROOT).replace('_', '-'),
                 title(error));
         body.put("code", error.code());
         return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body);
+    }
+
+    /** The generic 500: no scan code, no worker title and nothing of the cause. */
+    static ResponseEntity<Map<String, Object>> internal() {
+        return ResponseEntity.status(500).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(Problems.body(500, "internal-error", "The request could not be completed"));
     }
 
     static String title(ScanError error) {
@@ -69,9 +79,6 @@ public final class ScanProblems {
                 return "Only the operator may call this endpoint";
             case RELAY_NOT_CONFIGURED:
                 return "The outbox relay is not configured";
-            case SCAN_RULE_INVALID:
-            case PINNED_VERSION_MISSING:
-                return "The scan could not be completed";
             default:
                 throw new IllegalArgumentException("unmapped code");
         }

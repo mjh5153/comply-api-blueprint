@@ -60,6 +60,10 @@ class ContextScopeApiIT {
     static void seed() {
         ApiTestDatabase.DB.seedTenant(TENANT_A, "ACTIVE");
         ApiTestDatabase.DB.seedTenant(TENANT_B, "ACTIVE");
+        seedRuleset();
+    }
+
+    static void seedRuleset() {
         ScanSeeds.publishedRuleset(ApiTestDatabase.DB,
                 List.of(predicate("{\"op\":\"fact.equals\",\"fact\":\"hipaa.covered_entity\",\"value\":true}"),
                         predicate("{\"op\":\"fact.in\",\"fact\":\"hipaa.entity_type\",\"values\":[\"HEALTH_PLAN\"]}"),
@@ -113,7 +117,17 @@ class ContextScopeApiIT {
         for (int i = 0; i < extraHeaders.length; i += 2) {
             headers.set(extraHeaders[i], extraHeaders[i + 1]);
         }
-        return http.exchange(path, HttpMethod.POST, new HttpEntity<>(json, headers), String.class);
+        ResponseEntity<String> response = http.exchange(path, HttpMethod.POST, new HttpEntity<>(json, headers),
+                String.class);
+        if (response.getStatusCode().value() == 201) {
+            // Every created version is checked against scan.yaml, wherever a test posts it.
+            try {
+                assertValid(path.equals(CONTEXTS) ? "ContextResponse" : "ScopeResponse", response);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return response;
     }
 
     ResponseEntity<String> get(String path, String token) {
@@ -257,6 +271,8 @@ class ContextScopeApiIT {
                 + "]}");
         invalid.put("a numeric observedAt", "{\"assertions\":[" + ok.replaceFirst("\"observedAt\":\"[^\"]*\"",
                 "\"observedAt\":1700000000") + "]}");
+        invalid.put("a numeric factId", "{\"assertions\":[" + ok.replace("\"hipaa.covered_entity\"", "123") + "]}");
+        invalid.put("a boolean verifierRef", "{\"assertions\":[" + with(ok, "\"verifierRef\":true") + "]}");
         invalid.put("a missing assertions member", "{}");
         invalid.put("a KNOWN value with no value", "{\"assertions\":[" + assertion("hipaa.covered_entity",
                 "{\"state\":\"KNOWN\"}", observed()) + "]}");
@@ -285,10 +301,19 @@ class ContextScopeApiIT {
                 + "\",\"regulations\":{\"include\":[\"hipaa\"]},\"extra\":true}", 400, "INVALID_REQUEST");
         assertRefused("an uppercase prefix", SCOPES, "{\"contextVersionId\":\"" + realContext
                 + "\",\"regulations\":{\"include\":[\"HIPAA\"]}}", 400, "INVALID_REQUEST");
+        assertRefused("a numeric scope ref", SCOPES, "{\"contextVersionId\":\"" + realContext
+                + "\",\"regulations\":{\"include\":[\"hipaa\"]},\"items\":[{\"kind\":\"ENTITY\",\"ref\":7,"
+                + "\"included\":true,\"reason\":\"r\"}]}", 400, "INVALID_REQUEST");
+        assertRefused("a boolean scope reason", SCOPES, "{\"contextVersionId\":\"" + realContext
+                + "\",\"regulations\":{\"include\":[\"hipaa\"]},\"items\":[{\"kind\":\"ENTITY\",\"ref\":\"x\","
+                + "\"included\":true,\"reason\":false}]}", 400, "INVALID_REQUEST");
         assertRefused("an unknown scope kind", SCOPES, "{\"contextVersionId\":\"" + realContext
                 + "\",\"regulations\":{\"include\":[\"hipaa\"]},\"items\":[{\"kind\":\"PLANET\",\"ref\":\"x\","
                 + "\"included\":true,\"reason\":\"r\"}]}", 400, "INVALID_REQUEST");
-        assertThat(get(CONTEXTS + "/not-a-uuid", tokenA()).getStatusCode().value()).isEqualTo(400);
+        ResponseEntity<String> notAUuid = get(CONTEXTS + "/not-a-uuid", tokenA());
+        assertThat(notAUuid.getStatusCode().value()).isEqualTo(400);
+        assertThat(tree(notAUuid).path("code").asText()).isEqualTo("INVALID_REQUEST");
+        assertValid("Problem", notAUuid);
         assertThat(get(CONTEXTS + "/" + UUID.randomUUID(), tokenA()).getStatusCode().value()).isEqualTo(404);
         assertThat(get(SCOPES + "/" + UUID.randomUUID(), tokenA()).getStatusCode().value()).isEqualTo(404);
 
@@ -360,6 +385,26 @@ class ContextScopeApiIT {
         assertThat(b.path("assertions")).extracting(n -> n.path("factId").asText())
                 .containsExactly("hipaa.covered_entity", "hipaa.entity_type");
         assertThat(b.toString()).doesNotContain("203.0.113.9", "de-DE", "DE-BE");
+    }
+
+    @Test
+    @Tag("DATA-31")
+    void DATA31_aWorkerFailureCodeNeverReachesATenant() throws IOException {
+        String marker = "zz-corrupt-rule-marker";
+        ScanSeeds.publishedRuleset(ApiTestDatabase.DB,
+                List.of(predicate("{\"op\":\"" + marker + "\"}")), List.of("nist:ac-9"));
+        try {
+            ResponseEntity<String> response = post(CONTEXTS, tokenA(), context(observed()));
+            assertThat(response.getStatusCode().value()).isEqualTo(500);
+            assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
+            assertThat(response.getBody()).doesNotContain("SCAN_RULE_INVALID", "scan-rule-invalid", "PINNED_VERSION",
+                    marker, "The scan could not be completed");
+            assertThat(tree(response).has("code")).isFalse();
+            assertThat(tree(response).path("type").asText()).isEqualTo("urn:comply:problem:internal-error");
+            assertValid("Problem", response);
+        } finally {
+            seedRuleset();
+        }
     }
 
     /** Only ids and times may differ between two submissions of one body. */
