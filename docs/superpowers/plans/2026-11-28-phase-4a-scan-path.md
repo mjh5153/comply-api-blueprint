@@ -197,6 +197,7 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
      - replay needs role `SCAN_OPERATOR`.
    - Anything else gives 403 `NOT_OPERATOR`. Tests use `TestTenantAuthenticator` tokens `test:<operator uuid>:<subject>:OUTBOX_RELAY`.
    - The production Scheduler OIDC token maps to that principal when the deployment phase writes the verifier (spec §11 item 3).
+   - Replay acts inside the target tenant. `ScanOperatorAccess.asTenant` gets that principal from `security/OperatorTargetAuthenticator`, a `TenantAuthenticator` in `runtime.api.security` that accepts only `operator-target:<uuid>` and is not a Spring bean. This keeps `SEC01_INV07` unchanged, as decision 6 does for the worker.
 6. **human. The worker binds the tenant through `adapters.identity.ScanCommandAuthenticator`.**
    - It implements `TenantAuthenticator`, so it is a sanctioned constructor under `SEC01_INV07`.
    - It accepts only `scan-command:<uuid>` and returns the principal `(tenant, "scan-worker", {})`.
