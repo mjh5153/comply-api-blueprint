@@ -39,4 +39,18 @@ public final class LoggingScanTelemetry implements ScanTelemetry {
                 kv("event_id", eventId),
                 kv("error_type", errorType));
     }
+
+    @Override
+    public void drainFailed(String errorType) {
+        LOG.warn("outbox drain failed",
+                kv("event", "outbox.drain.failed"),
+                kv("error_type", errorType));
+    }
+
+    @Override
+    public void drained(int publishedCount) {
+        LOG.info("outbox drained",
+                kv("event", "outbox.drain"),
+                kv("published_count", publishedCount));
+    }
 }

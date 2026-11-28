@@ -152,6 +152,16 @@ public final class JdbcScanRepository implements ScanRepository {
         });
     }
 
+    @Override
+    public void insertOutbox(OutboxEvent event) {
+        TenantGuard.requireSameTenant(event.tenantId());
+        scoped.inCurrentTenant(() -> {
+            TenantScopedJdbc.requireBoundTo(dataSource, event.tenantId());
+            insertEvent(event);
+            return null;
+        });
+    }
+
     private Optional<Scan> load(TenantId tenant, UUID scanId) {
         return jdbc.sql("select " + COLUMNS + " from comply.scan where tenant_id = :tenant and scan_id = :id")
                 .param("tenant", tenant.value())

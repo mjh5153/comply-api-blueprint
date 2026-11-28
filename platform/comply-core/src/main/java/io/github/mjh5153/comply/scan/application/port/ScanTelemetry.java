@@ -41,4 +41,12 @@ public interface ScanTelemetry {
     /** Event outbox.fast_path.failed: the event id and the exception's simple class name. */
     default void fastPathFailed(UUID eventId, String errorType) {
     }
+
+    /** Event outbox.drain.failed: the exception's simple class name only. */
+    default void drainFailed(String errorType) {
+    }
+
+    /** Event outbox.drain: how many rows one drain published. */
+    default void drained(int publishedCount) {
+    }
 }

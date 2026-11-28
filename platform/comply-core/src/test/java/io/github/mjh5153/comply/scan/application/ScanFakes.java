@@ -10,7 +10,11 @@ import io.github.mjh5153.comply.scan.application.port.ContextRepository;
 import io.github.mjh5153.comply.scan.application.port.OutboxRelayRepository;
 import io.github.mjh5153.comply.scan.application.port.PublishedRulesetReader;
 import io.github.mjh5153.comply.scan.application.AcceptOutcome.Kind;
+import io.github.mjh5153.comply.audit.domain.AuditOutcome;
+import io.github.mjh5153.comply.scan.application.port.ScanAudit;
+import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
 import io.github.mjh5153.comply.scan.application.port.ScanRepository;
+import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
@@ -39,6 +43,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** In-memory ports for the scan service tests. Rows are keyed by the current tenant, as RLS would scope them. */
 @Implements({"DOM-02", "DATA-12"})
@@ -98,6 +103,7 @@ final class ScanFakes {
     static final class InMemoryScanRepository implements ScanRepository {
         final Map<UUID, Scan> rows = new HashMap<>();
         final List<AcceptCommand> accepts = new ArrayList<>();
+        final List<OutboxEvent> inserted = new ArrayList<>();
 
         @Override
         public AcceptOutcome accept(AcceptCommand command) {
@@ -120,6 +126,11 @@ final class ScanFakes {
             rows.put(next.scanId(), next);
             return true;
         }
+
+        @Override
+        public void insertOutbox(OutboxEvent event) {
+            inserted.add(event);
+        }
     }
 
     static final class InMemoryResultRepository implements ScanResultRepository {
@@ -138,10 +149,61 @@ final class ScanFakes {
 
     static final class InMemoryRelayRepository implements OutboxRelayRepository {
         final Map<UUID, Instant> published = new HashMap<>();
+        /** Unpublished rows with their creation time, oldest first, for the drain. */
+        final List<Pending> pending = new ArrayList<>();
+
+        record Pending(PendingEvent event, Instant createdAt) {
+        }
 
         @Override
         public void markPublished(UUID eventId, Instant at) {
             published.putIfAbsent(eventId, at);
+        }
+
+        void add(TenantId tenant, String payload, Instant createdAt) {
+            pending.add(new Pending(new PendingEvent(tenant, UUID.randomUUID(), "scan.requested", 1, payload),
+                    createdAt));
+        }
+
+        @Override
+        public Optional<PendingEvent> publishOldest(Duration minAge, Instant now, Consumer<PendingEvent> publish) {
+            Instant cutoff = now.minus(minAge);
+            for (Pending row : pending) {
+                if (!published.containsKey(row.event().eventId()) && row.createdAt().isBefore(cutoff)) {
+                    publish.accept(row.event());
+                    published.put(row.event().eventId(), now);
+                    return Optional.of(row.event());
+                }
+            }
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Duration> oldestUnpublishedAge(Instant now) {
+            return pending.stream().filter(row -> !published.containsKey(row.event().eventId()))
+                    .map(row -> Duration.between(row.createdAt(), now)).max(Duration::compareTo);
+        }
+    }
+
+    /** Encodes only the scan id: enough to tell one replayed payload from another. */
+    static final class FakeCodec implements ScanMessageCodec {
+        @Override
+        public String encode(ScanRequested message) {
+            return "{\"schemaVersion\":1,\"scanId\":\"" + message.scanId() + "\"}";
+        }
+
+        @Override
+        public ScanRequested decode(String json) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    static final class RecordingAudit implements ScanAudit {
+        final List<String> events = new ArrayList<>();
+
+        @Override
+        public void record(String action, UUID scanId, String actorRef, AuditOutcome outcome, Instant at) {
+            events.add(action + ":" + scanId + ":" + actorRef + ":" + outcome);
         }
     }
 
@@ -168,6 +230,24 @@ final class ScanFakes {
         final List<String> published = new ArrayList<>();
         final List<String> fastPathFailures = new ArrayList<>();
         final List<String> refusals = new ArrayList<>();
+        final List<String> drainFailures = new ArrayList<>();
+        final List<Integer> drains = new ArrayList<>();
+        final List<Duration> oldest = new ArrayList<>();
+
+        @Override
+        public void drainFailed(String errorType) {
+            drainFailures.add(errorType);
+        }
+
+        @Override
+        public void drained(int publishedCount) {
+            drains.add(publishedCount);
+        }
+
+        @Override
+        public void oldestUnpublished(Duration age) {
+            oldest.add(age);
+        }
 
         @Override
         public void request(String outcome, String reason) {

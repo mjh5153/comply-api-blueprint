@@ -18,9 +18,12 @@ public final class RecordingCommandPublisher implements CommandPublisher {
 
     private final List<Published> published = new CopyOnWriteArrayList<>();
     private final AtomicInteger failures = new AtomicInteger();
+    private volatile Runnable beforePublish = () -> {
+    };
 
     @Override
     public void publish(String topic, String messageJson, Map<String, String> attributes) {
+        beforePublish.run();
         if (failures.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) {
             throw new IllegalStateException("scripted publisher failure");
         }
@@ -32,12 +35,19 @@ public final class RecordingCommandPublisher implements CommandPublisher {
         failures.set(n);
     }
 
+    /** Runs at the start of every publish, on the publishing thread, until reset. Lets a test hold a drain open. */
+    public void beforeEachPublish(Runnable hook) {
+        this.beforePublish = hook;
+    }
+
     public List<Published> published() {
         return List.copyOf(published);
     }
 
     public void reset() {
         failures.set(0);
+        beforePublish = () -> {
+        };
         published.clear();
     }
 

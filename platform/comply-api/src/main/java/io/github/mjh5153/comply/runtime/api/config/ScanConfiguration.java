@@ -3,7 +3,9 @@ package io.github.mjh5153.comply.runtime.api.config;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcContextRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcOutboxRelayRepository;
+import io.github.mjh5153.comply.adapters.fetch.PubSubRestPublisher;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcPublishedRulesetReader;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcScanAudit;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScanRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScanResultRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScopeRepository;
@@ -15,6 +17,8 @@ import io.github.mjh5153.comply.scan.application.ContextService;
 import io.github.mjh5153.comply.scan.application.OutboxRelay;
 import io.github.mjh5153.comply.scan.application.ScanAcceptance;
 import io.github.mjh5153.comply.scan.application.ScanReads;
+import io.github.mjh5153.comply.scan.application.ScanReplay;
+import io.github.mjh5153.comply.runtime.api.security.ScanOperatorAccess;
 import io.github.mjh5153.comply.scan.application.ScanSettings;
 import io.github.mjh5153.comply.scan.application.port.CommandPublisher;
 import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
@@ -66,16 +70,34 @@ public class ScanConfiguration {
         return new LoggingScanTelemetry(hasher);
     }
 
-    /** No Pub/Sub project: every publish fails and the outbox drain delivers instead (DEC-RELAY). */
+    /**
+     * No Pub/Sub project: every publish fails and the outbox drain delivers instead (DEC-RELAY). With a project, the
+     * REST publisher with a bearer token from the metadata server, no connection retry and no retry loop (SCAN-14).
+     */
     @Bean
-    CommandPublisher commandPublisher() {
-        return new UnconfiguredCommandPublisher();
+    CommandPublisher commandPublisher(@Value("${comply.pubsub.project:}") String project,
+            @Value("${comply.pubsub.endpoint}") String endpoint, @Value("${comply.pubsub.timeout}") Duration timeout) {
+        if (project == null || project.isBlank()) {
+            return new UnconfiguredCommandPublisher();
+        }
+        return PubSubRestPublisher.forCloudRun(endpoint, project, timeout);
     }
 
     @Bean
     OutboxRelay outboxRelay(CommandPublisher publisher, JdbcOutboxRelayRepository outbox, JdbcScanRepository scans,
-            ScanTelemetry telemetry, ScanSettings settings, @Value("${comply.pubsub.topic}") String topic) {
-        return new OutboxRelay(publisher, outbox, scans, telemetry, settings, topic, Clock.systemUTC());
+            ScanMessageCodec codec, ScanTelemetry telemetry, ScanSettings settings,
+            @Value("${comply.pubsub.topic}") String topic) {
+        return new OutboxRelay(publisher, outbox, scans, codec, telemetry, settings, topic, Clock.systemUTC());
+    }
+
+    @Bean
+    ScanReplay scanReplay(OutboxRelay relay, JdbcScanAudit audit) {
+        return new ScanReplay(relay, audit, Clock.systemUTC());
+    }
+
+    @Bean
+    ScanOperatorAccess scanOperatorAccess(@Value("${comply.operator-tenant-id:}") String operatorTenantId) {
+        return new ScanOperatorAccess(operatorTenantId);
     }
 
     @Bean

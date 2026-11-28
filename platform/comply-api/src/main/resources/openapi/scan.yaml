@@ -1,4 +1,4 @@
-# implements: CTX-06, DATA-31, SCAN-02, SCAN-01, SCAN-03, SCAN-04, SCAN-05, SCAN-06
+# implements: CTX-06, DATA-31, SCAN-02, SCAN-01, SCAN-03, SCAN-04, SCAN-05, SCAN-06, SCAN-23, DEC-RELAY
 openapi: 3.1.0
 info:
   title: Comply operating context and assessment scope
@@ -112,6 +112,32 @@ paths:
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
+  /v1/admin/scans/{scanId}/replay:
+    post:
+      operationId: replayScan
+      description: Operator only. Writes a new outbox event for a scan that has not finished and publishes it.
+      parameters:
+        - {$ref: '#/components/parameters/scanId'}
+        - name: tenant
+          in: query
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "202": {description: A new outbox event was written for the scan, content: {application/json: {schema: {$ref: '#/components/schemas/ReplayResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+  /internal/outbox/drain:
+    post:
+      operationId: drainOutbox
+      description: Operator only. Publishes the aged unpublished outbox rows of every tenant, oldest first.
+      responses:
+        "200": {description: What the drain did, content: {application/json: {schema: {$ref: '#/components/schemas/DrainResponse'}}}}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     contextVersionId:
@@ -146,6 +172,20 @@ components:
                  SCOPE_NOT_FOUND, SCAN_NOT_FOUND, SCOPE_CONTEXT_MISMATCH, FACT_UNDEFINED, FACT_NOT_REQUIRED,
                  FACT_VALUE_INVALID, NO_PUBLISHED_RULESET, IDEMPOTENCY_KEY_REUSED, ADMISSION_LIMIT,
                  RESULT_NOT_READY, SCAN_TERMINAL, NOT_OPERATOR, RELAY_NOT_CONFIGURED]
+    ReplayResponse:
+      type: object
+      additionalProperties: false
+      required: [scanId, eventId]
+      properties:
+        scanId: {type: string, format: uuid}
+        eventId: {type: string, format: uuid}
+    DrainResponse:
+      type: object
+      additionalProperties: false
+      required: [published, failed]
+      properties:
+        published: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
     FactValue:
       oneOf:
         - type: object

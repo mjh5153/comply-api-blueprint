@@ -42,7 +42,7 @@ public class RuntimeConfiguration {
             TenantAuthenticator authenticator, ObjectMapper objectMapper) {
         FilterRegistrationBean<BearerAuthenticationFilter> registration =
                 new FilterRegistrationBean<>(new BearerAuthenticationFilter(authenticator, objectMapper));
-        registration.addUrlPatterns("/v1/*");
+        registration.addUrlPatterns("/v1/*", "/internal/outbox/*");
         registration.setOrder(AUTHENTICATION_ORDER);
         return registration;
     }

@@ -50,6 +50,12 @@ comply:
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
   operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
   publisher-pool-size: 2
+  relay-pool-size: 2
+  relay-db:
+    # The outbox_relay role's own credentials; empty means the drain endpoint answers RELAY_NOT_CONFIGURED.
+    url: ${COMPLY_RELAY_DB_URL:}
+    username: ${COMPLY_RELAY_DB_USERNAME:}
+    password: ${COMPLY_RELAY_DB_PASSWORD:}
   scan:
     expiry: PT1H
     stage-lease: PT5M

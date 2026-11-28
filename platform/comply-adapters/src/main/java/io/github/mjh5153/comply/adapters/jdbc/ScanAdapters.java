@@ -1,7 +1,9 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import io.github.mjh5153.comply.Implements;
+import java.util.Optional;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -35,8 +37,18 @@ public class ScanAdapters {
         return new JdbcScanResultRepository(scoped(dataSource), dataSource);
     }
 
+    /** The relay pool is empty when the relay role is not configured; the drain then fails closed. */
+    public static JdbcOutboxRelayRepository outboxRelayRepository(DataSource dataSource,
+            Optional<DataSource> relayPool) {
+        return new JdbcOutboxRelayRepository(scoped(dataSource), dataSource, relayPool);
+    }
+
     public static JdbcOutboxRelayRepository outboxRelayRepository(DataSource dataSource) {
-        return new JdbcOutboxRelayRepository(scoped(dataSource), dataSource);
+        return outboxRelayRepository(dataSource, Optional.empty());
+    }
+
+    public static JdbcScanAudit scanAudit(DataSource dataSource) {
+        return new JdbcScanAudit(scoped(dataSource), dataSource);
     }
 
     private static TenantScopedJdbc scoped(DataSource dataSource) {
@@ -69,7 +81,21 @@ public class ScanAdapters {
     }
 
     @Bean
-    JdbcOutboxRelayRepository jdbcOutboxRelayRepository(DataSource dataSource) {
-        return outboxRelayRepository(dataSource);
+    JdbcOutboxRelayRepository jdbcOutboxRelayRepository(DataSource dataSource, RelayPool relayPool) {
+        return outboxRelayRepository(dataSource, relayPool.dataSource());
+    }
+
+    @Bean
+    JdbcScanAudit jdbcScanAudit(DataSource dataSource) {
+        return scanAudit(dataSource);
+    }
+
+    /** Closed with the context. Not a DataSource bean: see {@link RelayPool}. */
+    @Bean(destroyMethod = "close")
+    RelayPool relayPool(@Value("${comply.relay-db.url:}") String url,
+            @Value("${comply.relay-db.username:}") String username,
+            @Value("${comply.relay-db.password:}") String password,
+            @Value("${comply.relay-pool-size:2}") int poolSize) {
+        return RelayPool.configured(url, username, password, poolSize);
     }
 }

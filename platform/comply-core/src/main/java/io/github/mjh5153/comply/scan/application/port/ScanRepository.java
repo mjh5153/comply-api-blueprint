@@ -4,6 +4,7 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.scan.application.AcceptCommand;
 import io.github.mjh5153.comply.scan.application.AcceptOutcome;
 import io.github.mjh5153.comply.scan.domain.Scan;
+import io.github.mjh5153.comply.shared.domain.OutboxEvent;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,4 +17,7 @@ public interface ScanRepository {
 
     /** False when the stored version is not expectedVersion. */
     boolean update(Scan next, long expectedVersion);
+
+    /** A plain insert of one outbox row in the current tenant (replay, REL-06). */
+    void insertOutbox(OutboxEvent event);
 }
