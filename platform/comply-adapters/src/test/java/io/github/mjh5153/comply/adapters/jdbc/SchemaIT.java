@@ -30,7 +30,8 @@ class SchemaIT {
             "catalog_version_member", "ruleset_version", "catalog_version_status", "current_published",
             "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule",
             "scan_admission", "evidence_bundle");
-    static final List<String> GROUP_ROLES = List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay");
+    static final List<String> GROUP_ROLES =
+            List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
     static final String INSERT_OUTBOX = """
@@ -105,10 +106,19 @@ class SchemaIT {
                         Arrays.asList((String[]) rs.getArray("cols").getArray()), rs.getString("referenced")))
                 .list();
 
-        // A tenant table may reference a shared catalog table (a scan pins a published ruleset), whose key has no
-        // tenant_id; every other key of a tenant table, including a reference to another tenant table, carries it.
-        assertThat(keys).filteredOn(k -> tenantTables.contains(k.table()))
-                .filteredOn(k -> !(k.type().equals("f") && SHARED_TABLES.contains(k.referenced())))
+        // P4a (human ruling 2026-11-28, "exempt an exact list"): a tenant table may reference a shared catalog table
+        // only through these pinned foreign keys, whose targets have no tenant_id. Any other such key fails here.
+        List<KeyConstraint> tenantKeys = keys.stream().filter(k -> tenantTables.contains(k.table())).toList();
+        List<KeyConstraint> toSharedTables = tenantKeys.stream()
+                .filter(k -> k.type().equals("f") && !tenantTables.contains(k.referenced())).toList();
+        assertThat(toSharedTables).extracting(KeyConstraint::table, KeyConstraint::columns, KeyConstraint::referenced)
+                .containsExactlyInAnyOrder(
+                        tuple("scan", List.of("catalog_version_id"), "catalog_version"),
+                        tuple("scan", List.of("ruleset_version_id"), "ruleset_version"),
+                        tuple("fact_assertion", List.of("fact_id", "fact_version"), "fact_definition"),
+                        tuple("applicability_result", List.of("rule_id"), "catalog_rule"));
+        // Every other key of a tenant table, including a reference to another tenant table, carries tenant_id.
+        assertThat(tenantKeys).filteredOn(k -> !toSharedTables.contains(k))
                 .isNotEmpty()
                 .allSatisfy(k -> assertThat(k.columns()).as(k.name()).contains("tenant_id"));
     }
@@ -161,7 +171,8 @@ class SchemaIT {
                         PolicyRow::roles, PolicyRow::qual, PolicyRow::withCheck)
                 .containsExactlyInAnyOrder(
                         tuple("outbox_event", "relay_read", "PERMISSIVE", "SELECT", "{outbox_relay}", "true", null),
-                        tuple("outbox_event", "relay_publish", "PERMISSIVE", "UPDATE", "{outbox_relay}", "true", "true"));
+                        tuple("outbox_event", "relay_publish", "PERMISSIVE", "UPDATE", "{outbox_relay}", "true",
+                                "true"));
     }
 
     @Test

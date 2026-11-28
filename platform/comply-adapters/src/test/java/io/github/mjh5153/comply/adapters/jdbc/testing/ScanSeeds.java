@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
@@ -31,8 +32,9 @@ public final class ScanSeeds {
 
     /**
      * Publishes one catalog version and ruleset holding one rule per unit locator, through the publisher role in one
-     * transaction (the deferred rule count guard needs the version, the rules and the commit together). Each rule
-     * comes from its own ACCEPTED proposal of one draft.
+     * transaction (the deferred rule count guard needs the version, the rules and the commit together), and advances
+     * comply.current_published to it, so a scan created afterwards pins the newest published ruleset. Each rule comes
+     * from its own ACCEPTED proposal of one draft.
      */
     public static Published publishedRuleset(PostgresTestDatabase db, List<String> predicatesJson,
             List<String> unitLocators) {
@@ -69,9 +71,15 @@ public final class ScanSeeds {
         DataSource publisher = db.loginAs("publisher").dataSource();
         new TransactionTemplate(new DataSourceTransactionManager(publisher)).executeWithoutResult(tx -> {
             JdbcClient jdbc = JdbcClient.create(publisher);
+            // The publish path locks the pointer, chains the new version to the current one and moves it by
+            // compare-and-set (JdbcPublicationTx); this does the same so a later scan pins the newest ruleset.
+            Map<String, Object> pointer = jdbc.sql(
+                    "select catalog_version_id, version from comply.current_published for update").query().singleRow();
+            String previous = (String) pointer.get("catalog_version_id");
+            long pointerVersion = (Long) pointer.get("version");
             jdbc.sql("insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, "
-                    + "published_at) values (:c, :d, null, 'scan-seeds', now())")
-                    .param("c", catalog).param("d", base.draftId()).update();
+                    + "published_at) values (:c, :d, :prev, 'scan-seeds', now())")
+                    .param("c", catalog).param("d", base.draftId()).param("prev", previous).update();
             jdbc.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
                     + "values (:r, :c, :n)").param("r", ruleset).param("c", catalog)
                     .param("n", unitLocators.size()).update();
@@ -85,6 +93,20 @@ public final class ScanSeeds {
                         .param("u", unitLocators.get(i)).param("predicate", predicatesJson.get(i))
                         .param("h", randomHash()).update();
                 ruleIds.add(ruleId);
+            }
+            jdbc.sql("insert into comply.catalog_version_status (catalog_version_id, status, recorded_at) "
+                    + "values (:c, 'PUBLISHED', now())").param("c", catalog).update();
+            if (previous != null) {
+                jdbc.sql("insert into comply.catalog_version_status (catalog_version_id, status, recorded_at) "
+                        + "values (:c, 'SUPERSEDED', now())").param("c", previous).update();
+            }
+            int moved = jdbc.sql("""
+                    update comply.current_published set catalog_version_id = :c, ruleset_version_id = :r,
+                        version = version + 1
+                    where version = :expected""")
+                    .param("c", catalog).param("r", ruleset).param("expected", pointerVersion).update();
+            if (moved != 1) {
+                throw new IllegalStateException("current_published moved while seeding a ruleset");
             }
         });
         return new Published(catalog, ruleset, ruleIds);

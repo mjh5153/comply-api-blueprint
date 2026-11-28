@@ -11,6 +11,7 @@ import io.github.mjh5153.comply.adapters.jdbc.testing.ScanSeeds;
 import io.github.mjh5153.comply.adapters.jdbc.testing.ScanSeeds.Published;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,19 +141,41 @@ class ScanTablesIT {
         Step r = to("RETRIEVING_EVIDENCE");
         Step x = to("EXPLAINING");
         Step p = to("PERSISTING");
+        Step cr = to("CANCEL_REQUESTED");
+        Step fp = to("FAILED_PERMANENT");
+        Step expired = to("EXPIRED");
+        // Every pair of check_scan_update's allowed set: the explicit moves, any non-CANCEL_REQUESTED status to
+        // FAILED_RETRYABLE, FAILED_PERMANENT or CANCEL_REQUESTED, FAILED_RETRYABLE back to its resume status, and
+        // the same-status bump in each working state.
         List<Step[]> legalChains = List.of(
                 new Step[] {q, e, r, x, p, to("COMPLETED")},
                 new Step[] {q, e, r, p},
-                new Step[] {to("CANCEL_REQUESTED"), to("CANCELLED")},
-                new Step[] {q, e, to("CANCEL_REQUESTED")},
-                new Step[] {to("EXPIRED")},
-                new Step[] {q, to("EXPIRED")},
-                new Step[] {q, e, retryAt("EVALUATING"), to("EXPIRED")},
+                new Step[] {cr, to("CANCELLED")},
+                new Step[] {expired},
+                new Step[] {q, expired},
+                new Step[] {q, e, retryAt("EVALUATING"), expired},
+                new Step[] {retryAt("ACCEPTED"), fp},
+                new Step[] {q, retryAt("QUEUED")},
+                new Step[] {q, retryAt("QUEUED"), q},
+                new Step[] {q, fp},
+                new Step[] {q, cr},
                 new Step[] {q, e, retryAt("EVALUATING"), e},
+                new Step[] {q, e, retryAt("EVALUATING"), cr},
+                new Step[] {q, e, fp},
+                new Step[] {q, e, cr},
+                new Step[] {q, e, e, e},
+                new Step[] {q, e, r, r},
+                new Step[] {q, e, r, retryAt("RETRIEVING_EVIDENCE"), r},
+                new Step[] {q, e, r, fp},
+                new Step[] {q, e, r, cr},
+                new Step[] {q, e, r, x, x},
+                new Step[] {q, e, r, x, retryAt("EXPLAINING"), x},
+                new Step[] {q, e, r, x, fp},
+                new Step[] {q, e, r, x, cr},
+                new Step[] {q, e, r, p, p},
                 new Step[] {q, e, r, p, retryAt("PERSISTING"), p},
-                new Step[] {retryAt("ACCEPTED"), to("FAILED_PERMANENT")},
-                new Step[] {q, e, to("FAILED_PERMANENT")},
-                new Step[] {q, e, e, e});
+                new Step[] {q, e, r, p, fp},
+                new Step[] {q, e, r, p, cr});
         for (Step[] chain : legalChains) {
             Walked walked = walk(a, in, published, chain);
             assertThat(walked.version()).isEqualTo(chain.length);
@@ -172,14 +195,34 @@ class ScanTablesIT {
                 update comply.scan set status = 'EVALUATING', version = :v + 2, status_changed_at = now()
                 where scan_id = :id and version = :v""").param("v", queued.version()).param("id", queued.scan())
                 .update()), "40001", "version must increase by one");
-        assertRefused(() -> inTenant(owner, a, jdbc -> jdbc.sql("""
-                update comply.scan set fingerprint = :f, version = version + 1 where scan_id = :id""")
-                .param("f", ScanSeeds.randomHash()).param("id", queued.scan()).update()), "42501",
-                "pinned columns are immutable");
-        assertRefused(() -> inTenant(worker, a, jdbc -> jdbc.sql("""
-                update comply.scan set fingerprint = :f, version = version + 1 where scan_id = :id""")
-                .param("f", ScanSeeds.randomHash()).param("id", queued.scan()).update()), "42501",
-                "permission denied");
+        assertIllegal(walk(a, in, published, cr), fp, "scan transition not allowed");
+        assertIllegal(walk(a, in, published, q, e), expired, "scan transition not allowed");
+
+        // Each of the 13 pinned columns is refused on update, by the trigger for the owner and by the column grant
+        // for the worker.
+        Map<String, Object> changed = new LinkedHashMap<>();
+        for (String column : List.of("tenant_id", "scan_id", "context_version_id", "scope_version_id")) {
+            changed.put(column, UUID.randomUUID());
+        }
+        Published other = ruleset();
+        changed.put("catalog_version_id", other.catalogVersionId());
+        changed.put("ruleset_version_id", other.rulesetVersionId());
+        changed.put("engine_version", "engine/9");
+        for (String column : List.of("classifier_version", "prompt_version", "model_version")) {
+            changed.put(column, "changed");
+        }
+        changed.put("fingerprint", ScanSeeds.randomHash());
+        changed.put("options_hash", ScanSeeds.randomHash());
+        changed.put("accepted_at", OffsetDateTime.now().plusDays(1));
+        assertThat(changed).hasSize(13);
+        for (Map.Entry<String, Object> column : changed.entrySet()) {
+            String update = "update comply.scan set %s = :v, version = version + 1 where scan_id = :id"
+                    .formatted(column.getKey());
+            assertRefused(() -> inTenant(owner, a, jdbc -> jdbc.sql(update).param("v", column.getValue())
+                    .param("id", queued.scan()).update()), "42501", "pinned columns are immutable");
+            assertRefused(() -> inTenant(worker, a, jdbc -> jdbc.sql(update).param("v", column.getValue())
+                    .param("id", queued.scan()).update()), "42501", "permission denied");
+        }
     }
 
     private void assertIllegal(Walked from, Step step, String message) {
@@ -216,6 +259,10 @@ class ScanTablesIT {
         Inputs in = inputs(a);
         Published published = ruleset();
         Published other = ruleset();
+        // ScanSeeds advances the pointer, so the second seeded ruleset is the current one.
+        assertThat(admin().sql("select catalog_version_id || ' ' || ruleset_version_id from comply.current_published")
+                .query(String.class).single())
+                .isEqualTo(other.catalogVersionId() + " " + other.rulesetVersionId());
         assertRefused(() -> ScanSeeds.scan(admin(), a, in.context(), in.scope(), "catalog_2099_01_01_1",
                 "ruleset_2099_01_01_1"), "23503", "violates foreign key constraint");
         assertRefused(() -> ScanSeeds.scan(admin(), a, in.context(), in.scope(), published.catalogVersionId(),
