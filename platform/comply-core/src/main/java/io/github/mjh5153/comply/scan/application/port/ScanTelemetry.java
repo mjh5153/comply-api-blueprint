@@ -1,0 +1,44 @@
+package io.github.mjh5153.comply.scan.application.port;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.scan.domain.ScanResult;
+import io.github.mjh5153.comply.shared.domain.TenantId;
+import java.time.Duration;
+import java.util.UUID;
+
+/**
+ * What the scan path reports: counters, gauges and structured log events. Every method is a no-op by default; an
+ * adapter overrides what it records. Arguments are codes, counts and ids only (OBS-03); the adapter turns a tenant
+ * into its keyed reference before logging.
+ */
+@Implements({"OBS-03", "DEC-RELAY"})
+public interface ScanTelemetry {
+    default void request(String outcome, String reason) {
+    }
+
+    default void admitted(int tenantActive, int globalActive) {
+    }
+
+    default void published(String kind, boolean ok) {
+    }
+
+    default void oldestUnpublished(Duration age) {
+    }
+
+    default void delivery(String outcome) {
+    }
+
+    default void stage(String stage, Duration took) {
+    }
+
+    default void results(ScanResult result) {
+    }
+
+    /** Event scan.admission.refused: the tenant is logged only as its keyed reference. */
+    default void admissionRefused(TenantId tenant, int tenantActive, int globalActive) {
+    }
+
+    /** Event outbox.fast_path.failed: the event id and the exception's simple class name. */
+    default void fastPathFailed(UUID eventId, String errorType) {
+    }
+}

@@ -1,4 +1,4 @@
-# implements: CTX-06, DATA-31, SCAN-02
+# implements: CTX-06, DATA-31, SCAN-02, SCAN-01, SCAN-03, SCAN-04, SCAN-05, SCAN-06
 openapi: 3.1.0
 info:
   title: Comply operating context and assessment scope
@@ -54,6 +54,64 @@ paths:
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
+  /v1/scans:
+    post:
+      operationId: createScan
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ScanRequest'}}}
+      responses:
+        "202":
+          description: The scan is durably recorded and will be evaluated asynchronously
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ScanAccepted'}}}
+        "200":
+          description: A replay of the same request, or an identical scan already in progress or completed
+          content: {application/json: {schema: {$ref: '#/components/schemas/ScanAccepted'}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "413": {$ref: '#/components/responses/Problem'}
+        "422": {$ref: '#/components/responses/Problem'}
+        "429":
+          description: Too many scans are in progress
+          headers: {Retry-After: {schema: {type: integer}}}
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+        "500": {$ref: '#/components/responses/Problem'}
+  /v1/scans/{scanId}:
+    get:
+      operationId: getScan
+      parameters: [{$ref: '#/components/parameters/scanId'}]
+      responses:
+        "200": {description: The scan state, content: {application/json: {schema: {$ref: '#/components/schemas/ScanStatusResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+  /v1/scans/{scanId}/result:
+    get:
+      operationId: getScanResult
+      parameters: [{$ref: '#/components/parameters/scanId'}]
+      responses:
+        "200": {description: The stored result, content: {application/json: {schema: {$ref: '#/components/schemas/ScanResultResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+  /v1/scans/{scanId}/cancel:
+    post:
+      operationId: cancelScan
+      parameters: [{$ref: '#/components/parameters/scanId'}]
+      responses:
+        "202": {description: Cancellation is requested or the scan had already finished, content: {application/json: {schema: {$ref: '#/components/schemas/ScanStatusResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     contextVersionId:
@@ -63,6 +121,11 @@ components:
       schema: {type: string, format: uuid}
     scopeVersionId:
       name: scopeVersionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    scanId:
+      name: scanId
       in: path
       required: true
       schema: {type: string, format: uuid}
@@ -212,3 +275,96 @@ components:
       properties:
         include: {type: array, maxItems: 50, items: {type: string}}
         exclude: {type: array, maxItems: 50, items: {type: string}}
+    ScanRequest:
+      type: object
+      additionalProperties: false
+      required: [contextVersionId, scopeVersionId]
+      properties:
+        contextVersionId: {type: string, format: uuid}
+        scopeVersionId: {type: string, format: uuid}
+        options: {type: object, additionalProperties: false, maxProperties: 0}
+    ScanAccepted:
+      type: object
+      additionalProperties: false
+      required: [scanId, status, catalogVersion, rulesetVersion, estimatedCompletionSeconds, acknowledgment]
+      properties:
+        scanId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/ScanStatus'}
+        catalogVersion: {type: string}
+        rulesetVersion: {type: string}
+        estimatedCompletionSeconds: {type: integer, minimum: 0}
+        acknowledgment: {const: DURABLY_ACCEPTED}
+        deduplicated: {const: true}
+    ScanStatus:
+      enum: [ACCEPTED, QUEUED, EVALUATING, RETRIEVING_EVIDENCE, EXPLAINING, PERSISTING, COMPLETED, CANCEL_REQUESTED,
+             CANCELLED, FAILED_RETRYABLE, FAILED_PERMANENT, EXPIRED]
+    ScanStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [scanId, status, catalogVersion, rulesetVersion, engineVersion, acceptedAt, statusChangedAt,
+                 acknowledgment]
+      properties:
+        scanId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/ScanStatus'}
+        catalogVersion: {type: string}
+        rulesetVersion: {type: string}
+        engineVersion: {type: string, pattern: '^engine/[1-9][0-9]*$'}
+        acceptedAt: {type: string, format: date-time}
+        statusChangedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+        failureCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$'}
+        acknowledgment: {enum: [DURABLY_ACCEPTED, RESULT_PERSISTED]}
+    ScanResultResponse:
+      type: object
+      additionalProperties: false
+      required: [scanId, counts, contentHash, evidenceBundleHash, engineVersion, evaluatedAt, results]
+      properties:
+        scanId: {type: string, format: uuid}
+        counts:
+          type: object
+          additionalProperties: false
+          required: [applicable, notApplicable, exempt, outOfScope, requiresMoreInformation, potentiallyApplicable]
+          properties:
+            applicable: {type: integer, minimum: 0}
+            notApplicable: {type: integer, minimum: 0}
+            exempt: {type: integer, minimum: 0}
+            outOfScope: {type: integer, minimum: 0}
+            requiresMoreInformation: {type: integer, minimum: 0}
+            potentiallyApplicable: {type: integer, minimum: 0}
+        contentHash: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+        evidenceBundleHash: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+        engineVersion: {type: string}
+        evaluatedAt: {type: string, format: date-time}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/RuleResult'}
+    RuleResult:
+      type: object
+      additionalProperties: false
+      required: [ruleId, predicateHash, result, value, reviewStatus, matched, unmatched, factsUsed, missingFacts,
+                 locators, trace, evaluatedAt, engineVersion]
+      properties:
+        ruleId: {type: string, format: uuid}
+        predicateHash: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+        result: {enum: [APPLICABLE, NOT_APPLICABLE, EXEMPT, OUT_OF_SCOPE, REQUIRES_MORE_INFORMATION,
+                        POTENTIALLY_APPLICABLE]}
+        value: {enum: ['TRUE', 'FALSE', 'UNKNOWN']}
+        reviewStatus: {enum: [NOT_REQUIRED, HUMAN_REVIEW]}
+        matched: {type: array, items: {type: string}}
+        unmatched: {type: array, items: {type: string}}
+        factsUsed: {type: array, items: {type: string}}
+        missingFacts: {type: array, items: {type: string}}
+        locators: {type: array, minItems: 1, items: {type: string}}
+        trace: {$ref: '#/components/schemas/TraceNode'}
+        evaluatedAt: {type: string, format: date-time}
+        engineVersion: {type: string}
+    TraceNode:
+      type: object
+      additionalProperties: false
+      required: [path, op, value, factsRead, children]
+      properties:
+        path: {type: string}
+        op: {type: string}
+        value: {enum: ['TRUE', 'FALSE', 'UNKNOWN']}
+        factsRead: {type: array, items: {type: string}}
+        children: {type: array, items: {$ref: '#/components/schemas/TraceNode'}}

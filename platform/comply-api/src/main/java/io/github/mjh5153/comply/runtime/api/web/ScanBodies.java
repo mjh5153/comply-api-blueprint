@@ -12,12 +12,15 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.rules.domain.FactValue;
 import io.github.mjh5153.comply.runtime.api.dto.ContextRequest;
+import io.github.mjh5153.comply.runtime.api.dto.ScanRequest;
 import io.github.mjh5153.comply.runtime.api.dto.ScopeRequest;
 import io.github.mjh5153.comply.scan.application.AssertionDraft;
 import io.github.mjh5153.comply.scan.application.ContextDraft;
+import io.github.mjh5153.comply.scan.application.AcceptRequest;
 import io.github.mjh5153.comply.scan.application.ScopeDraft;
 import io.github.mjh5153.comply.scan.domain.ScanError;
 import io.github.mjh5153.comply.scan.domain.ScanException;
+import io.github.mjh5153.comply.scan.domain.ScanOptions;
 import io.github.mjh5153.comply.scan.domain.ScopeItem;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -31,7 +34,7 @@ import java.util.List;
  * ordinals and trailing tokens are refused, and numbers stay exact. Every failure is the same INVALID_REQUEST that
  * carries nothing of the input.
  */
-@Implements({"CTX-06", "DATA-31"})
+@Implements({"CTX-06", "DATA-31", "SCAN-01"})
 final class ScanBodies {
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
@@ -88,6 +91,20 @@ final class ScanBodies {
         } catch (IllegalArgumentException | NullPointerException e) {
             throw invalid();
         }
+    }
+
+    /** options must be absent or an empty object: P4a has no scan options (SCAN-11). */
+    static AcceptRequest scan(byte[] body, String idempotencyKey) {
+        ScanRequest request = read(body, ScanRequest.class);
+        if (request.contextVersionId() == null || request.scopeVersionId() == null) {
+            throw invalid();
+        }
+        JsonNode options = request.options();
+        if (options != null && !(options.isObject() && options.isEmpty())) {
+            throw invalid();
+        }
+        return new AcceptRequest(idempotencyKey, request.contextVersionId(), request.scopeVersionId(),
+                ScanOptions.none());
     }
 
     private static AssertionDraft assertion(ContextRequest.AssertionRequest a) {

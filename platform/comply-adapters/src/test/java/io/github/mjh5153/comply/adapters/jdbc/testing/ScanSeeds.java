@@ -153,6 +153,73 @@ public final class ScanSeeds {
         return id;
     }
 
+    /**
+     * Moves the scan to COMPLETED through the legal path, one version step per move (the transition trigger fires for
+     * the superuser too), then stores a result of {@code ruleCount} APPLICABLE rules taken from the scan's own
+     * ruleset, each with a one-node trace and the rule's unit locator. Pass the superuser's JdbcClient.
+     */
+    public static void completedResult(JdbcClient owner, TenantId tenant, UUID scanId, int ruleCount) {
+        List<String> path = List.of("ACCEPTED", "QUEUED", "EVALUATING", "RETRIEVING_EVIDENCE", "PERSISTING",
+                "COMPLETED");
+        String current = owner.sql("select status from comply.scan where tenant_id = :t and scan_id = :s")
+                .param("t", tenant.value()).param("s", scanId).query(String.class).single();
+        int from = path.indexOf(current);
+        if (from < 0) {
+            throw new IllegalStateException("scan cannot be completed from " + current);
+        }
+        for (int i = from + 1; i < path.size(); i++) {
+            boolean last = i == path.size() - 1;
+            int moved = owner.sql("""
+                    update comply.scan set status = :next, version = version + 1, status_changed_at = now(),
+                        completed_at = case when :last then now() else null end
+                    where tenant_id = :t and scan_id = :s""")
+                    .param("next", path.get(i)).param("last", last).param("t", tenant.value()).param("s", scanId)
+                    .update();
+            if (moved != 1) {
+                throw new IllegalStateException("scan not found");
+            }
+        }
+        int inserted = owner.sql("""
+                insert into comply.applicability_result (tenant_id, scan_id, rule_id, predicate_hash, result, value,
+                    review_status, trace, matched, unmatched, facts_used, missing_facts, locators, engine_version,
+                    evaluated_at)
+                select :t, :s, r.rule_id, r.predicate_hash, 'APPLICABLE', 'TRUE', 'NOT_REQUIRED',
+                    '{"path":"$","op":"all","value":"TRUE","factsRead":[],"children":[]}'::jsonb,
+                    array[]::text[], array[]::text[], array[]::text[], array[]::text[], array[r.unit_locator],
+                    'engine/1', now()
+                from comply.scan sc
+                join comply.catalog_rule r on r.ruleset_version_id = sc.ruleset_version_id
+                where sc.tenant_id = :t and sc.scan_id = :s
+                order by r.rule_id limit :n""")
+                .param("t", tenant.value()).param("s", scanId).param("n", ruleCount).update();
+        if (inserted != ruleCount) {
+            throw new IllegalStateException("the scan's ruleset has fewer than " + ruleCount + " rules");
+        }
+        owner.sql("""
+                insert into comply.scan_result (tenant_id, scan_id, rule_count, applicable_count,
+                    not_applicable_count, exempt_count, out_of_scope_count, requires_more_information_count,
+                    potentially_applicable_count, content_hash, evidence_bundle_hash, engine_version, evaluated_at)
+                values (:t, :s, :n, :n, 0, 0, 0, 0, 0, :h1, :h2, 'engine/1', now())""")
+                .param("t", tenant.value()).param("s", scanId).param("n", ruleCount)
+                .param("h1", randomHash()).param("h2", randomHash()).update();
+    }
+
+    /**
+     * Drives every non-terminal scan of every tenant to CANCELLED through the legal path (any state, then
+     * CANCEL_REQUESTED, then CANCELLED), so the trigger-kept global active count falls back to zero. The counter has no
+     * DELETE branch, so removing rows would leave it too high. Pass the superuser's JdbcClient.
+     */
+    public static int retireActiveScans(JdbcClient owner) {
+        owner.sql("""
+                update comply.scan set status = 'CANCEL_REQUESTED', version = version + 1, resume_status = null,
+                    status_changed_at = now()
+                where status not in ('COMPLETED', 'CANCELLED', 'FAILED_PERMANENT', 'EXPIRED', 'CANCEL_REQUESTED')""")
+                .update();
+        return owner.sql("""
+                update comply.scan set status = 'CANCELLED', version = version + 1, status_changed_at = now()
+                where status = 'CANCEL_REQUESTED'""").update();
+    }
+
     public static String randomHash() {
         return ContentHash.of(UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8)).value();
     }

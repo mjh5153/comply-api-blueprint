@@ -5,14 +5,22 @@ import io.github.mjh5153.comply.rules.domain.FactDefinition;
 import io.github.mjh5153.comply.rules.domain.FactType;
 import io.github.mjh5153.comply.rules.domain.Predicate;
 import io.github.mjh5153.comply.rules.domain.PublishedRule;
+import io.github.mjh5153.comply.scan.application.port.CommandPublisher;
 import io.github.mjh5153.comply.scan.application.port.ContextRepository;
+import io.github.mjh5153.comply.scan.application.port.OutboxRelayRepository;
 import io.github.mjh5153.comply.scan.application.port.PublishedRulesetReader;
+import io.github.mjh5153.comply.scan.application.port.ScanRepository;
+import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
+import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
 import io.github.mjh5153.comply.scan.domain.AssessmentScopeVersion;
 import io.github.mjh5153.comply.scan.domain.OperatingContextVersion;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;
+import io.github.mjh5153.comply.scan.domain.Scan;
+import io.github.mjh5153.comply.scan.domain.ScanResult;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
+import io.github.mjh5153.comply.shared.domain.OutboxEvent;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
@@ -82,6 +90,102 @@ final class ScanFakes {
         @Override
         public Optional<AssessmentScopeVersion> find(UUID scopeVersionId) {
             return Optional.ofNullable(rows.get(key(scopeVersionId)));
+        }
+    }
+
+    /** Scans by id; accept stores the scan and reports ACCEPTED. update is the compare-and-set on the version. */
+    static final class InMemoryScanRepository implements ScanRepository {
+        final Map<UUID, Scan> rows = new HashMap<>();
+        final List<AcceptCommand> accepts = new ArrayList<>();
+
+        @Override
+        public AcceptOutcome accept(AcceptCommand command) {
+            accepts.add(command);
+            rows.put(command.scan().scanId(), command.scan());
+            return new AcceptOutcome(Kind.ACCEPTED,command.scan(), 1, 1);
+        }
+
+        @Override
+        public Optional<Scan> find(UUID scanId) {
+            return Optional.ofNullable(rows.get(scanId));
+        }
+
+        @Override
+        public boolean update(Scan next, long expectedVersion) {
+            Scan stored = rows.get(next.scanId());
+            if (stored == null || stored.version() != expectedVersion) {
+                return false;
+            }
+            rows.put(next.scanId(), next);
+            return true;
+        }
+    }
+
+    static final class InMemoryResultRepository implements ScanResultRepository {
+        final Map<UUID, ScanResult> rows = new HashMap<>();
+
+        @Override
+        public void insert(ScanResult result) {
+            rows.putIfAbsent(result.scanId(), result);
+        }
+
+        @Override
+        public Optional<ScanResult> find(UUID scanId) {
+            return Optional.ofNullable(rows.get(scanId));
+        }
+    }
+
+    static final class InMemoryRelayRepository implements OutboxRelayRepository {
+        final Map<UUID, Instant> published = new HashMap<>();
+
+        @Override
+        public void markPublished(UUID eventId, Instant at) {
+            published.putIfAbsent(eventId, at);
+        }
+    }
+
+    /** Records every publish; failNext(n) makes the next n calls throw. */
+    static final class RecordingPublisher implements CommandPublisher {
+        record Published(String topic, String messageJson, Map<String, String> attributes) {
+        }
+
+        final List<Published> published = new ArrayList<>();
+        int failNext;
+
+        @Override
+        public void publish(String topic, String messageJson, Map<String, String> attributes) {
+            if (failNext > 0) {
+                failNext--;
+                throw new IllegalStateException("simulated publisher failure");
+            }
+            published.add(new Published(topic, messageJson, Map.copyOf(attributes)));
+        }
+    }
+
+    static final class RecordingTelemetry implements ScanTelemetry {
+        final List<String> requests = new ArrayList<>();
+        final List<String> published = new ArrayList<>();
+        final List<String> fastPathFailures = new ArrayList<>();
+        final List<String> refusals = new ArrayList<>();
+
+        @Override
+        public void request(String outcome, String reason) {
+            requests.add(outcome + ":" + reason);
+        }
+
+        @Override
+        public void published(String kind, boolean ok) {
+            published.add(kind + ":" + ok);
+        }
+
+        @Override
+        public void fastPathFailed(UUID eventId, String errorType) {
+            fastPathFailures.add(eventId + ":" + errorType);
+        }
+
+        @Override
+        public void admissionRefused(TenantId tenant, int tenantActive, int globalActive) {
+            refusals.add(tenantActive + ":" + globalActive);
         }
     }
 

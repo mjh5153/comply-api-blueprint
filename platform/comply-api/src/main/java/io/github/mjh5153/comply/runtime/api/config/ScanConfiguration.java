@@ -2,11 +2,25 @@ package io.github.mjh5153.comply.runtime.api.config;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcContextRepository;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcOutboxRelayRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcPublishedRulesetReader;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcScanRepository;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcScanResultRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScopeRepository;
+import io.github.mjh5153.comply.adapters.json.ScanRequestedV1Codec;
+import io.github.mjh5153.comply.adapters.pubsub.UnconfiguredCommandPublisher;
+import io.github.mjh5153.comply.observability.TenantRefHasher;
+import io.github.mjh5153.comply.runtime.api.observability.LoggingScanTelemetry;
 import io.github.mjh5153.comply.scan.application.ContextService;
+import io.github.mjh5153.comply.scan.application.OutboxRelay;
+import io.github.mjh5153.comply.scan.application.ScanAcceptance;
+import io.github.mjh5153.comply.scan.application.ScanReads;
 import io.github.mjh5153.comply.scan.application.ScanSettings;
+import io.github.mjh5153.comply.scan.application.port.CommandPublisher;
+import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
+import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.ScopeService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashSet;
@@ -40,6 +54,41 @@ public class ScanConfiguration {
     ContextService contextService(JdbcContextRepository contexts, JdbcPublishedRulesetReader published,
             ScanSettings settings) {
         return new ContextService(contexts, published, settings, Clock.systemUTC());
+    }
+
+    @Bean
+    ScanMessageCodec scanMessageCodec(ObjectMapper mapper) {
+        return new ScanRequestedV1Codec(mapper);
+    }
+
+    @Bean
+    ScanTelemetry scanTelemetry(TenantRefHasher hasher) {
+        return new LoggingScanTelemetry(hasher);
+    }
+
+    /** No Pub/Sub project: every publish fails and the outbox drain delivers instead (DEC-RELAY). */
+    @Bean
+    CommandPublisher commandPublisher() {
+        return new UnconfiguredCommandPublisher();
+    }
+
+    @Bean
+    OutboxRelay outboxRelay(CommandPublisher publisher, JdbcOutboxRelayRepository outbox, JdbcScanRepository scans,
+            ScanTelemetry telemetry, ScanSettings settings, @Value("${comply.pubsub.topic}") String topic) {
+        return new OutboxRelay(publisher, outbox, scans, telemetry, settings, topic, Clock.systemUTC());
+    }
+
+    @Bean
+    ScanAcceptance scanAcceptance(JdbcContextRepository contexts, JdbcScopeRepository scopes,
+            JdbcPublishedRulesetReader published, JdbcScanRepository scans, ScanMessageCodec codec,
+            OutboxRelay relay, ScanTelemetry telemetry, ScanSettings settings) {
+        return new ScanAcceptance(contexts, scopes, published, scans, codec, relay, telemetry, settings,
+                Clock.systemUTC());
+    }
+
+    @Bean
+    ScanReads scanReads(JdbcScanRepository scans, JdbcScanResultRepository results, ScanSettings settings) {
+        return new ScanReads(scans, results, settings, Clock.systemUTC());
     }
 
     @Bean

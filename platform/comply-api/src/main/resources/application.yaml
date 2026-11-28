@@ -54,6 +54,12 @@ comply:
     expiry: PT1H
     stage-lease: PT5M
     estimated-completion-seconds: 60
+  pubsub:
+    # Empty means no Pub/Sub: the fast path fails and the outbox drain delivers (DEC-RELAY).
+    project: ${COMPLY_PUBSUB_PROJECT:}
+    topic: comply-scan-commands
+    endpoint: https://pubsub.googleapis.com
+    timeout: PT10S
   relay:
     batch: 100
     drain-age: PT30S

@@ -27,6 +27,18 @@ public class ScanAdapters {
         return new JdbcPublishedRulesetReader(dataSource);
     }
 
+    public static JdbcScanRepository scanRepository(DataSource dataSource) {
+        return new JdbcScanRepository(scoped(dataSource), dataSource);
+    }
+
+    public static JdbcScanResultRepository scanResultRepository(DataSource dataSource) {
+        return new JdbcScanResultRepository(scoped(dataSource), dataSource);
+    }
+
+    public static JdbcOutboxRelayRepository outboxRelayRepository(DataSource dataSource) {
+        return new JdbcOutboxRelayRepository(scoped(dataSource), dataSource);
+    }
+
     private static TenantScopedJdbc scoped(DataSource dataSource) {
         return new TenantScopedJdbc(dataSource, new DataSourceTransactionManager(dataSource));
     }
@@ -44,5 +56,20 @@ public class ScanAdapters {
     @Bean
     JdbcPublishedRulesetReader jdbcPublishedRulesetReader(DataSource dataSource) {
         return publishedRulesetReader(dataSource);
+    }
+
+    @Bean
+    JdbcScanRepository jdbcScanRepository(DataSource dataSource) {
+        return scanRepository(dataSource);
+    }
+
+    @Bean
+    JdbcScanResultRepository jdbcScanResultRepository(DataSource dataSource) {
+        return scanResultRepository(dataSource);
+    }
+
+    @Bean
+    JdbcOutboxRelayRepository jdbcOutboxRelayRepository(DataSource dataSource) {
+        return outboxRelayRepository(dataSource);
     }
 }

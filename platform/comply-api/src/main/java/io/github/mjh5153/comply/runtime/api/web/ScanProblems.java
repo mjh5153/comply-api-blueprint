@@ -13,9 +13,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Maps scan error codes to problem responses: fixed titles, never a cause or request content (OBS-03, DATA-32). */
-@RestControllerAdvice(assignableTypes = {ContextController.class, ScopeController.class})
+@RestControllerAdvice(assignableTypes = {ContextController.class, ScopeController.class, ScanController.class})
 @Implements({"SCAN-07", "OBS-03", "DATA-31"})
 public final class ScanProblems {
+    private static final String RETRY_AFTER_SECONDS = "30";
+
     @ExceptionHandler(ScanException.class)
     ResponseEntity<Map<String, Object>> scanFailed(ScanException e) {
         return of(e.error());
@@ -34,7 +36,12 @@ public final class ScanProblems {
         Map<String, Object> body = Problems.body(error.status(), error.code().toLowerCase(Locale.ROOT).replace('_', '-'),
                 title(error));
         body.put("code", error.code());
-        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(error.status())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        if (error == ScanError.ADMISSION_LIMIT) {
+            response.header("Retry-After", RETRY_AFTER_SECONDS);
+        }
+        return response.body(body);
     }
 
     /** The generic 500: no scan code, no worker title and nothing of the cause. */
