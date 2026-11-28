@@ -2,7 +2,6 @@ package io.github.mjh5153.comply.adapters.jdbc;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.lifecycle.application.port.DerivedCopy;
 import io.github.mjh5153.comply.scan.application.port.EvidenceBundleStore;
@@ -97,18 +96,27 @@ public final class JdbcEvidenceBundleStore implements EvidenceBundleStore, Deriv
                 .update();
     }
 
+    /**
+     * The bodies are embedded verbatim, never re-parsed: the bundle hash covers this exact text, and a parse would
+     * change decimals such as 1.50 or 0.12345678901234567890. Each body is jsonb text from the catalog; Postgres
+     * rejects anything that is not JSON when the column is cast.
+     */
     private static String bodyJson(Map<String, String> bodies) {
-        try {
-            ObjectNode root = JSON.createObjectNode();
-            ObjectNode units = root.putObject("bodies");
-            for (Map.Entry<String, String> unit : bodies.entrySet()) {
-                units.set(unit.getKey(), JSON.readTree(unit.getValue()));
+        StringBuilder json = new StringBuilder("{\"bodies\":{");
+        boolean first = true;
+        for (Map.Entry<String, String> unit : bodies.entrySet()) {
+            if (!first) {
+                json.append(',');
             }
-            return JSON.writeValueAsString(root);
-        } catch (JsonProcessingException e) {
-            // A unit body is jsonb from the catalog; one that is not JSON cannot be cited as evidence.
-            throw new IllegalStateException("evidence body is not JSON", e);
+            first = false;
+            try {
+                json.append(JSON.writeValueAsString(unit.getKey()));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("evidence locator cannot be quoted", e);
+            }
+            json.append(':').append(unit.getValue());
         }
+        return json.append("}}").toString();
     }
 
     @Override

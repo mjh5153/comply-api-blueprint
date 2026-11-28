@@ -194,6 +194,35 @@ class JdbcEvidenceBundleStoreIT {
     }
 
     @Test
+    @Tag("DATA-22")
+    @Tag("ING-20")
+    void DATA22_ING20_aStoredBundleReturnsTheBodiesItWasHashedOver() {
+        String catalog = catalog();
+        String[] sources = {
+            "{\"clause\": \"c\", \"a\": {\"deep\": [1, 2.50, {\"z\": null}], \"b\": true}, \"longerkey\": 1.50}",
+            "{\"amount\": 0.12345678901234567890, \"id\": 12345678901234567890123, \"list\": [1.0, 1e3, \"x\"]}"};
+        SortedMap<String, String> bodies = new TreeMap<>();
+        for (int i = 0; i < sources.length; i++) {
+            // What unitBodies returns: the text Postgres renders for the jsonb column.
+            bodies.put("nist:ac-" + i, admin.sql("select cast(:b as jsonb)::text").param("b", sources[i])
+                    .query(String.class).single());
+        }
+        assertThat(bodies.get("nist:ac-0")).contains("1.50").contains("2.50");
+        assertThat(bodies.get("nist:ac-1")).contains("0.12345678901234567890");
+        EvidenceBundle bundle = bundle(catalog, List.of(UUID.randomUUID()), bodies);
+
+        store.put(bundle);
+        EvidenceBundle read = store.find(bundle.catalog(), bundle.ruleSetHash()).orElseThrow();
+
+        assertThat(read.bodies()).isEqualTo(bundle.bodies());
+        assertThat(EvidenceBundle.bundleHashOf(read.catalog(), read.bodies())).isEqualTo(read.bundleHash())
+                .isEqualTo(bundle.bundleHash());
+        reader.bodies.putAll(bodies);
+        store.rebuild(catalog);
+        assertThat(store.find(bundle.catalog(), bundle.ruleSetHash())).isPresent();
+    }
+
+    @Test
     @Tag("DATA-24")
     void DATA24_theScanAdaptersFactoryRegistersTheStoreOnlyWhenARegistryExists() {
         DerivedCopyRegistry registry = new DerivedCopyRegistry();
