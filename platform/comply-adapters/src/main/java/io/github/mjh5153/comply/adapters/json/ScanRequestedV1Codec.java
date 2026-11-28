@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.scan.application.ScanMessageRejected;
+import io.github.mjh5153.comply.scan.application.ScanMessageRejected.Reason;
 import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
 import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
@@ -42,17 +44,17 @@ public final class ScanRequestedV1Codec implements ScanMessageCodec {
         try {
             root = mapper.readTree(json);
         } catch (JsonProcessingException | RuntimeException e) {
-            throw new Rejected(Reason.MALFORMED);
+            throw new ScanMessageRejected(Reason.MALFORMED);
         }
         if (root == null || !root.isObject()) {
-            throw new Rejected(Reason.MALFORMED);
+            throw new ScanMessageRejected(Reason.MALFORMED);
         }
         JsonNode version = root.get("schemaVersion");
         if (version == null || !version.isIntegralNumber() || !version.canConvertToInt()) {
-            throw new Rejected(Reason.MISSING_MEMBER);
+            throw new ScanMessageRejected(Reason.MISSING_MEMBER);
         }
         if (version.intValue() != ScanRequested.SCHEMA_VERSION) {
-            throw new Rejected(Reason.UNKNOWN_MAJOR);
+            throw new ScanMessageRejected(Reason.UNKNOWN_MAJOR);
         }
         String scanId = text(root, "scanId");
         String tenantRef = text(root, "tenantRef");
@@ -61,17 +63,17 @@ public final class ScanRequestedV1Codec implements ScanMessageCodec {
             return new ScanRequested(ScanRequested.SCHEMA_VERSION, UUID.fromString(scanId),
                     TenantId.of(tenantRef), ContentHash.parse(fingerprint));
         } catch (IllegalArgumentException e) {
-            throw new Rejected(Reason.MALFORMED);
+            throw new ScanMessageRejected(Reason.MALFORMED);
         }
     }
 
     private static String text(JsonNode root, String member) {
         JsonNode node = root.get(member);
         if (node == null || node.isNull()) {
-            throw new Rejected(Reason.MISSING_MEMBER);
+            throw new ScanMessageRejected(Reason.MISSING_MEMBER);
         }
         if (!node.isTextual()) {
-            throw new Rejected(Reason.MALFORMED);
+            throw new ScanMessageRejected(Reason.MALFORMED);
         }
         return node.textValue();
     }

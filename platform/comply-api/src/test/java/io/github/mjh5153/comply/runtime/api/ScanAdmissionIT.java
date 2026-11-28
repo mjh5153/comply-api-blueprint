@@ -9,6 +9,9 @@ import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.runtime.api.testing.RecordingCommandPublisher;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -143,6 +146,28 @@ class ScanAdmissionIT {
         admin.sql(sql).param("t", tenant.value()).param("s", UUID.fromString(scanId)).update();
     }
 
+    /**
+     * Moves a scan's acceptance back two hours. The transition trigger protects that column, so it is disabled, the
+     * row is updated and the trigger is enabled again in one transaction: DDL is transactional in Postgres, so no other
+     * session ever sees the trigger off.
+     */
+    private void backdate(TenantId tenant, String scanId) throws SQLException {
+        try (Connection connection = ApiTestDatabase.DB.superuser().dataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("alter table comply.scan disable trigger scan_transition");
+                int updated = statement.executeUpdate("update comply.scan set accepted_at = now() - interval '2 hours'"
+                        + " where tenant_id = '" + tenant.value() + "' and scan_id = '" + scanId + "'");
+                assertThat(updated).isEqualTo(1);
+                statement.execute("alter table comply.scan enable trigger scan_transition");
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+    }
+
     @Test
     @Tag("REL-11")
     @Tag("SCAN-12")
@@ -184,14 +209,7 @@ class ScanAdmissionIT {
         String stale = scanId(e.scan(1));
         String fresh = scanId(e.scan(2));
         assertRefused(e.scan(3));
-        admin.sql("alter table comply.scan disable trigger scan_transition").update();
-        try {
-            execute("""
-                    update comply.scan set accepted_at = now() - interval '2 hours'
-                    where tenant_id = :t and scan_id = :s""", e.id, stale);
-        } finally {
-            admin.sql("alter table comply.scan enable trigger scan_transition").update();
-        }
+        backdate(e.id, stale);
         ResponseEntity<String> afterExpiry = e.scan(3);
         assertThat(afterExpiry.getStatusCode().value()).as(afterExpiry.getBody()).isEqualTo(202);
         assertThat(admin.sql("select status from comply.scan where tenant_id = :t and scan_id = :s")

@@ -68,6 +68,7 @@ class AdminAiProposalApiIT {
     @Tag("DOM-04")
     @Tag("AC-05")
     void FR06_DOM04_AC05_onlyHumanAcceptedProposalsArePublishedAsRules() throws IOException {
+        long rulesBefore = SEEDS.count("catalog_rule");
         UUID draft = SEEDS.nistDraft().draftId();
         model.answer(AgentStage.CHANGE_IMPACT, ScriptedModelGateway.impact("nist:ac-1", "NEW"))
                 .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
@@ -79,7 +80,7 @@ class AdminAiProposalApiIT {
         assertThat(started.get("proposalIds")).hasSize(1);
         // a run stages only: the draft is DRAFT_AI_PROPOSED and no rule exists yet (DOM-04)
         assertThat(SEEDS.state(draft)).isEqualTo("DRAFT_AI_PROPOSED");
-        assertThat(SEEDS.count("catalog_rule")).isZero();
+        assertThat(SEEDS.count("catalog_rule")).isEqualTo(rulesBefore);
 
         JsonNode listed = JSON.readTree(exchange(HttpMethod.GET, draft + "/ai-proposals", REVIEWER, null).getBody());
         JsonNode proposal = listed.get("proposals").get(0);
@@ -104,7 +105,7 @@ class AdminAiProposalApiIT {
         assertThat(exchange(HttpMethod.POST, draft + "/approve", SECOND_REVIEWER, null).getStatusCode().value())
                 .isEqualTo(200);
         assertThat(exchange(HttpMethod.POST, draft + "/publish", PUBLISHER, null).getStatusCode().value()).isEqualTo(200);
-        assertThat(SEEDS.count("catalog_rule")).isEqualTo(1);
+        assertThat(SEEDS.count("catalog_rule")).isEqualTo(rulesBefore + 1);
         assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
                         + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
                         + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isEqualTo(1);

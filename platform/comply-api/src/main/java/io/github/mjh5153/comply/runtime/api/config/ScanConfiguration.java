@@ -10,7 +10,7 @@ import io.github.mjh5153.comply.adapters.jdbc.JdbcScopeRepository;
 import io.github.mjh5153.comply.adapters.json.ScanRequestedV1Codec;
 import io.github.mjh5153.comply.adapters.pubsub.UnconfiguredCommandPublisher;
 import io.github.mjh5153.comply.observability.TenantRefHasher;
-import io.github.mjh5153.comply.runtime.api.observability.LoggingScanTelemetry;
+import io.github.mjh5153.comply.observability.LoggingScanTelemetry;
 import io.github.mjh5153.comply.scan.application.ContextService;
 import io.github.mjh5153.comply.scan.application.OutboxRelay;
 import io.github.mjh5153.comply.scan.application.ScanAcceptance;

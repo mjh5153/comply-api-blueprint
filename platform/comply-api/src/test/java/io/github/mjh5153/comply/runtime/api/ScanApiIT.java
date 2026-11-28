@@ -428,6 +428,7 @@ class ScanApiIT {
         ResponseEntity<String> refused = a.scan(newKey(), withTenant);
         assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
         assertThat(tree(refused).path("code").asText()).isEqualTo("TENANT_ID_NOT_ALLOWED");
+        assertThat(tree(refused).path("type").asText()).isEqualTo("urn:comply:problem:tenant-in-body");
         ContextScopeApiIT.assertValid("Problem", refused);
         assertThat(count("scan", a.id)).isZero();
         assertThat(count("scan", b.id)).isZero();

@@ -1,6 +1,9 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.scan.application.AcceptCommand;
+import io.github.mjh5153.comply.scan.application.AcceptOutcome;
+import io.github.mjh5153.comply.scan.application.AcceptOutcome.Kind;
 import io.github.mjh5153.comply.scan.application.port.ScanRepository;
 import io.github.mjh5153.comply.scan.domain.PinnedVersions;
 import io.github.mjh5153.comply.scan.domain.Scan;

@@ -1,9 +1,8 @@
-package io.github.mjh5153.comply.runtime.api.observability;
+package io.github.mjh5153.comply.observability;
 
 import static net.logstash.logback.argument.StructuredArguments.kv;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.util.UUID;
@@ -35,9 +34,9 @@ public final class LoggingScanTelemetry implements ScanTelemetry {
 
     @Override
     public void fastPathFailed(UUID eventId, String errorType) {
-        // The event id is not an allow-listed log attribute; the drain finds the row by its age.
         LOG.warn("outbox fast path failed",
                 kv("event", "outbox.fast_path.failed"),
+                kv("event_id", eventId),
                 kv("error_type", errorType));
     }
 }

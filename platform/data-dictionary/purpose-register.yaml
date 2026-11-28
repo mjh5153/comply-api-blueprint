@@ -63,6 +63,9 @@ logAttributes:
   - active_tenant
   - active_global
   - published_count
+  # event_id: the random outbox event UUID. Not personal data. Consumer: the operator, to tie a fast-path relay
+  # failure to its outbox row (DEC-RELAY, OBS-03).
+  - event_id
 
 indexes:
   - name: source_check_by_request

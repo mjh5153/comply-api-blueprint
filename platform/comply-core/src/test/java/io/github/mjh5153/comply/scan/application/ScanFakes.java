@@ -9,6 +9,7 @@ import io.github.mjh5153.comply.scan.application.port.CommandPublisher;
 import io.github.mjh5153.comply.scan.application.port.ContextRepository;
 import io.github.mjh5153.comply.scan.application.port.OutboxRelayRepository;
 import io.github.mjh5153.comply.scan.application.port.PublishedRulesetReader;
+import io.github.mjh5153.comply.scan.application.AcceptOutcome.Kind;
 import io.github.mjh5153.comply.scan.application.port.ScanRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
