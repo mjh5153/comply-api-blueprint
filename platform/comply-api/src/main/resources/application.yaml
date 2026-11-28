@@ -50,6 +50,17 @@ comply:
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
   operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
   publisher-pool-size: 2
+  scan:
+    expiry: PT1H
+    stage-lease: PT5M
+    estimated-completion-seconds: 60
+  relay:
+    batch: 100
+    drain-age: PT30S
+  context:
+    # A fact observed longer ago than this when received is flagged late (CTX-04).
+    late-threshold: P7D
+    named-use-cases: []
   ai:
     proposals:
       enabled: ${COMPLY_AI_PROPOSALS_ENABLED:false}

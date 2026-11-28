@@ -21,8 +21,18 @@ public final class Problems {
 
     public static void write(HttpServletResponse response, ObjectMapper mapper, int status, String type, String title)
             throws IOException {
+        write(response, mapper, status, type, title, null);
+    }
+
+    /** As {@link #write(HttpServletResponse, ObjectMapper, int, String, String)} with an additive {@code code} member. */
+    public static void write(HttpServletResponse response, ObjectMapper mapper, int status, String type, String title,
+            String code) throws IOException {
+        Map<String, Object> body = body(status, type, title);
+        if (code != null) {
+            body.put("code", code);
+        }
         response.setStatus(status);
         response.setContentType("application/problem+json");
-        mapper.writeValue(response.getOutputStream(), body(status, type, title));
+        mapper.writeValue(response.getOutputStream(), body);
     }
 }

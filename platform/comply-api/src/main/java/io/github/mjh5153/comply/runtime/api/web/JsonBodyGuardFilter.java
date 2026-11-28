@@ -65,7 +65,8 @@ public final class JsonBodyGuardFilter extends OncePerRequestFilter {
             }
             if (containsTenantKey(json)) {
                 Problems.write(response, mapper, 400, "tenant-in-body",
-                        "Tenant is derived from the authenticated identity and must not be sent");
+                        "Tenant is derived from the authenticated identity and must not be sent",
+                        "TENANT_ID_NOT_ALLOWED");
                 return;
             }
         }
