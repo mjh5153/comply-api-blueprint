@@ -509,6 +509,7 @@ The final review of b9c1b43 found five Important items and two runbook minors. T
 - The nesting bound covers model output only. Evidence bodies are produced by this system's own normalizer and are read with the unbounded mapper.
 - The decision 21 residual (a forged decision row by `api_rw`) remains open, as recorded in section 3.
 
-## Approval
-
-Gate PROC-08: **pending**. Not approved. Awaiting human review of this file, the evaluation and the not-done list.
+## PROC-08: Phase 3b approval
+- Approved by the human on 2026-11-28 at commit 321d5bf, in these words: "Approve 3b gate".
+- The approval gave no answer to the thinking-token budget question (section 5). It stays open and must be settled before the AI feature flag is enabled.
+- The approval does not cover the not-done items in section 5 or the decision 21 residual. The SEC-19 secret scan (P2b decision 41) and credential rotation (DEC-CRED) are still required before merge or first deployment.
