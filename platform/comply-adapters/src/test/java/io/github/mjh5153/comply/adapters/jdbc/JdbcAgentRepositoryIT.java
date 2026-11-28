@@ -110,6 +110,40 @@ class JdbcAgentRepositoryIT {
                 .query(Integer.class).single()).isEqualTo(2);
     }
 
+    /** The runbook's "Stale active run" update, run as api_rw: the only role allowed to end a run. */
+    static final String FAIL_STALE_RUN = """
+            update comply.agent_run
+               set state = 'FAILED_CLOSED', reason = 'ABANDONED', budget_outcome = 'WITHIN', ended_at = now()
+             where agent_run_id = :run and draft_id = :draft
+               and state not in ('STAGED', 'FAILED_CLOSED')
+               and started_at < now() - interval '15 minutes'""";
+
+    @Test
+    @Tag("ARCH-13")
+    @Tag("AGT-21")
+    void ARCH13_AGT21_theRunbookStaleRunUpdateFreesTheDraftAndNeverTouchesAFinishedRun() {
+        UUID draft = SEEDS.nistDraft().draftId();
+        AgentRunRecord stranded = run(draft);
+        assertThat(records.start(stranded)).isTrue();
+        records.advance(stranded.agentRunId(), AgentRunState.VERIFIED, 1);
+        assertThat(records.start(run(draft))).as("the stranded run blocks the draft").isFalse();
+
+        JdbcClient asApi = JdbcClient.create(api);
+        assertThat(asApi.sql("select agent_run_id from comply.agent_run where draft_id = :d "
+                        + "and state not in ('STAGED', 'FAILED_CLOSED')").param("d", draft)
+                .query(UUID.class).single()).isEqualTo(stranded.agentRunId());
+        assertThat(asApi.sql(FAIL_STALE_RUN).param("run", stranded.agentRunId()).param("draft", draft).update())
+                .isEqualTo(1);
+        assertThat(DB.admin().sql("select state, reason, budget_outcome, ended_at is not null from comply.agent_run "
+                        + "where agent_run_id = :id").param("id", stranded.agentRunId())
+                .query((rs, n) -> List.of(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)))
+                .single()).containsExactly("FAILED_CLOSED", "ABANDONED", "WITHIN", true);
+        // run again, it matches nothing: a finished run is never rewritten
+        assertThat(asApi.sql(FAIL_STALE_RUN).param("run", stranded.agentRunId()).param("draft", draft).update())
+                .isZero();
+        assertThat(records.start(run(draft))).as("the draft is free again").isTrue();
+    }
+
     @Test
     @Tag("NORM-12")
     @Tag("NORM-14")

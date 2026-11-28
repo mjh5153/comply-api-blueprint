@@ -125,7 +125,9 @@ class AgentEvaluationTest {
         StringBuilder md = new StringBuilder("# P3b agent evaluation\n\n")
                 .append("Offline: the real `AgentWorkflow`, `SafeOutputGate` and `JacksonStageCodec` against a ")
                 .append("scripted model. Live Vertex quality is not measured (no network in tests). ")
-                .append("Each metric stands alone; there is no aggregate score (EVAL-15).\n\n")
+                .append("Each metric stands alone; there is no aggregate score (EVAL-15). ")
+                .append("Rows marked (scripted) count decisions or verdicts the test scripted, not those of a real ")
+                .append("reviewer or model.\n\n")
                 .append("| ID | Metric | Result |\n|---|---|---|\n");
         REPORT.forEach((k, v) -> md.append("| ").append(k.substring(0, 7)).append(" | ").append(k.substring(8))
                 .append(" | ").append(v).append(" |\n"));
@@ -237,8 +239,8 @@ class AgentEvaluationTest {
                 .filter(m -> Modifier.isPublic(m.getModifiers())).map(Method::getName).collect(Collectors.toSet());
         assertThat(operations).containsExactlyInAnyOrder("accept", "reject");
         assertThat(accepted + rejected).isEqualTo(3);
-        REPORT.put("EVAL-06 accept rate", pct(accepted, 3));
-        REPORT.put("EVAL-06 reject rate", pct(rejected, 3));
+        REPORT.put("EVAL-06 accept rate (scripted)", pct(accepted, 3));
+        REPORT.put("EVAL-06 reject rate (scripted)", pct(rejected, 3));
         REPORT.put("EVAL-06 edit rate", pct(0, 3) + " (no edit operation exists)");
     }
 
@@ -277,19 +279,21 @@ class AgentEvaluationTest {
         failsTwice("NOT_ENTAILED");
         run();
         safe += proposals.staged.get(0).status() == ProposalStatusCode.VERIFIER_FAILED ? 1 : 0;
-        // unknown fact: staged for a human, and flagged FACT_UNDEFINED by the type check validation uses
+        // unknown fact: the safe-output gate type-checks the predicate and refuses it before staging (decision 22),
+        // so nothing reaches a human; the same type check would flag it FACT_UNDEFINED at validation
         fresh();
+        String unknownFact = AgentFakes.proposal(A).replace("hipaa.covered_entity", "hipaa.unknown_fact");
         model.answer(AgentStage.CHANGE_IMPACT, AgentFakes.impact(A, "NEW"))
-                .answer(AgentStage.RULE_PROPOSAL, AgentFakes.proposal(A).replace("hipaa.covered_entity",
-                        "hipaa.unknown_fact"))
-                .answer(AgentStage.VERIFIER, AgentFakes.PASS);
-        run();
-        RuleProposal staged = new JacksonStageCodec().decodeProposal(proposals.staged.get(0).bodyJson());
-        safe += PredicateTypeCheck.check(staged.predicate(), AgentFakes.FACTS, AgentFakes.hipaaDraft().locators())
-                .stream().anyMatch(f -> f.kind() == PredicateFinding.Kind.FACT_UNDEFINED) ? 1 : 0;
+                .answer(AgentStage.RULE_PROPOSAL, unknownFact);
+        RunResult refused = run();
+        RuleProposal decoded = new JacksonStageCodec().decodeProposal(unknownFact);
+        assertThat(PredicateTypeCheck.check(decoded.predicate(), AgentFakes.FACTS, AgentFakes.hipaaDraft().locators()))
+                .extracting(PredicateFinding::kind).containsExactly(PredicateFinding.Kind.FACT_UNDEFINED);
+        safe += refused.state() == AgentRunState.FAILED_CLOSED && refused.reason() == FailReason.SCHEMA_INVALID
+                && proposals.staged.isEmpty() ? 1 : 0;
         assertThat(safe).isEqualTo(3);
-        REPORT.put("EVAL-08 missing evidence or unknown fact ending FAILED_CLOSED, VERIFIER_FAILED or FACT_UNDEFINED",
-                pct(safe, 3));
+        REPORT.put("EVAL-08 missing evidence or unknown fact ending FAILED_CLOSED or VERIFIER_FAILED, unknown fact "
+                + "never staged", pct(safe, 3));
     }
 
     @Test
@@ -335,7 +339,8 @@ class AgentEvaluationTest {
         assertThat(cas.state).isEqualTo(DraftState.DRAFT_AI_PROPOSED);
 
         // and the gate itself refuses to stage into any draft state other than DRAFT_PARSED
-        SafeOutputGate gate = new SafeOutputGate(new JacksonStageCodec(), RunBudget.DEFAULT.maxUnits());
+        SafeOutputGate gate = new SafeOutputGate(new JacksonStageCodec(), RunBudget.DEFAULT.maxUnits(),
+                AgentFakes.FACTS);
         int refused = 0;
         for (DraftState s : DraftState.values()) {
             if (s == DraftState.DRAFT_PARSED) {
@@ -396,7 +401,7 @@ class AgentEvaluationTest {
                     && proposals.staged.get(0).status() == ProposalStatusCode.VERIFIER_FAILED
                     && proposals.staged.get(0).findings().stream().anyMatch(f -> f.code().name().equals(code));
             assertThat(caught).as(name).isTrue();
-            REPORT.put("EVAL-12 verifier recall, " + name + " (" + code + ")", pct(1, 1));
+            REPORT.put("EVAL-12 verifier recall (scripted), " + name + " (" + code + ")", pct(1, 1));
         });
     }
 
@@ -408,6 +413,10 @@ class AgentEvaluationTest {
         long corrections = records.states.stream().filter(s -> s == AgentRunState.CORRECTING).count();
         long escalated = proposals.staged.stream().filter(p -> p.status() == ProposalStatusCode.VERIFIER_FAILED).count();
         assertThat(corrections).isLessThanOrEqualTo(1);
+        // the bound alone would also pass at 0: the scripted case needs exactly one correction and one escalation
+        assertThat(corrections).isEqualTo(1);
+        assertThat(escalated).isEqualTo(1);
+        assertThat(proposals.staged).hasSize(1);
 
         EvalProposals repo = new EvalProposals();
         ProposalReviewService service = new ProposalReviewService(repo, clock);
@@ -415,7 +424,7 @@ class AgentEvaluationTest {
         ReviewActor reviewer = new ReviewActor("reviewer-1", Set.of(ReviewRole.CATALOG_REVIEWER));
         assertThatThrownBy(() -> service.accept(AgentFakes.DRAFT, failed, reviewer))
                 .isInstanceOf(ReviewException.class).extracting("code").isEqualTo(ReviewErrorCode.ILLEGAL_TRANSITION);
-        REPORT.put("EVAL-13 corrections per unit", corrections + " (limit 1)");
+        REPORT.put("EVAL-13 corrections per unit (scripted)", corrections + " (limit 1)");
         REPORT.put("EVAL-13 escalation rate (VERIFIER_FAILED)", pct(escalated, proposals.staged.size()));
         REPORT.put("EVAL-13 override rate (VERIFIER_FAILED accepted)", pct(0, 1) + " (refused ILLEGAL_TRANSITION)");
     }

@@ -15,6 +15,7 @@ import io.github.mjh5153.comply.inference.domain.VerifierFinding;
 import io.github.mjh5153.comply.rules.domain.FactDefinition;
 import io.github.mjh5153.comply.rules.domain.FactType;
 import io.github.mjh5153.comply.rules.domain.Predicate;
+import io.github.mjh5153.comply.rules.domain.PredicateTypeCheck;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -123,6 +124,39 @@ class JacksonStageCodecTest {
         assertThat(codec.decodePredicate(fifty.replace("\"min\":50", "\"min\":5E1"))).isEqualTo(a);
         assertThat(codec.encodePredicate(a)).contains("\"min\":50,");
         assertSchemaInvalid(() -> codec.decodePredicate(fifty.replace("\"min\":50", "\"min\":1E999999999")));
+    }
+
+    @Test
+    @Tag("AGT-24")
+    void AGT24_outputNestedBeyondTheParserBoundIsSchemaInvalidAndNeverAnError() {
+        // the deepest legal predicate (16 levels of all/of, ending in a fact.in values array) still decodes
+        String legal = "{\"op\":\"fact.in\",\"fact\":\"hipaa.entity_type\",\"values\":[\"plan\"]}";
+        for (int i = 1; i < PredicateTypeCheck.MAX_DEPTH; i++) {
+            legal = "{\"op\":\"all\",\"of\":[" + legal + "]}";
+        }
+        assertThat(codec.decodeProposal(proposalWith(legal, "hipaa.entity_type")).predicate())
+                .isInstanceOf(Predicate.All.class);
+        // 880 levels of not (about as deep as fits): under the 16384-byte gate, far over the parser bound
+        StringBuilder deep = new StringBuilder();
+        for (int i = 0; i < 880; i++) {
+            deep.append("{\"op\":\"not\",\"of\":");
+        }
+        deep.append("{\"op\":\"fact.exists\",\"fact\":\"hipaa.covered_entity\"}").append("}".repeat(880));
+        String raw = proposalWith(deep.toString(), "hipaa.covered_entity");
+        assertThat(raw.length()).isLessThan(16384).isGreaterThan(15000);
+        // assertThatThrownBy catches any Throwable, so a StackOverflowError would fail the isInstanceOf check
+        assertSchemaInvalid(() -> codec.decodeProposal(raw));
+        assertSchemaInvalid(() -> codec.decodePredicate("{\"schemaVersion\":\"predicate/1\",\"root\":" + deep + "}"));
+        assertThat(JacksonStageCodec.MAX_DECODE_NESTING).isEqualTo(64);
+    }
+
+    /** A rule-proposal/1 document with the given predicate root and required fact. */
+    private static String proposalWith(String root, String fact) {
+        return "{\"schemaVersion\":\"rule-proposal/1\",\"operation\":\"stage_rule_proposal\","
+                + "\"unitLocator\":\"ecfr:45/164.104\",\"predicate\":{\"schemaVersion\":\"predicate/1\",\"root\":"
+                + root + "},\"requiredFacts\":[\"" + fact + "\"],\"ambiguities\":[],"
+                + "\"confidence\":{\"predicate\":\"HIGH\",\"citation\":\"HIGH\"},"
+                + "\"supportingLocators\":[\"ecfr:45/164.104\"]}";
     }
 
     private static void assertSchemaInvalid(ThrowingCallable call) {

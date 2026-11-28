@@ -180,4 +180,21 @@ class PublicationServiceTest {
         assertThat(store.rules.get(result.rulesetVersionId())).containsExactly(rule);
         assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isEqualTo(1));
     }
+
+    @Test
+    @Tag("AC-05")
+    @Tag("NORM-16")
+    void AC05_NORM16_publishRefusesAVerifierFailedProposalUntilItIsRejected() {
+        UUID draft = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b'));
+        UUID proposal = UUID.randomUUID();
+        store.proposals(draft, new ProposalCheck(proposal, ProposalStatus.VERIFIER_FAILED, true, true, true));
+        ReviewServiceTest.assertCode(() -> publication.publish(draft, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        assertThat(store.catalogs).isEmpty();
+        assertThat(store.rulesets).isEmpty();
+
+        store.proposals(draft, new ProposalCheck(proposal, ProposalStatus.REJECTED, true, true, true));
+        ReviewResult result = publication.publish(draft, publisher);
+        assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
+        assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isZero());
+    }
 }

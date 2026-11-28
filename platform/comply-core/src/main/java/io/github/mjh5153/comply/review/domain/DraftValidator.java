@@ -38,7 +38,7 @@ public final class DraftValidator {
         if (CatalogMembership.stale(currentMembers, draft.run())) {
             findings.add(FindingCode.STALE_DRAFT);
         }
-        if (draft.proposals().stream().anyMatch(p -> p.status() == ProposalStatus.AI_PROPOSED)) {
+        if (draft.proposals().stream().anyMatch(p -> p.status().undecided())) {
             findings.add(FindingCode.PROPOSAL_UNDECIDED);
         }
         for (ProposalCheck p : draft.proposals()) {

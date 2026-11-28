@@ -19,7 +19,10 @@ import org.junit.jupiter.api.Test;
 @Implements({"AGT-28", "AGT-24", "AGT-27"})
 class SafeOutputGateTest {
     static final String TARGET = "ecfr:45/164.104";
-    final SafeOutputGate gate = new SafeOutputGate(new JacksonStageCodec(), RunBudget.DEFAULT.maxUnits());
+    /** The root predicate of {@link AgentFakes#proposal(String)}. */
+    static final String ROOT = "{\"op\":\"fact.equals\",\"fact\":\"hipaa.covered_entity\",\"value\":true}";
+    final SafeOutputGate gate = new SafeOutputGate(new JacksonStageCodec(), RunBudget.DEFAULT.maxUnits(),
+            AgentFakes.FACTS);
     final Set<String> locators = AgentFakes.hipaaDraft().locators();
 
     @Test
@@ -94,6 +97,51 @@ class SafeOutputGateTest {
         for (DraftState s : EnumSet.complementOf(EnumSet.of(DraftState.DRAFT_PARSED))) {
             assertReason(() -> gate.staging(s), FailReason.TRANSITION_NOT_ALLOWED);
         }
+    }
+
+    @Test
+    @Tag("AGT-28")
+    void AGT28_aPredicateScopeLocatorOutsideTheDraftRunIsCitationUnknown() {
+        String inRun = withRoot("{\"op\":\"all\",\"of\":[" + ROOT
+                + ",{\"op\":\"scope.includes\",\"locator\":\"ecfr:45/164.105\"}]}");
+        assertThat(gate.proposal(inRun, TARGET, locators, 0).unitLocator()).isEqualTo(TARGET);
+        String outside = inRun.replace("ecfr:45/164.105", "ecfr:45/999.9");
+        assertReason(() -> gate.proposal(outside, TARGET, locators, 0), FailReason.CITATION_UNKNOWN);
+    }
+
+    @Test
+    @Tag("AGT-28")
+    void AGT28_aPredicateExceptionLocatorOutsideTheDraftRunIsCitationUnknown() {
+        String inRun = withRoot("{\"op\":\"exception\",\"locator\":\"ecfr:45/160.103\",\"unless\":" + ROOT + "}");
+        assertThat(gate.proposal(inRun, TARGET, locators, 0).unitLocator()).isEqualTo(TARGET);
+        String outside = inRun.replace("ecfr:45/160.103", "ecfr:45/164.104(b)");
+        assertReason(() -> gate.proposal(outside, TARGET, locators, 0), FailReason.CITATION_UNKNOWN);
+        // an unknown locator wins over an undefined fact in the same predicate: citations are checked first
+        String both = outside.replace("hipaa.covered_entity", "hipaa.unknown_fact");
+        assertReason(() -> gate.proposal(both, TARGET, locators, 0), FailReason.CITATION_UNKNOWN);
+    }
+
+    @Test
+    @Tag("AGT-28")
+    void AGT28_aPredicateWithAnUndefinedFactOrATypeErrorIsRefusedBeforeStaging() {
+        // requiredFacts follows the replacement, so only the fact catalog can refuse it
+        String undefined = AgentFakes.proposal(TARGET).replace("hipaa.covered_entity", "hipaa.unknown_fact");
+        assertReason(() -> gate.proposal(undefined, TARGET, locators, 0), FailReason.SCHEMA_INVALID);
+        String mistyped = AgentFakes.proposal(TARGET).replace("hipaa.covered_entity", "hipaa.workforce_size");
+        assertReason(() -> gate.proposal(mistyped, TARGET, locators, 0), FailReason.SCHEMA_INVALID);
+        String tooDeep = ROOT;
+        for (int i = 0; i < 16; i++) {
+            tooDeep = "{\"op\":\"not\",\"of\":" + tooDeep + "}";
+        }
+        String deep = withRoot(tooDeep);
+        assertReason(() -> gate.proposal(deep, TARGET, locators, 0), FailReason.SCHEMA_INVALID);
+    }
+
+    /** {@link AgentFakes#proposal(String)} for TARGET with its predicate root replaced. */
+    static String withRoot(String root) {
+        String raw = AgentFakes.proposal(TARGET);
+        assertThat(raw).contains(ROOT);
+        return raw.replace(ROOT, root);
     }
 
     static void assertReason(ThrowingCallable call, FailReason reason) {

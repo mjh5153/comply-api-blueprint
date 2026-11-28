@@ -107,6 +107,8 @@ final class AgentFakes {
         FailReason finalReason;
         Boolean withinBudget;
         int finalIterations;
+        /** When set, the next finish write throws it (once) and records nothing, like a failed database write. */
+        RuntimeException finishFailure;
 
         @Override
         public boolean start(AgentRunRecord run) {
@@ -127,6 +129,11 @@ final class AgentFakes {
         @Override
         public void finish(UUID agentRunId, AgentRunState state, FailReason reason, int iterations,
                 boolean withinBudget, RecordedInstant endedAt) {
+            if (finishFailure != null) {
+                RuntimeException failure = finishFailure;
+                finishFailure = null;
+                throw failure;
+            }
             active = false;
             states.add(state);
             finalReason = reason;
@@ -147,12 +154,17 @@ final class AgentFakes {
 
     static final class Proposals implements ProposalRepository {
         boolean draftMoved;
+        /** When set, every stageAll call throws it and stages nothing. */
+        RuntimeException stageFailure;
         DraftState draftState = DraftState.DRAFT_PARSED;
         final List<StagedProposal> staged = new ArrayList<>();
 
         @Override
         public boolean stageAll(UUID draftId, long expectedVersion, UUID agentRunId, List<StagedProposal> proposals,
                 RecordedInstant stagedAt) {
+            if (stageFailure != null) {
+                throw stageFailure;
+            }
             if (draftMoved) {
                 return false;
             }

@@ -8,9 +8,13 @@ import io.github.mjh5153.comply.inference.domain.FailReason;
 import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.inference.domain.VerifierVerdict;
 import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.rules.domain.FactDefinition;
+import io.github.mjh5153.comply.rules.domain.PredicateFinding;
+import io.github.mjh5153.comply.rules.domain.PredicateTypeCheck;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -20,10 +24,13 @@ public final class SafeOutputGate {
     public static final int MAX_OUTPUT_BYTES = 16384;
     private final StageCodec codec;
     private final int maxProposals;
+    private final Map<String, FactDefinition> facts;
 
-    public SafeOutputGate(StageCodec codec, int maxProposals) {
+    /** {@code facts} is the fact catalog the workflow was built with; every predicate is type-checked against it. */
+    public SafeOutputGate(StageCodec codec, int maxProposals, Map<String, FactDefinition> facts) {
         this.codec = Objects.requireNonNull(codec, "codec");
         this.maxProposals = maxProposals;
+        this.facts = Map.copyOf(facts);
     }
 
     /** Impact locators must be units the run routed. */
@@ -41,7 +48,12 @@ public final class SafeOutputGate {
         return impact;
     }
 
-    /** Size, then leaks, then schema, then operation, then count, then citations. */
+    /**
+     * Size, then leaks, then schema, then operation, then count, then citations, then the predicate type check
+     * (human ruling 2026-11-27, "Check before staging"; plan decision 22). Every locator in the predicate (scope
+     * includes and exceptions) must be in the draft's run, or the output is CITATION_UNKNOWN; an undefined fact, a
+     * type error, a disallowed value or a size limit breach is SCHEMA_INVALID.
+     */
     public RuleProposal proposal(String raw, String target, Set<String> locators, int alreadyGated) {
         screen(raw);
         RuleProposal p = codec.decodeProposal(raw);
@@ -51,8 +63,13 @@ public final class SafeOutputGate {
         if (alreadyGated >= maxProposals) {
             throw new FailClosed(FailReason.COUNT_EXCEEDED);
         }
-        if (!p.unitLocator().equals(target) || !locators.containsAll(p.supportingLocators())) {
+        List<PredicateFinding> findings = PredicateTypeCheck.check(p.predicate(), facts, locators);
+        if (!p.unitLocator().equals(target) || !locators.containsAll(p.supportingLocators())
+                || findings.stream().anyMatch(f -> f.kind() == PredicateFinding.Kind.LOCATOR_UNKNOWN)) {
             throw new FailClosed(FailReason.CITATION_UNKNOWN);
+        }
+        if (!findings.isEmpty()) {
+            throw new FailClosed(FailReason.SCHEMA_INVALID);
         }
         return p;
     }

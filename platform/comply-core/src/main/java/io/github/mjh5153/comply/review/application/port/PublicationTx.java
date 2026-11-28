@@ -53,7 +53,10 @@ public interface PublicationTx {
 
     void insertDecision(ReviewDecision decision);
 
-    /** Proposals of the draft still AI_PROPOSED. Publication refuses while any remain (AC-05). */
+    /**
+     * Proposals of the draft a human has not decided: AI_PROPOSED or VERIFIER_FAILED. Publication refuses while any
+     * remain (AC-05, plan decision 23).
+     */
     int undecidedProposals(UUID draftId);
 
     /** The draft's ACCEPTED proposals, ordered by unit locator. */

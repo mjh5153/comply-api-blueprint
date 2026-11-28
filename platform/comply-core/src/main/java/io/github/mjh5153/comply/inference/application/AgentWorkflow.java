@@ -90,7 +90,7 @@ public final class AgentWorkflow {
         this.cost = Objects.requireNonNull(cost, "cost");
         this.budget = Objects.requireNonNull(budget, "budget");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.gate = new SafeOutputGate(codec, budget.maxUnits());
+        this.gate = new SafeOutputGate(codec, budget.maxUnits(), facts);
         this.tools = new ToolGateway(records, Objects.requireNonNull(proposals, "proposals"), telemetry, clock);
     }
 
@@ -163,12 +163,14 @@ public final class AgentWorkflow {
             } catch (FailClosed e) {
                 try {
                     return failClosed(e.reason());
-                } catch (RuntimeException unexpected) {
-                    abandon();
+                } catch (RuntimeException | StackOverflowError unexpected) {
+                    abandon(unexpected);
                     throw unexpected;
                 }
-            } catch (RuntimeException e) {
-                abandon();
+            } catch (RuntimeException | StackOverflowError e) {
+                // StackOverflowError is caught too (as in NormalizationService): deeply nested output must not
+                // leave the run active. The codec bounds nesting depth, so this is a second line of defence.
+                abandon(e);
                 throw e;
             }
         }
@@ -290,21 +292,30 @@ public final class AgentWorkflow {
             return finish(AgentRunState.FAILED_CLOSED, reason, stagedIds);
         }
 
-        /** An unexpected error (a database failure, say) must not leave the run active and block the draft. */
-        private void abandon() {
+        /**
+         * An unexpected error (a database failure, say) must not leave the run active and block the draft. If even
+         * this write fails, the original error propagates with the write failure attached as suppressed, and the run
+         * stays active: an operator fails it closed by hand (runbook "Stale active run").
+         */
+        private void abandon(Throwable original) {
             try {
                 finish(AgentRunState.FAILED_CLOSED, FailReason.ABANDONED, List.of());
             } catch (RuntimeException suppressed) {
-                // The original error propagates; the run stays active until an operator clears it (runbook).
+                original.addSuppressed(suppressed);
             }
         }
 
+        /**
+         * The next state is assigned only after the run record is written, so a failed write leaves the run
+         * non-terminal in memory and {@link #abandon} can still record FAILED_CLOSED/ABANDONED.
+         */
         private RunResult finish(AgentRunState end, FailReason reason, List<UUID> stagedIds) {
-            state = state.moveTo(end);
+            AgentRunState next = state.moveTo(end);
             boolean withinBudget = reason == null || !reason.name().startsWith("BUDGET_");
-            records.finish(ctx.agentRunId(), state, reason, iterations, withinBudget, RecordedInstant.now(clock));
-            telemetry.runEnded(state, reason);
-            return new RunResult(ctx.agentRunId(), state, reason, stagedIds);
+            records.finish(ctx.agentRunId(), next, reason, iterations, withinBudget, RecordedInstant.now(clock));
+            state = next;
+            telemetry.runEnded(next, reason);
+            return new RunResult(ctx.agentRunId(), next, reason, stagedIds);
         }
 
         private List<UUID> stagedIds() {

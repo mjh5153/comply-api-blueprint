@@ -11,6 +11,7 @@ import io.github.mjh5153.comply.inference.domain.Boundary;
 import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
 import io.github.mjh5153.comply.inference.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.DraftContext;
+import io.github.mjh5153.comply.inference.domain.FailClosed;
 import io.github.mjh5153.comply.inference.domain.FailReason;
 import io.github.mjh5153.comply.inference.domain.InferenceRecord;
 import io.github.mjh5153.comply.inference.domain.ModelCallException;
@@ -265,6 +266,69 @@ class AgentWorkflowTest {
         });
         assertThat(telemetry.outputFailures).containsExactly(AgentStage.RULE_PROPOSAL);
         assertThat(records.finalReason).isEqualTo(FailReason.SCHEMA_INVALID);
+    }
+
+    @Test
+    @Tag("INV-20")
+    @Tag("AGT-21")
+    void INV20_AGT21_aFailedFinishWriteStillRecordsTheRunAbandoned() {
+        scriptHappyPath();
+        IllegalStateException storage = new IllegalStateException("finish write failed");
+        records.finishFailure = storage;
+        assertThatThrownBy(() -> workflow().start(AgentFakes.DRAFT)).isSameAs(storage);
+        assertThat(records.active).isFalse();
+        assertThat(records.finalReason).isEqualTo(FailReason.ABANDONED);
+        assertThat(records.states).last().isEqualTo(AgentRunState.FAILED_CLOSED);
+        assertThat(storage.getSuppressed()).isEmpty();
+        scriptHappyPath();
+        assertThat(workflow().start(AgentFakes.DRAFT).state()).isEqualTo(AgentRunState.STAGED);
+    }
+
+    @Test
+    @Tag("INV-20")
+    void INV20_aFailClosedFromStagingIsRecordedAsTheRunsFailReason() {
+        scriptHappyPath();
+        proposals.stageFailure = new FailClosed(FailReason.TRANSITION_NOT_ALLOWED);
+        RunResult result = workflow().start(AgentFakes.DRAFT);
+        assertThat(result.state()).isEqualTo(AgentRunState.FAILED_CLOSED);
+        assertThat(result.reason()).isEqualTo(FailReason.TRANSITION_NOT_ALLOWED);
+        assertThat(result.proposalIds()).isEmpty();
+        assertThat(records.finalReason).isEqualTo(FailReason.TRANSITION_NOT_ALLOWED);
+        assertThat(records.active).isFalse();
+        assertThat(proposals.staged).isEmpty();
+    }
+
+    @Test
+    @Tag("INV-20")
+    void INV20_inAFailingRunAFailClosedFromStagingKeepsTheOriginalReason() {
+        model.answer(AgentStage.CHANGE_IMPACT, AgentFakes.impact("ecfr:45/164.104", "NEW", "ecfr:45/164.105", "NEW"))
+                .answer(AgentStage.RULE_PROPOSAL, AgentFakes.proposal("ecfr:45/164.104"))
+                .answer(AgentStage.VERIFIER, AgentFakes.PASS)
+                .answer(AgentStage.RULE_PROPOSAL, "{\"not\":\"a proposal\"}");
+        proposals.stageFailure = new FailClosed(FailReason.TRANSITION_NOT_ALLOWED);
+        RunResult result = workflow().start(AgentFakes.DRAFT);
+        assertThat(result.state()).isEqualTo(AgentRunState.FAILED_CLOSED);
+        assertThat(result.reason()).isEqualTo(FailReason.SCHEMA_INVALID);
+        assertThat(result.proposalIds()).isEmpty();
+        assertThat(records.finalReason).isEqualTo(FailReason.SCHEMA_INVALID);
+        assertThat(records.active).isFalse();
+        assertThat(proposals.staged).isEmpty();
+    }
+
+    @Test
+    @Tag("INV-20")
+    void INV20_anUnexpectedStagingErrorInAFailingRunIsAbandonedAndRethrown() {
+        model.answer(AgentStage.CHANGE_IMPACT, AgentFakes.impact("ecfr:45/164.104", "NEW", "ecfr:45/164.105", "NEW"))
+                .answer(AgentStage.RULE_PROPOSAL, AgentFakes.proposal("ecfr:45/164.104"))
+                .answer(AgentStage.VERIFIER, AgentFakes.PASS)
+                .answer(AgentStage.RULE_PROPOSAL, "{\"not\":\"a proposal\"}");
+        IllegalStateException storage = new IllegalStateException("staging write failed");
+        proposals.stageFailure = storage;
+        assertThatThrownBy(() -> workflow().start(AgentFakes.DRAFT)).isSameAs(storage);
+        assertThat(records.finalReason).isEqualTo(FailReason.ABANDONED);
+        assertThat(records.states).last().isEqualTo(AgentRunState.FAILED_CLOSED);
+        assertThat(records.active).isFalse();
+        assertThat(proposals.staged).isEmpty();
     }
 
     @Test

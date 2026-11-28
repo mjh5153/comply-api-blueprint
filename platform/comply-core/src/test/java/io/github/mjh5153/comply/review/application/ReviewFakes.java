@@ -13,7 +13,6 @@ import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.ProposalCheck;
-import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
@@ -93,7 +92,7 @@ final class ReviewFakes {
         @Override
         public int undecidedProposals(UUID draftId) {
             return (int) drafts.get(draftId).proposals().stream()
-                    .filter(p -> p.status() == ProposalStatus.AI_PROPOSED).count();
+                    .filter(p -> p.status().undecided()).count();
         }
 
         @Override

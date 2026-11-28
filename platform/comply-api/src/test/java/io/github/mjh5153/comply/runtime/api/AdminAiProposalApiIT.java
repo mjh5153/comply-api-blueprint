@@ -30,7 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
         properties = "comply.ai.proposals.enabled=true")
 @ActiveProfiles("test")
 @Import(AiTestConfiguration.class)
-@Implements({"FR-06", "DOM-04", "AC-05"})
+@Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18"})
 class AdminAiProposalApiIT {
     static final PostgresTestDatabase DB = ApiTestDatabase.DB;
     static final ReviewSeeds SEEDS = new ReviewSeeds(DB);
@@ -118,11 +118,54 @@ class AdminAiProposalApiIT {
                 draft + "/ai-proposals/" + UUID.randomUUID() + "/accept", REVIEWER, null), 404, "PROPOSAL_NOT_FOUND");
         assertProblem(exchange(HttpMethod.POST,
                 UUID.randomUUID() + "/ai-proposals", REVIEWER, null), 404, "DRAFT_NOT_FOUND");
+        assertProblem(exchange(HttpMethod.GET,
+                UUID.randomUUID() + "/ai-proposals", REVIEWER, null), 404, "DRAFT_NOT_FOUND");
         assertProblem(exchange(HttpMethod.POST, draft + "/ai-proposals", PUBLISHER, null),
                 403, "MISSING_ROLE");
         assertProblem(exchange(HttpMethod.POST,
                 draft + "/ai-proposals/" + UUID.randomUUID() + "/reject", REVIEWER, "{\"reason\": \"nope\"}"),
                 400, "INVALID_REQUEST");
+    }
+
+    @Test
+    @Tag("AC-05")
+    @Tag("ARCH-18")
+    void AC05_ARCH18_aVerifierFailedProposalBlocksPublicationUntilAHumanRejectsIt() throws IOException {
+        UUID draft = SEEDS.nistDraft().draftId();
+        model.answer(AgentStage.CHANGE_IMPACT, ScriptedModelGateway.impact("nist:ac-1", "NEW"))
+                .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
+                .answer(AgentStage.VERIFIER, ScriptedModelGateway.fail("NOT_ENTAILED", "nist:ac-1"))
+                .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
+                .answer(AgentStage.VERIFIER, ScriptedModelGateway.fail("NOT_ENTAILED", "nist:ac-1"));
+        JsonNode started = JSON.readTree(exchange(HttpMethod.POST, draft + "/ai-proposals", REVIEWER, null).getBody());
+        assertThat(started.get("state").asText()).isEqualTo("STAGED");
+        String proposalId = started.get("proposalIds").get(0).asText();
+        JsonNode listed = JSON.readTree(exchange(HttpMethod.GET, draft + "/ai-proposals", REVIEWER, null).getBody());
+        assertThat(listed.get("proposals").get(0).get("status").asText()).isEqualTo("VERIFIER_FAILED");
+        assertThat(SEEDS.state(draft)).isEqualTo("DRAFT_AI_PROPOSED");
+
+        // undecided: validation refuses it (plan decision 23)
+        JsonNode undecided = JSON.readTree(exchange(HttpMethod.POST, draft + "/validate", REVIEWER, null).getBody());
+        assertThat(undecided.get("outcome").asText()).isEqualTo("FAILED");
+        assertThat(undecided.get("findings")).extracting(JsonNode::asText).containsExactly("PROPOSAL_UNDECIDED");
+        assertThat(SEEDS.state(draft)).isEqualTo("DRAFT_AI_PROPOSED");
+
+        // a human cannot accept it, but can reject it while the draft is DRAFT_AI_PROPOSED
+        assertProblem(exchange(HttpMethod.POST, draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, null),
+                409, "ILLEGAL_TRANSITION");
+        ResponseEntity<String> rejected = exchange(HttpMethod.POST,
+                draft + "/ai-proposals/" + proposalId + "/reject", REVIEWER, "{\"reason\": \"NOT_ENTAILED\"}");
+        assertThat(rejected.getStatusCode().value()).isEqualTo(200);
+        assertThat(JSON.readTree(rejected.getBody()).get("status").asText()).isEqualTo("REJECTED");
+
+        assertThat(exchange(HttpMethod.POST, draft + "/validate", REVIEWER, null).getStatusCode().value()).isEqualTo(200);
+        assertThat(exchange(HttpMethod.POST, draft + "/approve", SECOND_REVIEWER, null).getStatusCode().value())
+                .isEqualTo(200);
+        assertThat(exchange(HttpMethod.POST, draft + "/publish", PUBLISHER, null).getStatusCode().value()).isEqualTo(200);
+        assertThat(SEEDS.state(draft)).isEqualTo("PUBLISHED");
+        assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
+                        + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
+                        + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isZero();
     }
 
     @Test

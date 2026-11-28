@@ -1,8 +1,10 @@
 package io.github.mjh5153.comply.adapters.inference;
 
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -51,14 +53,33 @@ public final class JacksonStageCodec implements StageCodec {
     /** A number whose exponent is larger than this is refused, so plain-writing a BigDecimal stays small. */
     private static final int MAX_NUMBER_SCALE = 1000;
 
-    private static final ObjectMapper JSON = JsonMapper.builder()
-            .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-            .enable(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN)
-            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .build();
+    /**
+     * The nesting bound for model output, checked by the parser before schema validation or any recursive decoding
+     * runs, so deeply nested output fails as SCHEMA_INVALID instead of overflowing the stack. The deepest legal
+     * output is a rule-proposal/1 at predicate depth {@link PredicateTypeCheck#MAX_DEPTH} (16): three envelope
+     * levels (document, predicate, root node), two more per all/any level (the node and its "of" array) and one for
+     * a fact.in "values" array, so 3 + 15 x 2 + 1 = 34. Change-impact and verifier output nest three deep. 64 leaves
+     * room above 34 while staying far below the depth at which the recursive schema check, {@code predicate()} and
+     * the type check could exhaust a thread stack (Jackson's default is 1000).
+     */
+    static final int MAX_DECODE_NESTING = 64;
+
+    private static final ObjectMapper JSON = configure(JsonMapper.builder()).build();
+
+    /** Reads model output only; evidence bodies and encoding use {@link #JSON}. */
+    private static final ObjectMapper DECODE = configure(JsonMapper.builder(JsonFactory.builder()
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(MAX_DECODE_NESTING).build())
+            .build())).build();
+
+    private static JsonMapper.Builder configure(JsonMapper.Builder builder) {
+        return builder
+                .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+                .enable(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN)
+                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    }
 
     private final Map<String, JsonSchema> schemas = new HashMap<>();
 
@@ -169,7 +190,8 @@ public final class JacksonStageCodec implements StageCodec {
         }
         JsonNode node;
         try {
-            node = JSON.readTree(json);
+            // A nesting depth over MAX_DECODE_NESTING is a StreamConstraintsException, a JsonProcessingException.
+            node = DECODE.readTree(json);
         } catch (JsonProcessingException e) {
             throw new FailClosed(FailReason.SCHEMA_INVALID);
         }

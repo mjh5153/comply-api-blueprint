@@ -78,4 +78,18 @@ class JdbcPublicationRulesIT {
                 ContentHash.of(((String) row.get("predicate")).getBytes(StandardCharsets.UTF_8)).value());
         assertThat(row.get("locators")).isEqualTo("nist:ac-1,nist:catalog");
     }
+
+    @Test
+    @Tag("AC-05")
+    void AC05_aVerifierFailedProposalCountsAsUndecidedUntilItIsRejected() {
+        AgentSeeds.Staged failed = AgentSeeds.stagedProposal(DB, "VERIFIER_FAILED", body());
+        assertThat(undecided(failed)).isEqualTo(1);
+        AgentSeeds.rejectProposal(DB, failed);
+        assertThat(undecided(failed)).isZero();
+    }
+
+    int undecided(AgentSeeds.Staged staged) {
+        return new TransactionTemplate(new DataSourceTransactionManager(publisher))
+                .execute(status -> new JdbcPublicationTx(publisher).undecidedProposals(staged.draftId()));
+    }
 }

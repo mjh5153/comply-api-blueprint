@@ -113,7 +113,11 @@ class DraftValidatorTest {
         assertThat(DraftValidator.check(withProposals(clean,
                 check(ProposalStatus.ACCEPTED, true, true, true),
                 check(ProposalStatus.REJECTED, false, false, false),
-                check(ProposalStatus.VERIFIER_FAILED, true, true, true)), List.of())).isEmpty();
+                check(ProposalStatus.VERIFIER_FAILED, true, true, true)), List.of()))
+                .containsExactly(FindingCode.PROPOSAL_UNDECIDED);
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.ACCEPTED, true, true, true),
+                check(ProposalStatus.REJECTED, false, false, false)), List.of())).isEmpty();
         assertThat(DraftValidator.check(withProposals(clean,
                 check(ProposalStatus.AI_PROPOSED, true, true, true)), List.of()))
                 .containsExactly(FindingCode.PROPOSAL_UNDECIDED);
@@ -124,5 +128,27 @@ class DraftValidatorTest {
         // a rejected proposal's defects never block the draft
         assertThat(DraftValidator.check(withProposals(clean,
                 check(ProposalStatus.REJECTED, false, false, false)), List.of())).isEmpty();
+    }
+
+    @Test
+    @Tag("AC-05")
+    @Tag("NORM-16")
+    void AC05_NORM16_aVerifierFailedProposalIsUndecidedUntilAHumanRejectsIt() {
+        DraftSnapshot clean = draft(true, ROOT);
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.VERIFIER_FAILED, true, true, true)), List.of()))
+                .containsExactly(FindingCode.PROPOSAL_UNDECIDED);
+        // only the undecided finding: an undecided proposal's defects are checked once a human accepts it
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.VERIFIER_FAILED, false, false, false),
+                check(ProposalStatus.ACCEPTED, true, true, true)), List.of()))
+                .containsExactly(FindingCode.PROPOSAL_UNDECIDED);
+        assertThat(ProposalStatus.values()).filteredOn(ProposalStatus::undecided)
+                .containsExactly(ProposalStatus.AI_PROPOSED, ProposalStatus.VERIFIER_FAILED);
+        // the only way out for a human is reject
+        assertThat(ProposalStatus.VERIFIER_FAILED.canMoveTo(ProposalStatus.REJECTED)).isTrue();
+        assertThat(ProposalStatus.VERIFIER_FAILED.canMoveTo(ProposalStatus.ACCEPTED)).isFalse();
+        assertThat(DraftValidator.check(withProposals(clean,
+                check(ProposalStatus.REJECTED, true, true, true)), List.of())).isEmpty();
     }
 }

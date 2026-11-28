@@ -49,7 +49,10 @@ final class JdbcPublicationTx implements PublicationTx {
 
     @Override
     public int undecidedProposals(UUID draftId) {
-        return jdbc.sql("select count(*) from comply.rule_proposal where draft_id = :d and status = 'AI_PROPOSED'")
+        // Must match ProposalStatus.undecided(): AI_PROPOSED and VERIFIER_FAILED (plan decision 23).
+        return jdbc.sql("""
+                        select count(*) from comply.rule_proposal
+                        where draft_id = :d and status in ('AI_PROPOSED', 'VERIFIER_FAILED')""")
                 .param("d", draftId).query(Integer.class).single();
     }
 
