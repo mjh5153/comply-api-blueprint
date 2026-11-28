@@ -1,7 +1,8 @@
 # Phase 4a — Scan Path: Design Specification
 
 - Date: 2026-11-28
-- Status: Design approved (human, 2026-11-28, "Yes approve"); awaiting Gate A review of this file.
+- Status: Approved at Gate A (human, 2026-11-28, "Approve gate A", on 65685ec). Design approved
+  earlier the same day ("Yes approve").
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
   (the umbrella spec, §6.3–6.5, §10–11, §13). This spec narrows it for slice P4a and does not
   override it. Where the two disagree, the umbrella spec governs and this spec is corrected,
