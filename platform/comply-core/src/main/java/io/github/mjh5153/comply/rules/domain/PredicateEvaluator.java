@@ -7,7 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
-/** Pure, deterministic evaluation of predicate/1 (DEC-AST). Every child is evaluated; there is no short-circuit. */
+/**
+ * Pure, deterministic evaluation of predicate/1 (DEC-AST). Every child is evaluated; there is no short-circuit.
+ * An exception node is TRUE in the body (the identity of all) and its unless is collected into the evaluation's
+ * unless, so it is legal only as the root or a direct operand of all; any other placement throws
+ * IllegalArgumentException (human ruling 2026-11-28, amending decision 1). {@link PredicateTypeCheck} rejects the
+ * same placements as MISPLACED_EXCEPTION before a rule is published.
+ */
 @Implements({"DEC-AST", "FR-11", "INV-08", "DOM-03", "TEST-03"})
 public final class PredicateEvaluator {
     public static final String ENGINE_VERSION = "engine/1";
@@ -17,7 +23,7 @@ public final class PredicateEvaluator {
 
     public static Evaluation evaluate(Predicate root, Map<String, FactValue> facts, ScopeSelection scope) {
         Walk walk = new Walk(facts, scope);
-        TraceNode trace = walk.node(root, "$");
+        TraceNode trace = walk.node(root, "$", true);
         Kleene unless = Kleene.FALSE;
         for (Kleene u : walk.unless) {
             unless = unless.or(u);
@@ -40,9 +46,9 @@ public final class PredicateEvaluator {
             this.scope = scope;
         }
 
-        TraceNode node(Predicate p, String path) {
+        TraceNode node(Predicate p, String path, boolean exceptionAllowed) {
             if (p instanceof Predicate.All all) {
-                List<TraceNode> kids = children(all.of(), path);
+                List<TraceNode> kids = children(all.of(), path, true);
                 Kleene v = Kleene.TRUE;
                 for (TraceNode k : kids) {
                     v = v.and(k.value());
@@ -50,7 +56,7 @@ public final class PredicateEvaluator {
                 return new TraceNode(path, "all", v, List.of(), kids);
             }
             if (p instanceof Predicate.Any any) {
-                List<TraceNode> kids = children(any.of(), path);
+                List<TraceNode> kids = children(any.of(), path, false);
                 Kleene v = Kleene.FALSE;
                 for (TraceNode k : kids) {
                     v = v.or(k.value());
@@ -58,11 +64,15 @@ public final class PredicateEvaluator {
                 return new TraceNode(path, "any", v, List.of(), kids);
             }
             if (p instanceof Predicate.Not not) {
-                TraceNode kid = node(not.of(), path + ".of");
+                TraceNode kid = node(not.of(), path + ".of", false);
                 return new TraceNode(path, "not", kid.value().not(), List.of(), List.of(kid));
             }
             if (p instanceof Predicate.ExceptionClause ex) {
-                TraceNode kid = node(ex.unless(), path + ".unless");
+                if (!exceptionAllowed) {
+                    throw new IllegalArgumentException("misplaced exception at " + path
+                            + ": an exception is legal only as the root or a direct operand of all");
+                }
+                TraceNode kid = node(ex.unless(), path + ".unless", false);
                 unless.add(kid.value());
                 return new TraceNode(path, "exception", Kleene.TRUE, List.of(), List.of(kid));
             }
@@ -90,10 +100,10 @@ public final class PredicateEvaluator {
             throw new IllegalArgumentException("unknown predicate node " + p.getClass().getSimpleName());
         }
 
-        private List<TraceNode> children(List<Predicate> of, String path) {
+        private List<TraceNode> children(List<Predicate> of, String path, boolean exceptionAllowed) {
             List<TraceNode> kids = new ArrayList<>(of.size());
             for (int i = 0; i < of.size(); i++) {
-                kids.add(node(of.get(i), path + ".of[" + i + "]"));
+                kids.add(node(of.get(i), path + ".of[" + i + "]", exceptionAllowed));
             }
             return kids;
         }

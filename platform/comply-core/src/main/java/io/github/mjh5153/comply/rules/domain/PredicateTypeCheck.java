@@ -28,7 +28,7 @@ public final class PredicateTypeCheck {
             return List.of(new PredicateFinding(PredicateFinding.Kind.NODES_EXCEEDED, null));
         }
         Set<PredicateFinding> out = new LinkedHashSet<>();
-        walk(root, facts, locators, out);
+        walk(root, true, facts, locators, out);
         return List.copyOf(out);
     }
 
@@ -64,8 +64,12 @@ public final class PredicateTypeCheck {
         return List.of();
     }
 
-    private static void walk(Predicate p, Map<String, FactDefinition> facts, Set<String> locators,
-            Set<PredicateFinding> out) {
+    /**
+     * exceptionAllowed: an exception node is legal only as the root or as a direct operand of all (DEC-AST,
+     * decision 1 as amended 2026-11-28); every other placement is MISPLACED_EXCEPTION.
+     */
+    private static void walk(Predicate p, boolean exceptionAllowed, Map<String, FactDefinition> facts,
+            Set<String> locators, Set<PredicateFinding> out) {
         if (p instanceof Predicate.FactEquals eq) {
             fact(eq.fact(), facts, out).ifPresent(d -> {
                 boolean ok = d.type() == FactType.BOOLEAN ? eq.value() instanceof Boolean
@@ -96,10 +100,14 @@ public final class PredicateTypeCheck {
         } else if (p instanceof Predicate.ScopeIncludes scope) {
             locator(scope.locator(), locators, out);
         } else if (p instanceof Predicate.ExceptionClause e) {
+            if (!exceptionAllowed) {
+                out.add(new PredicateFinding(PredicateFinding.Kind.MISPLACED_EXCEPTION, e.locator()));
+            }
             locator(e.locator(), locators, out);
         }
+        boolean childAllowed = p instanceof Predicate.All;
         for (Predicate c : children(p)) {
-            walk(c, facts, locators, out);
+            walk(c, childAllowed, facts, locators, out);
         }
     }
 

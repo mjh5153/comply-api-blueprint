@@ -76,7 +76,10 @@ public sealed interface Predicate {
         }
     }
 
-    /** The rule does not apply when {@code unless} holds, per the exception text at {@code locator}. */
+    /**
+     * The rule does not apply when {@code unless} holds, per the exception text at {@code locator}. Legal only as the
+     * root or a direct operand of {@code all}; the type check and the evaluator reject any other placement.
+     */
     record ExceptionClause(String locator, Predicate unless) implements Predicate {
         public ExceptionClause {
             Objects.requireNonNull(locator, "locator");

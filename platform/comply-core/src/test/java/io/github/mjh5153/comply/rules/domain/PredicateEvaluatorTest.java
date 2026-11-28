@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.rules.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
 import java.math.BigDecimal;
@@ -65,6 +66,21 @@ class PredicateEvaluatorTest {
         Evaluation exUnknown = PredicateEvaluator.evaluate(
                 new Predicate.All(List.of(t, new Predicate.ExceptionClause("hipaa:x", u))), f, HIPAA);
         assertThat(exUnknown.effective()).isEqualTo(Kleene.UNKNOWN);
+    }
+
+    @Test
+    @Tag("DEC-AST")
+    void DECAST_aMisplacedExceptionIsRefusedNotEvaluated() {
+        Map<String, FactValue> f = Map.of("a.f", FactValue.known(false), "a.b", FactValue.known(false));
+        Predicate ex = new Predicate.ExceptionClause("hipaa:164.502(b)", eq("a.b", true));
+        assertThatThrownBy(() -> PredicateEvaluator.evaluate(new Predicate.Any(List.of(eq("a.f", true), ex)), f, HIPAA))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("misplaced exception at $.of[1]");
+        assertThatThrownBy(() -> PredicateEvaluator.evaluate(new Predicate.Not(ex), f, HIPAA))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("misplaced exception at $.of");
+        assertThatThrownBy(() -> PredicateEvaluator.evaluate(
+                new Predicate.ExceptionClause("hipaa:x", ex), f, HIPAA))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("misplaced exception");
+        assertThat(PredicateEvaluator.evaluate(ex, f, HIPAA).effective()).isEqualTo(Kleene.TRUE);
     }
 
     @Test

@@ -11,7 +11,9 @@ public record PredicateFinding(Kind kind, String subject) {
         VALUE_NOT_ALLOWED,
         LOCATOR_UNKNOWN,
         DEPTH_EXCEEDED,
-        NODES_EXCEEDED
+        NODES_EXCEEDED,
+        /** An exception node that is neither the root nor a direct operand of all (DEC-AST placement rule). */
+        MISPLACED_EXCEPTION
     }
 
     public PredicateFinding {

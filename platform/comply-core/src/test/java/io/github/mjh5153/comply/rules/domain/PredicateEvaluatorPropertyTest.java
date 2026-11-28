@@ -29,7 +29,8 @@ class PredicateEvaluatorPropertyTest {
     }
 
     private static Predicate gen(Random r, int depth, boolean withExceptions) {
-        int kinds = depth <= 0 ? 6 : (withExceptions ? 9 : 8);
+        // An exception is legal only as the root or a direct operand of all (DEC-AST), so it is injected there.
+        int kinds = depth <= 0 ? 6 : 8;
         switch (r.nextInt(kinds)) {
             case 0:
                 return new Predicate.FactEquals(BOOLS[r.nextInt(3)], r.nextBoolean());
@@ -51,9 +52,15 @@ class PredicateEvaluatorPropertyTest {
                 for (int i = 0; i < n; i++) {
                     kids.add(gen(r, depth - 1, withExceptions));
                 }
-                return r.nextBoolean() ? new Predicate.All(kids) : new Predicate.Any(kids);
+                if (r.nextBoolean()) {
+                    if (withExceptions && r.nextInt(3) == 0) {
+                        kids.add(new Predicate.ExceptionClause("hipaa:1(b)", gen(r, depth - 1, withExceptions)));
+                    }
+                    return new Predicate.All(kids);
+                }
+                return new Predicate.Any(kids);
             default:
-                return new Predicate.ExceptionClause("hipaa:1(b)", gen(r, depth - 1, withExceptions));
+                throw new IllegalStateException("unreachable");
         }
     }
 
@@ -107,6 +114,9 @@ class PredicateEvaluatorPropertyTest {
         for (int seed = 0; seed < 500; seed++) {
             Random r = new Random(seed);
             Predicate p = gen(r, 4, true);
+            if (r.nextInt(4) == 0) {
+                p = new Predicate.ExceptionClause("hipaa:1(b)", p);
+            }
             Map<String, FactValue> f = facts(r);
             Evaluation e = PredicateEvaluator.evaluate(p, f, SCOPE);
             if (e.effective() == Kleene.UNKNOWN) {

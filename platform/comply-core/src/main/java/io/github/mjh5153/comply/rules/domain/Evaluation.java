@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /**
  * body: the tree with exception nodes neutral (TRUE); unless: OR of every exception's unless (FALSE when none);
- * effective: body AND NOT unless (decision 1). Lists are sorted (facts) or in tree order (paths).
+ * effective: body AND NOT unless (decision 1; exceptions only at the root or directly under all). Lists are sorted (facts) or in tree order (paths).
  */
 @Implements({"INV-08", "DEC-AST"})
 public record Evaluation(Kleene body, Kleene unless, Kleene effective, TraceNode trace, List<String> factsUsed,

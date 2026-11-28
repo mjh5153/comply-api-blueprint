@@ -82,6 +82,21 @@ class ApplicabilityMapperTest {
     }
 
     @Test
+    @Tag("INV-09")
+    @Tag("SCAN-18")
+    void INV09_SCAN18_aValueBetweenTwoThresholdsCanDecideTheRule() {
+        Predicate n = new Predicate.All(List.of(new Predicate.FactAtLeast("a.n", new BigDecimal("7")),
+                new Predicate.Not(eq("a.n", new BigDecimal("7"))),
+                new Predicate.Not(new Predicate.FactAtLeast("a.n", new BigDecimal("8")))));
+        Predicate rule = new Predicate.Any(List.of(n, eq("a.m", true)));
+        // Only n = 7.5 (strictly between the thresholds 7 and 8) makes the first branch TRUE.
+        assertThat(ApplicabilityMapper.onDecidingPath(rule, Map.of(), HIPAA, "a.n")).isTrue();
+        assertThat(status(rule, Map.of())).isEqualTo(ApplicabilityStatus.REQUIRES_MORE_INFORMATION);
+        assertThat(ApplicabilityMapper.candidates(rule, "a.n")).contains(FactValue.known(new BigDecimal("7.5")),
+                FactValue.known(new BigDecimal("6")), FactValue.known(new BigDecimal("9")));
+    }
+
+    @Test
     @Tag("SCAN-18")
     void SCAN18_theSixResultValuesAreTheOnlyValues() {
         assertThat(ApplicabilityStatus.values()).extracting(Enum::name).containsExactly("APPLICABLE",

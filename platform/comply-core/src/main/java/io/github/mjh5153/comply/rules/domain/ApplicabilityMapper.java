@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /** Spec §6 result mapping and the deciding-path algorithm (decision 2). */
 @Implements({"DOM-03", "AC-09", "INV-09", "SCAN-18", "SCAN-21", "DEC-SCOPE-SEL"})
@@ -75,27 +76,45 @@ public final class ApplicabilityMapper {
         return false;
     }
 
+    /**
+     * Deterministic candidate values for fact: absent, every boolean, string and numeric value the predicate
+     * names, and for numbers also min-1, max+1 and the midpoint of each pair of adjacent distinct sorted thresholds
+     * (human ruling 2026-11-28, amending decision 2), so values strictly between thresholds are tried.
+     */
     static Set<FactValue> candidates(Predicate root, String fact) {
         Set<FactValue> out = new LinkedHashSet<>();
         out.add(FactValue.ABSENT);
-        collect(root, fact, out);
+        TreeSet<BigDecimal> thresholds = new TreeSet<>();
+        collect(root, fact, out, thresholds);
+        if (!thresholds.isEmpty()) {
+            out.add(FactValue.known(thresholds.first().subtract(BigDecimal.ONE)));
+            out.add(FactValue.known(thresholds.last().add(BigDecimal.ONE)));
+            BigDecimal previous = null;
+            for (BigDecimal t : thresholds) {
+                if (previous != null) {
+                    out.add(FactValue.known(previous.add(t).divide(BigDecimal.valueOf(2))));
+                }
+                previous = t;
+            }
+        }
         return out;
     }
 
-    private static void collect(Predicate p, String fact, Set<FactValue> out) {
+    private static void collect(Predicate p, String fact, Set<FactValue> out, Set<BigDecimal> thresholds) {
         if (p instanceof Predicate.All all) {
-            all.of().forEach(c -> collect(c, fact, out));
+            all.of().forEach(c -> collect(c, fact, out, thresholds));
         } else if (p instanceof Predicate.Any any) {
-            any.of().forEach(c -> collect(c, fact, out));
+            any.of().forEach(c -> collect(c, fact, out, thresholds));
         } else if (p instanceof Predicate.Not not) {
-            collect(not.of(), fact, out);
+            collect(not.of(), fact, out, thresholds);
         } else if (p instanceof Predicate.ExceptionClause ex) {
-            collect(ex.unless(), fact, out);
+            collect(ex.unless(), fact, out, thresholds);
         } else if (p instanceof Predicate.FactEquals e && e.fact().equals(fact)) {
             out.add(FactValue.known(e.value()));
             if (e.value() instanceof Boolean b) {
                 out.add(FactValue.known(!b));
             } else if (e.value() instanceof BigDecimal d) {
+                thresholds.add(d);
                 out.add(FactValue.known(d.add(BigDecimal.ONE)));
             } else {
                 out.add(FactValue.known(OTHER));
@@ -104,6 +123,7 @@ public final class ApplicabilityMapper {
             in.values().forEach(v -> out.add(FactValue.known(v)));
             out.add(FactValue.known(OTHER));
         } else if (p instanceof Predicate.FactAtLeast at && at.fact().equals(fact)) {
+            thresholds.add(at.min());
             out.add(FactValue.known(at.min()));
             out.add(FactValue.known(at.min().subtract(BigDecimal.ONE)));
         } else if (p instanceof Predicate.FactExists ex && ex.fact().equals(fact)) {

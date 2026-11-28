@@ -55,6 +55,27 @@ class PredicateTypeCheckTest {
         assertThat(kinds(new Predicate.Any(wide))).containsExactly(PredicateFinding.Kind.NODES_EXCEEDED);
     }
 
+    @Test
+    @Tag("DEC-AST")
+    void DECAST_anExceptionIsLegalOnlyAtTheRootOrDirectlyUnderAll() {
+        Predicate cond = new Predicate.FactExists("hipaa.covered_entity");
+        Predicate ex = new Predicate.ExceptionClause("ecfr:45/164.104(b)", cond);
+        assertThat(kinds(ex)).isEmpty();
+        assertThat(kinds(new Predicate.All(List.of(cond, ex)))).isEmpty();
+        assertThat(kinds(new Predicate.Any(List.of(cond, ex))))
+                .containsExactly(PredicateFinding.Kind.MISPLACED_EXCEPTION);
+        assertThat(kinds(new Predicate.Not(ex))).containsExactly(PredicateFinding.Kind.MISPLACED_EXCEPTION);
+        assertThat(kinds(new Predicate.Any(List.of(new Predicate.All(List.of(cond, ex))))))
+                .isEmpty();
+        assertThat(kinds(new Predicate.All(List.of(new Predicate.Any(List.of(cond, ex))))))
+                .containsExactly(PredicateFinding.Kind.MISPLACED_EXCEPTION);
+        // An exception directly inside another exception's unless has the exception as its parent, not all.
+        assertThat(kinds(new Predicate.ExceptionClause("ecfr:45/164.104(b)", ex)))
+                .containsExactly(PredicateFinding.Kind.MISPLACED_EXCEPTION);
+        assertThat(kinds(new Predicate.ExceptionClause("ecfr:45/164.104(b)", new Predicate.All(List.of(ex)))))
+                .isEmpty();
+    }
+
     private static List<PredicateFinding.Kind> kinds(Predicate p) {
         return PredicateTypeCheck.check(p, FACTS, LOCATORS).stream().map(PredicateFinding::kind).toList();
     }
