@@ -1,6 +1,8 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
+import java.time.Clock;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,6 +51,19 @@ public class ScanAdapters {
 
     public static JdbcScanAudit scanAudit(DataSource dataSource) {
         return new JdbcScanAudit(scoped(dataSource), dataSource);
+    }
+
+    /**
+     * The shared evidence bundle store on the given pool, which must be the worker pool: only worker_rw may write the
+     * table. It is registered as a derived copy only when the context has a registry (none exists in the API, which
+     * never builds a bundle).
+     */
+    public static JdbcEvidenceBundleStore evidenceBundleStore(DataSource workerPool, Clock clock,
+            Optional<DerivedCopyRegistry> registry) {
+        JdbcEvidenceBundleStore store = new JdbcEvidenceBundleStore(workerPool, publishedRulesetReader(workerPool),
+                clock);
+        registry.ifPresent(r -> r.register(store));
+        return store;
     }
 
     private static TenantScopedJdbc scoped(DataSource dataSource) {
