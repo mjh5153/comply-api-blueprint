@@ -25,7 +25,7 @@
 
 **Specs:** `docs/superpowers/specs/2026-11-28-phase-4a-scan-path-design.md` (P4a). Gate A was approved on 2026-11-28 and recorded in 29b5c5f. The umbrella spec `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` governs; where the two disagree, the umbrella wins. The exceptions are DEC-P4-SPLIT, DEC-RELAY-ROLE and DEC-SCOPE-SEL, which amend the umbrella through decision-log rows (Task 1).
 
-**Status:** Awaiting Gate B.
+**Status:** Approved at Gate B (human, 2026-11-28, "Approve all"; decisions 1–13 approved as written; subagent-driven execution).
 
 ## Global Constraints
 
