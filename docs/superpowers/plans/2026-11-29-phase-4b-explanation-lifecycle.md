@@ -883,7 +883,7 @@ If `tenant_audit_event` has an `actor_ref` or `action` constraint the disposer's
   ```yaml
     - name: scan_explanation
       rebuildFrom: on demand from scan_result and evidence_bundle (DEC-EXPLAIN-ONDEMAND)
-      purgeBy: JdbcExplanationStore.purge (tenant) and the retention run (POL-TENANT-RESULT)
+      purgeBy: the disposer explanations step (tenant deletion) and the retention run (POL-TENANT-RESULT)
       registeredIn: api
     - name: current_published
       rebuildFrom: latest PUBLISHED catalog_version_status row, cross-checked with the catalog.publish audit event
