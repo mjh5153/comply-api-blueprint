@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
