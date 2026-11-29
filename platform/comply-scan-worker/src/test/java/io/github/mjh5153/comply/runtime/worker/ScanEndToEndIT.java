@@ -234,6 +234,21 @@ class ScanEndToEndIT {
         return published;
     }
 
+    /** The content hash of the pinned context and scope evaluated under {@code ruleset}. */
+    private String recompute(AuthenticatedPrincipal principal, RulesetVersionId ruleset, String contextId,
+                             String scopeId) {
+        return TenantContext.callAs(principal, () -> {
+            OperatingContextVersion pinnedContext = contexts.find(UUID.fromString(contextId)).orElseThrow();
+            AssessmentScopeVersion pinnedScope = scopes.find(UUID.fromString(scopeId)).orElseThrow();
+            Instant now = Instant.now();
+            List<RuleOutcome> outcomes = reader.rules(ruleset).stream()
+                    .map(rule -> ApplicabilityMapper.map(rule, pinnedContext.facts(), pinnedScope.selection(),
+                            reader.provisionalFacts(), now))
+                    .toList();
+            return ScanResult.contentHashOf(outcomes).value();
+        });
+    }
+
     private void awaitCompleted(Tenant tenant, String scanId) {
         await().atMost(30, TimeUnit.SECONDS).pollInterval(100, TimeUnit.MILLISECONDS).untilAsserted(() -> {
             JsonNode status = body(call(tenant, HttpMethod.GET, "/v1/scans/" + scanId, null, null));
@@ -313,17 +328,12 @@ class ScanEndToEndIT {
         assertThat(pinned.value()).isEqualTo(published.rulesetVersionId());
         AuthenticatedPrincipal principal = new ScanCommandAuthenticator()
                 .authenticate(ScanCommandAuthenticator.PREFIX + tenant.id().value()).orElseThrow();
-        String recomputed = TenantContext.callAs(principal, () -> {
-            OperatingContextVersion pinnedContext = contexts.find(UUID.fromString(contextId)).orElseThrow();
-            AssessmentScopeVersion pinnedScope = scopes.find(UUID.fromString(scopeId)).orElseThrow();
-            Instant now = Instant.now();
-            List<RuleOutcome> outcomes = reader.rules(pinned).stream()
-                    .map(rule -> ApplicabilityMapper.map(rule, pinnedContext.facts(), pinnedScope.selection(),
-                            reader.provisionalFacts(), now))
-                    .toList();
-            return ScanResult.contentHashOf(outcomes).value();
-        });
+        String recomputed = recompute(principal, pinned, contextId, scopeId);
         assertThat(recomputed).isEqualTo(storedContentHash);
+        // The newer ruleset has other rules, so the same inputs hash differently under it: the match above is the
+        // pin at work, not a hash that ignores the ruleset.
+        String fromNewer = recompute(principal, RulesetVersionId.of(newer.rulesetVersionId()), contextId, scopeId);
+        assertThat(fromNewer).isNotEqualTo(storedContentHash);
 
         // A new scan pins the newer ruleset and is a different scan.
         ResponseEntity<String> second = call(tenant, HttpMethod.POST, "/v1/scans", scanBody, "e2e-key-0003");

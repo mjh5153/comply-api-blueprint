@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /** Everything the repository needs to accept a scan in one transaction (SCAN-13). Top level for ARCH-02. */
-@Implements({"SCAN-12", "SCAN-13"})
+@Implements({"SCAN-12", "SCAN-13", "SCAN-15"})
 public record AcceptCommand(Scan scan, String idempotencyKey, ContentHash requestHash, OutboxEvent event,
-                            Duration expiry, Instant now) {
+                            Duration expiry, Duration stageLease, Instant now) {
 }

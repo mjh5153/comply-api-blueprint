@@ -94,12 +94,28 @@ A tenant's cancel moves the scan to `CANCEL_REQUESTED`; the worker moves it to `
 the scan's message. If that message was dead-lettered, the scan stays in `CANCEL_REQUESTED` and holds an
 admission slot. Replay it as above; the worker observes `CANCEL_REQUESTED` and cancels it.
 
+A stale cancel also finishes itself. A scan that stays in `CANCEL_REQUESTED` for longer than
+`comply.scan.stage-lease` (`PT5M`) becomes `CANCELLED` on the next status read (`GET /v1/scans/{scanId}`), the next
+accept for that tenant, or the next delivery of its message. Replay is therefore only needed to free the slot sooner
+for a tenant that makes no reads and no accepts.
+
 ## Expiry
 
-Expiry is lazy. A scan that stays in `ACCEPTED`, `QUEUED` or `FAILED_RETRYABLE` past `comply.scan.expiry`
-(`PT1H`) becomes `EXPIRED` when the API next accepts a scan for that tenant, or when the worker next handles it.
+Expiry is lazy. It applies in three places: the status read, the accept for that tenant, and the worker's
+handling of a message.
+
+- A scan that stays in `ACCEPTED`, `QUEUED` or `FAILED_RETRYABLE` past `comply.scan.expiry` (`PT1H`) becomes
+  `EXPIRED`.
+- A scan stuck in a working state (`EVALUATING`, `RETRIEVING_EVIDENCE`, `EXPLAINING` or `PERSISTING`) becomes
+  `EXPIRED` only when it is past both `comply.scan.expiry` and `comply.scan.stage-lease` (`PT5M`) since its last
+  status change; a live worker renews the lease, so a scan inside either bound is left to its worker. It passes
+  through `FAILED_RETRYABLE` (remembering the stage it was in) on the way to `EXPIRED`. When the worker finds such a
+  scan on delivery it records the delivery outcome `expired` and does not run it.
+- A `CANCEL_REQUESTED` scan past the stage lease becomes `CANCELLED` (see above).
+
 There is no global sweep and no stale-scan alert yet; both come in P5 (decision 19). Until then a tenant with no
-new traffic can hold an expired-but-not-yet-marked scan against the admission cap.
+new traffic can hold a stale scan, expired or not yet marked, against the admission cap, and that scan still counts
+toward the global limit.
 
 ## Relay credential
 

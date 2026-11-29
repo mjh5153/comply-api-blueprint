@@ -145,6 +145,12 @@ public final class ScanExecution {
             if (scan.expiredAt(now, settings.expiry())) {
                 return advance(scan.moveTo(ScanState.EXPIRED, now)) ? DeliveryOutcome.EXPIRED : lost();
             }
+            if (scan.abandonedAt(now, settings.expiry(), settings.stageLease())) {
+                // No worker holds it any more: expire it through FAILED_RETRYABLE rather than take it over.
+                boolean expired = advance(scan.moveTo(ScanState.FAILED_RETRYABLE, now))
+                        && advance(scan.moveTo(ScanState.EXPIRED, now));
+                return expired ? DeliveryOutcome.EXPIRED : lost();
+            }
             if (scan.status().terminal()) {
                 return DeliveryOutcome.DUPLICATE;
             }

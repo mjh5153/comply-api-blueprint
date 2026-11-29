@@ -330,6 +330,24 @@ class ScanApiIT {
     }
 
     @Test
+    @Tag("AC-08")
+    @Tag("ING-22")
+    void AC08_ING22_aCancelRequestedScanIsNotDeduplicatedAgainstAResubmission() throws IOException {
+        Tenant a = new Tenant();
+        String id = scanId(a.scan(newKey()));
+        ResponseEntity<String> cancelled = a.cancel(id);
+        assertThat(tree(cancelled).path("status").asText()).isEqualTo("CANCEL_REQUESTED");
+
+        // The same inputs under a new key start a new scan: a scan being cancelled is not one to reuse.
+        ResponseEntity<String> again = a.scan(newKey());
+        assertThat(again.getStatusCode().value()).as(again.getBody()).isEqualTo(202);
+        assertThat(scanId(again)).isNotEqualTo(id);
+        assertThat(tree(again).path("deduplicated").asBoolean()).isFalse();
+        ContextScopeApiIT.assertValid("ScanAccepted", again);
+        assertThat(count("scan", a.id)).isEqualTo(2);
+    }
+
+    @Test
     @Tag("SCAN-01")
     @Tag("SCAN-12")
     void SCAN01_SCAN12_idempotencyKeyIsRequiredAndReplaysOrRefuses() throws IOException {

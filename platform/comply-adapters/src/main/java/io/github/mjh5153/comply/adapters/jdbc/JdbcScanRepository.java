@@ -62,6 +62,27 @@ public final class JdbcScanRepository implements ScanRepository {
             jdbc.sql("select pg_advisory_xact_lock(:lock)").param("lock", ADMISSION_LOCK)
                     .query((rs, row) -> 1).list();
             Instant now = command.now();
+            // A cancel request nobody finished within the stage lease is finished here (its message may be gone).
+            jdbc.sql("""
+                    update comply.scan set status = 'CANCELLED', version = version + 1, status_changed_at = :now
+                     where tenant_id = :tenant and status = 'CANCEL_REQUESTED' and status_changed_at <= :leaseCutoff""")
+                    .param("now", offset(now))
+                    .param("tenant", tenant.value())
+                    .param("leaseCutoff", offset(now.minus(command.stageLease())))
+                    .update();
+            // A working scan past the expiry and the stage lease has lost its worker: the first step of its expiry,
+            // finished by the update below in the same transaction. resume_status takes the status it leaves.
+            jdbc.sql("""
+                    update comply.scan set status = 'FAILED_RETRYABLE', version = version + 1, resume_status = status,
+                           status_changed_at = :now
+                     where tenant_id = :tenant
+                       and status in ('EVALUATING', 'RETRIEVING_EVIDENCE', 'EXPLAINING', 'PERSISTING')
+                       and accepted_at <= :cutoff and status_changed_at <= :leaseCutoff""")
+                    .param("now", offset(now))
+                    .param("tenant", tenant.value())
+                    .param("cutoff", offset(now.minus(command.expiry())))
+                    .param("leaseCutoff", offset(now.minus(command.stageLease())))
+                    .update();
             jdbc.sql("""
                     update comply.scan set status = 'EXPIRED', version = version + 1, resume_status = null,
                            status_changed_at = :now
@@ -89,7 +110,7 @@ public final class JdbcScanRepository implements ScanRepository {
             Optional<Scan> duplicate = jdbc.sql("select " + COLUMNS + """
                       from comply.scan
                      where tenant_id = :tenant and fingerprint = :fingerprint
-                       and status not in ('CANCELLED', 'FAILED_PERMANENT', 'EXPIRED')
+                       and status not in ('CANCELLED', 'CANCEL_REQUESTED', 'FAILED_PERMANENT', 'EXPIRED')
                      order by accepted_at limit 1""")
                     .param("tenant", tenant.value())
                     .param("fingerprint", scan.fingerprint().value())

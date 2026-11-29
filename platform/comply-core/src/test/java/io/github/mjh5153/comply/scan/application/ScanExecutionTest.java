@@ -419,11 +419,68 @@ class ScanExecutionTest {
         assertThat(flaky.scans.moves).containsExactly(ScanState.EVALUATING);
     }
 
+    @Test
+    @Tag("SCAN-15")
+    @Tag("SCAN-16")
+    void SCAN15_SCAN16_aWorkingScanPastBothTheExpiryAndTheLeaseExpiresInsteadOfBeingTakenOver() {
+        // Past the expiry and past the lease: no worker holds it any more, so it ends EXPIRED through FAILED_RETRYABLE.
+        Fixture stale = new Fixture();
+        Scan abandoned = stale.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofHours(2)),
+                NOW.minus(LEASE).minusSeconds(1));
+        assertThat(stale.deliver(stale.messageFor(abandoned))).isEqualTo(DeliveryOutcome.EXPIRED);
+        assertThat(stale.scans.moves).containsExactly(ScanState.FAILED_RETRYABLE, ScanState.EXPIRED);
+        assertThat(stale.stored(abandoned).status()).isEqualTo(ScanState.EXPIRED);
+        assertThat(stale.results.rows).isEmpty();
+        assertThat(stale.reader.ruleReads).isZero();
+
+        // Past the expiry but inside the lease: another worker may still be running it, so nothing is written.
+        Fixture held = new Fixture();
+        Scan running = held.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofHours(2)),
+                NOW.minus(LEASE).plusSeconds(30));
+        assertThat(held.deliver(held.messageFor(running))).isEqualTo(DeliveryOutcome.LEASE_HELD);
+        assertThat(held.scans.moves).isEmpty();
+        assertThat(held.stored(running)).isEqualTo(running);
+
+        // Inside the expiry but past the lease: taken over and completed, as before.
+        Fixture takeover = new Fixture();
+        Scan lapsed = takeover.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofMinutes(10)),
+                NOW.minus(LEASE).minusSeconds(1));
+        assertThat(takeover.deliver(takeover.messageFor(lapsed))).isEqualTo(DeliveryOutcome.PROCESSED);
+        assertThat(takeover.stored(lapsed).status()).isEqualTo(ScanState.COMPLETED);
+        assertThat(takeover.scans.moves).doesNotContain(ScanState.EXPIRED, ScanState.FAILED_RETRYABLE);
+
+        // A cancel that lands before the first write of the expiry is honoured through the lost-write path.
+        Fixture race = new Fixture();
+        Scan contested = race.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofHours(2)),
+                NOW.minus(LEASE).minusSeconds(1));
+        race.scans.beforeUpdate = () -> {
+            Scan current = race.rows.rows.get(contested.scanId());
+            race.rows.rows.put(contested.scanId(), current.moveTo(ScanState.CANCEL_REQUESTED, NOW));
+        };
+        assertThat(race.deliver(race.messageFor(contested))).isEqualTo(DeliveryOutcome.CANCELLED);
+        assertThat(race.stored(contested).status()).isEqualTo(ScanState.CANCELLED);
+        assertThat(race.scans.moves).containsExactly(ScanState.CANCELLED);
+    }
+
+    @Test
+    @Tag("SCAN-15")
+    @Tag("SCAN-16")
+    void SCAN15_SCAN16_aCancelRequestedScanIsCancelledOnDeliveryWhetherOrNotItsLeaseHasLapsed() {
+        Fixture stale = new Fixture();
+        Scan lapsed = stale.scanIn(ScanState.CANCEL_REQUESTED, NOW.minus(Duration.ofMinutes(20)),
+                NOW.minus(LEASE).minusSeconds(1));
+        assertThat(stale.deliver(stale.messageFor(lapsed))).isEqualTo(DeliveryOutcome.CANCELLED);
+        assertThat(stale.scans.moves).containsExactly(ScanState.CANCELLED);
+        assertThat(stale.stored(lapsed).status()).isEqualTo(ScanState.CANCELLED);
+    }
+
     /** Records every version the scan moves to; the row is the real in-memory compare-and-set. */
     private static final class RecordingScans implements ScanRepository {
         final ScanFakes.InMemoryScanRepository delegate;
         final List<ScanState> moves = new ArrayList<>();
         final List<Long> versions = new ArrayList<>();
+        /** Runs once, just before the next write, to stand in for another writer that got there first. */
+        Runnable beforeUpdate;
 
         RecordingScans(ScanFakes.InMemoryScanRepository delegate) {
             this.delegate = delegate;
@@ -441,6 +498,11 @@ class ScanExecutionTest {
 
         @Override
         public boolean update(Scan next, long expectedVersion) {
+            if (beforeUpdate != null) {
+                Runnable hook = beforeUpdate;
+                beforeUpdate = null;
+                hook.run();
+            }
             boolean written = delegate.update(next, expectedVersion);
             if (written) {
                 moves.add(next.status());

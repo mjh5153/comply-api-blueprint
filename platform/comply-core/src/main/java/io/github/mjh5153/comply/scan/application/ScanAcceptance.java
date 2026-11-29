@@ -100,7 +100,8 @@ public final class ScanAcceptance {
             throw e;
         }
 
-        AcceptOutcome outcome = scans.accept(new AcceptCommand(scan, key, requestHash, event, settings.expiry(), now));
+        AcceptOutcome outcome = scans.accept(new AcceptCommand(scan, key, requestHash, event, settings.expiry(),
+                settings.stageLease(), now));
         Kind kind = outcome.kind();
         if (kind == Kind.KEY_REUSED) {
             telemetry.request("rejected", "idempotency_key_reused");

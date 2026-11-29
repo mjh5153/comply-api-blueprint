@@ -77,6 +77,20 @@ public record Scan(TenantId tenantId, UUID scanId, ScanState status, long versio
                 && !acceptedAt.plus(expiry).isAfter(now);
     }
 
+    /**
+     * A working scan whose worker is gone: past the expiry and past the stage lease. Without this a scan whose
+     * FAILED_RETRYABLE write failed, or whose worker died, would hold its admission slot forever. A scan inside
+     * either bound still belongs to its worker.
+     */
+    public boolean abandonedAt(Instant now, Duration expiry, Duration stageLease) {
+        return status.working() && !acceptedAt.plus(expiry).isAfter(now) && leaseExpired(now, stageLease);
+    }
+
+    /** A cancel request nobody finished (its message was lost or dead-lettered) within the stage lease. */
+    public boolean staleCancelAt(Instant now, Duration stageLease) {
+        return status == ScanState.CANCEL_REQUESTED && leaseExpired(now, stageLease);
+    }
+
     private Scan change(ScanState to, ScanState resume, String code, Instant at) {
         if (!ScanState.allowed(status, to, resumeStatus)) {
             throw new IllegalStateException("scan move not allowed: " + status + " -> " + to);

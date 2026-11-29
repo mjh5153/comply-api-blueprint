@@ -292,4 +292,81 @@ class ScanAdmissionIT {
         }
         assertThat(globalActive()).isEqualTo(25);
     }
+
+    /**
+     * Sets a scan's status and moves its clocks back, with the transition trigger off for the one transaction (as
+     * {@link #backdate} does). A null interval leaves that column alone.
+     */
+    private void setClocks(TenantId tenant, String scanId, String status, String acceptedAgo, String changedAgo)
+            throws SQLException {
+        try (Connection connection = ApiTestDatabase.DB.superuser().dataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("alter table comply.scan disable trigger scan_transition");
+                int updated = statement.executeUpdate("update comply.scan set status = '" + status + "'"
+                        + (acceptedAgo == null ? "" : ", accepted_at = now() - interval '" + acceptedAgo + "'")
+                        + (changedAgo == null ? "" : ", status_changed_at = now() - interval '" + changedAgo + "'")
+                        + " where tenant_id = '" + tenant.value() + "' and scan_id = '" + scanId + "'");
+                assertThat(updated).isEqualTo(1);
+                statement.execute("alter table comply.scan enable trigger scan_transition");
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+    }
+
+    private String statusOf(TenantId tenant, String scanId) {
+        return admin.sql("select status from comply.scan where tenant_id = :t and scan_id = :s")
+                .param("t", tenant.value()).param("s", UUID.fromString(scanId)).query(String.class).single();
+    }
+
+    @Test
+    @Tag("REL-11")
+    @Tag("SCAN-12")
+    void REL11_SCAN12_aWorkingScanPastBothTheExpiryAndTheLeaseFreesItsSlotOnTheNextAccept() throws Exception {
+        Tenant e = new Tenant();
+        String stuck = scanId(e.scan(1));
+        String other = scanId(e.scan(2));
+        assertRefused(e.scan(3));
+
+        // Past the expiry but inside the stage lease: a worker may still hold it, so the slot stays taken.
+        setClocks(e.id, stuck, "EVALUATING", "2 hours", "1 minute");
+        assertRefused(e.scan(3));
+        assertThat(statusOf(e.id, stuck)).isEqualTo("EVALUATING");
+
+        // Past both: the accept expires it through FAILED_RETRYABLE in the same transaction and takes the slot.
+        setClocks(e.id, stuck, "EVALUATING", "2 hours", "10 minutes");
+        ResponseEntity<String> accepted = e.scan(3);
+        assertThat(accepted.getStatusCode().value()).as(accepted.getBody()).isEqualTo(202);
+        assertThat(statusOf(e.id, stuck)).isEqualTo("EXPIRED");
+        assertThat(statusOf(e.id, other)).isNotEqualTo("EXPIRED");
+        assertThat(admin.sql("select resume_status is null from comply.scan where tenant_id = :t and scan_id = :s")
+                .param("t", e.id.value()).param("s", UUID.fromString(stuck)).query(Boolean.class).single())
+                .isTrue();
+        assertThat(globalActive()).isEqualTo(2);
+    }
+
+    @Test
+    @Tag("REL-11")
+    @Tag("SCAN-12")
+    void REL11_SCAN12_aCancelRequestNobodyFinishedIsCancelledByTheNextAcceptAfterTheLease() throws Exception {
+        Tenant e = new Tenant();
+        String asked = scanId(e.scan(1));
+        e.scan(2);
+        ResponseEntity<String> cancel = e.send(HttpMethod.POST, "/v1/scans/" + asked + "/cancel", null, null);
+        assertThat(cancel.getStatusCode().value()).isEqualTo(202);
+
+        // A fresh request keeps its slot: the worker may still finish it.
+        assertRefused(e.scan(3));
+        assertThat(statusOf(e.id, asked)).isEqualTo("CANCEL_REQUESTED");
+
+        // Past the stage lease the next accept finishes the cancellation and frees the slot.
+        setClocks(e.id, asked, "CANCEL_REQUESTED", null, "10 minutes");
+        ResponseEntity<String> accepted = e.scan(3);
+        assertThat(accepted.getStatusCode().value()).as(accepted.getBody()).isEqualTo(202);
+        assertThat(statusOf(e.id, asked)).isEqualTo("CANCELLED");
+        assertThat(globalActive()).isEqualTo(2);
+    }
 }

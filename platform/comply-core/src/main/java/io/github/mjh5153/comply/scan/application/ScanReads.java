@@ -30,10 +30,26 @@ public final class ScanReads {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** Lazy expiry: a scan no worker holds past the policy is moved to EXPIRED as it is read. */
+    /**
+     * Lazy expiry: a scan no worker holds past the policy is moved to EXPIRED as it is read, a working scan whose
+     * worker is gone (past the expiry and the stage lease) is expired through FAILED_RETRYABLE, and a cancel request
+     * nobody finished within the stage lease is finished here. A lost compare-and-set means another writer got there
+     * first, so the read just reports what is stored.
+     */
     public Scan status(UUID scanId) {
         Scan scan = scans.find(scanId).orElseThrow(() -> new ScanException(ScanError.SCAN_NOT_FOUND));
         Instant now = clock.instant();
+        if (scan.staleCancelAt(now, settings.stageLease())) {
+            scans.update(scan.moveTo(ScanState.CANCELLED, now), scan.version());
+            return scans.find(scanId).orElseThrow(() -> new ScanException(ScanError.SCAN_NOT_FOUND));
+        }
+        if (scan.abandonedAt(now, settings.expiry(), settings.stageLease())) {
+            Scan retryable = scan.moveTo(ScanState.FAILED_RETRYABLE, now);
+            if (scans.update(retryable, scan.version())) {
+                scans.update(retryable.moveTo(ScanState.EXPIRED, now), retryable.version());
+            }
+            return scans.find(scanId).orElseThrow(() -> new ScanException(ScanError.SCAN_NOT_FOUND));
+        }
         if (scan.expiredAt(now, settings.expiry())) {
             scans.update(scan.moveTo(ScanState.EXPIRED, now), scan.version());
             return scans.find(scanId).orElseThrow(() -> new ScanException(ScanError.SCAN_NOT_FOUND));

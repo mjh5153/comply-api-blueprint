@@ -172,4 +172,33 @@ class ScanStateTest {
         assertThat(queued.leaseExpired(T0.plus(lease).minusSeconds(1), lease)).isFalse();
         assertThat(queued.leaseExpired(T0.plus(lease), lease)).isTrue();
     }
+
+    @Test
+    @Tag("SCAN-15")
+    void SCAN15_aWorkingScanIsAbandonedOnlyPastBothTheExpiryAndTheLeaseAndACancelIsStaleOnlyPastTheLease() {
+        Duration hour = Duration.ofHours(1);
+        Duration lease = Duration.ofMinutes(5);
+        Scan evaluating = scanIn(ScanState.EVALUATING, null);
+        assertThat(evaluating.abandonedAt(T0.plus(hour).minusSeconds(1), hour, lease)).isFalse();
+        assertThat(evaluating.abandonedAt(T0.plus(hour), hour, lease)).isTrue();
+        for (ScanState working : WORKING) {
+            assertThat(scanIn(working, null).abandonedAt(T0.plus(hour), hour, lease)).as(working.name()).isTrue();
+        }
+        // A renewed lease keeps the scan its worker's, however old the scan is.
+        Scan renewed = evaluating.takeOver(T0.plus(hour).minus(lease).plusSeconds(1));
+        assertThat(renewed.abandonedAt(T0.plus(hour), hour, lease)).isFalse();
+        assertThat(renewed.abandonedAt(T0.plus(hour).plusSeconds(1), hour, lease)).isTrue();
+        for (ScanState other : ScanState.values()) {
+            if (!WORKING.contains(other)) {
+                ScanState resume = other == ScanState.FAILED_RETRYABLE ? ScanState.EVALUATING : null;
+                assertThat(scanIn(other, resume).abandonedAt(T0.plus(hour), hour, lease)).as(other.name()).isFalse();
+            }
+        }
+
+        Scan cancelling = scanIn(ScanState.CANCEL_REQUESTED, null);
+        assertThat(cancelling.staleCancelAt(T0.plus(lease).minusSeconds(1), lease)).isFalse();
+        assertThat(cancelling.staleCancelAt(T0.plus(lease), lease)).isTrue();
+        assertThat(evaluating.staleCancelAt(T0.plus(hour), lease)).isFalse();
+        assertThat(scanIn(ScanState.CANCELLED, null).staleCancelAt(T0.plus(hour), lease)).isFalse();
+    }
 }
