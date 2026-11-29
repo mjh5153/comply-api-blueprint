@@ -385,6 +385,40 @@ class ScanExecutionTest {
         assertThat(DeliveryOutcome.PERMANENT.status()).isEqualTo(204);
     }
 
+    @Test
+    @Tag("SCAN-06")
+    @Tag("SCAN-16")
+    void SCAN06_SCAN16_aCancelThatBeatsThePermanentFailureWriteEndsCancelled() {
+        // The pinned catalog is gone (a permanent failure), but a cancel lands after the move to EVALUATING and
+        // before the FAILED_PERMANENT write: that write loses its compare-and-set, so the cancel is honoured.
+        Fixture race = new Fixture();
+        Scan queued = race.scanIn(ScanState.QUEUED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        race.reader.catalogPresent = false;
+        race.reader.whileCheckingCatalog = () -> {
+            Scan current = race.rows.rows.get(queued.scanId());
+            race.rows.rows.put(queued.scanId(), current.moveTo(ScanState.CANCEL_REQUESTED, NOW));
+        };
+
+        assertThat(race.deliver(race.messageFor(queued))).isEqualTo(DeliveryOutcome.CANCELLED);
+
+        assertThat(race.stored(queued).status()).isEqualTo(ScanState.CANCELLED);
+        assertThat(race.scans.moves).containsExactly(ScanState.EVALUATING, ScanState.CANCELLED);
+        assertThat(race.results.rows).isEmpty();
+        assertThat(race.telemetry.failures).as("a scan that was cancelled did not fail").isEmpty();
+
+        // A transient failure whose write loses the same race is still answered TRANSIENT (best effort write).
+        Fixture flaky = new Fixture();
+        Scan hit = flaky.scanIn(ScanState.QUEUED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        flaky.reader.failRules = new TransientFailure("DB_UNAVAILABLE");
+        flaky.reader.whileReadingRules = () -> {
+            Scan current = flaky.rows.rows.get(hit.scanId());
+            flaky.rows.rows.put(hit.scanId(), current.moveTo(ScanState.CANCEL_REQUESTED, NOW));
+        };
+        assertThat(flaky.deliver(flaky.messageFor(hit))).isEqualTo(DeliveryOutcome.TRANSIENT);
+        assertThat(flaky.stored(hit).status()).isEqualTo(ScanState.CANCEL_REQUESTED);
+        assertThat(flaky.scans.moves).containsExactly(ScanState.EVALUATING);
+    }
+
     /** Records every version the scan moves to; the row is the real in-memory compare-and-set. */
     private static final class RecordingScans implements ScanRepository {
         final ScanFakes.InMemoryScanRepository delegate;
@@ -428,6 +462,7 @@ class ScanExecutionTest {
         RuntimeException failRules;
         Runnable whileReadingRules;
         boolean catalogPresent = true;
+        Runnable whileCheckingCatalog;
         int ruleReads;
 
         BodyReader(ScanFakes.FakeRulesetReader base) {
@@ -474,6 +509,9 @@ class ScanExecutionTest {
 
         @Override
         public boolean catalogExists(CatalogVersionId catalog) {
+            if (whileCheckingCatalog != null) {
+                whileCheckingCatalog.run();
+            }
             return catalogPresent && base.catalogExists(catalog);
         }
     }

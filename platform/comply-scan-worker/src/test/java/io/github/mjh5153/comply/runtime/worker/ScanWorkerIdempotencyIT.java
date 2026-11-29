@@ -156,9 +156,15 @@ class ScanWorkerIdempotencyIT {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(push(http, racing.message())).as("a later delivery settles whatever the race left").isEqualTo(204);
+        // The race itself leaves exactly one result; nothing after it is needed to get there.
         assertThat(WorkerTestSupport.scanRow(racing.scanId()).get("status")).isEqualTo("COMPLETED");
         assertThat(WorkerTestSupport.count("scan_result", racing.scanId())).isEqualTo(1);
         assertThat(WorkerTestSupport.count("applicability_result", racing.scanId())).isEqualTo(2);
+
+        // A redelivery after the race is acknowledged and changes nothing.
+        long raced = WorkerTestSupport.version(racing.scanId());
+        assertThat(push(http, racing.message())).isEqualTo(204);
+        assertThat(WorkerTestSupport.version(racing.scanId())).isEqualTo(raced);
+        assertThat(WorkerTestSupport.count("scan_result", racing.scanId())).isEqualTo(1);
     }
 }

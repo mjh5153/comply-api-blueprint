@@ -90,13 +90,19 @@ public final class ScanExecution {
             return retryable(run, message, transientFailure.code(), e);
         }
         if (e instanceof ScanException refusal && isPermanent(refusal.error()) && run != null) {
-            telemetry.scanFailed(message.scanId(), refusal.error().code(), name(e));
+            boolean recorded;
             try {
-                scans.update(run.scan.failPermanent(refusal.error().code(), clock.instant()), run.scan.version());
+                recorded = scans.update(run.scan.failPermanent(refusal.error().code(), clock.instant()),
+                        run.scan.version());
             } catch (RuntimeException writeFailed) {
                 // The failure could not be recorded: let the delivery be retried so it is recorded next time.
                 return DeliveryOutcome.TRANSIENT;
             }
+            if (!recorded) {
+                // Lost the compare-and-set (a cancel or another delivery got there first): look again.
+                return run.lost();
+            }
+            telemetry.scanFailed(message.scanId(), refusal.error().code(), name(e));
             return DeliveryOutcome.PERMANENT;
         }
         return retryable(run, message, INTERNAL, e);
