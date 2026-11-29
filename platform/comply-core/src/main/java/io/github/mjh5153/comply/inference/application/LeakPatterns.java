@@ -36,7 +36,15 @@ public final class LeakPatterns {
 
     /** The first leak kind found, in declaration order. Callers report the kind name only, never the match. */
     public static Optional<Kind> find(String text) {
+        return find(text, Set.of());
+    }
+
+    /** As {@link #find(String)}, but the {@code ignored} kinds are not looked for at all. */
+    public static Optional<Kind> find(String text, Set<Kind> ignored) {
         for (Kind kind : Kind.values()) {
+            if (ignored.contains(kind)) {
+                continue;
+            }
             if (kind == Kind.URL ? hasForeignUrl(text) : PATTERNS.get(kind).matcher(text).find()) {
                 return Optional.of(kind);
             }

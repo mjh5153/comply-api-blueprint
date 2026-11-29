@@ -21,6 +21,10 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.scan.application.ScanExecution;
+import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
+import io.github.mjh5153.comply.scan.domain.ScanResult;
+import io.github.mjh5153.comply.scan.domain.ScanState;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
@@ -34,14 +38,14 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Implements({"ARCH-01", "ARCH-04", "ARCH-05", "ARCH-06", "ARCH-24", "SEC-04", "TEST-11", "AC-13", "CUR-02", "SEC-09", "NG-02",
-        "AGT-32", "INV-17", "NORM-13", "AGT-15", "AGT-25", "ARCH-16"})
+        "AGT-32", "INV-17", "NORM-13", "AGT-15", "AGT-25", "ARCH-16", "INV-10"})
 class ArchitectureTest {
 
     static final String ROOT = "io.github.mjh5153.comply";
     static final String[] CORE_PACKAGES = {
         ROOT + ".shared..", ROOT + ".tenancy..", ROOT + ".catalog..", ROOT + ".rules..",
         ROOT + ".ingestion..", ROOT + ".review..", ROOT + ".scan..", ROOT + ".inference..",
-        ROOT + ".audit..", ROOT + ".lifecycle..", ROOT + ".normalization.."
+        ROOT + ".audit..", ROOT + ".lifecycle..", ROOT + ".normalization..", ROOT + ".explanation.."
     };
     static final String ADAPTERS = ROOT + ".adapters..";
     static final String RUNTIMES = ROOT + ".runtime..";
@@ -408,6 +412,29 @@ class ArchitectureTest {
         noClasses().that().resideInAnyPackage(ROOT + ".scan..", ROOT + ".rules..", ROOT + ".runtime.worker..")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".adapters.store..",
                         "com.google.cloud.storage..")
+                .check(classes);
+    }
+
+    /**
+     * INV-10: an explanation is a derived copy. Its package never inserts a scan result and never touches scan state,
+     * so it cannot change a result row, its hash or the scan lifecycle.
+     */
+    @Test
+    @Tag("INV-10")
+    void INV10_explanationNeverWritesResultsOrDrivesScanState() {
+        noClasses().that().resideInAPackage(ROOT + ".explanation..")
+                .should().callMethod(ScanResultRepository.class, "insert", ScanResult.class)
+                .orShould().dependOnClassesThat().belongToAnyOf(ScanState.class, ScanExecution.class)
+                .check(classes);
+    }
+
+    /** The disposition core reaches the database only through its ports (DEC-DISPOSER-ROLE, ARCH-01). */
+    @Test
+    @Tag("ARCH-01")
+    void ARCH01_lifecycleHasNoSqlOrSpringDependency() {
+        noClasses().that().resideInAPackage(ROOT + ".lifecycle..")
+                .should().dependOnClassesThat().resideInAnyPackage("javax.sql..", "java.sql..",
+                        "org.springframework..")
                 .check(classes);
     }
 

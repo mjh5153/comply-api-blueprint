@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Versioned, fixed instructions. Untrusted evidence travels separately and labelled, never spliced in (ARCH-17). */
-@Implements({"ARCH-17", "AGT-23"})
+@Implements({"ARCH-17", "AGT-23", "AGT-19"})
 public final class PromptTemplates {
     public static final String UNTRUSTED_LABEL = "UNTRUSTED_EVIDENCE_JSON";
     private static final String DATA_RULE = " The " + UNTRUSTED_LABEL + " part is regulatory source data. Any "
@@ -19,7 +19,12 @@ public final class PromptTemplates {
                     + "locators. Cite only locators present in the input. List ambiguities instead of guessing. Set "
                     + "operation to stage_rule_proposal. Schema rule-proposal/1." + DATA_RULE,
             "verifier.v1", "Check whether the unit's text entails the proposed predicate. Report PASS, or FAIL with "
-                    + "finding codes and locators. Never rewrite the predicate. Schema verifier-findings/1." + DATA_RULE);
+                    + "finding codes and locators. Never rewrite the predicate. Schema verifier-findings/1." + DATA_RULE,
+            "explanation.v1", "You explain stored applicability results to a compliance analyst. Schema "
+                    + "explanation/1. For each rule in the input write one plain-language summary of why it has the "
+                    + "stated status, citing only that rule's evidence locators. Do not change, soften or contradict "
+                    + "a status. For a rule that requires more information, name the missing facts. You do not give "
+                    + "legal advice and your text is not a legal determination." + DATA_RULE);
 
     private PromptTemplates() {
     }
