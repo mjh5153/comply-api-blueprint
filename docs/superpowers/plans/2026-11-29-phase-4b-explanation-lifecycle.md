@@ -37,7 +37,7 @@
 - Umbrella spec: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`. It governs; where the two disagree, the umbrella wins.
 - Exceptions: DEC-EXPLAIN-ONDEMAND, DEC-THINKING-TOKENS and DEC-DISPOSER-ROLE amend the umbrella through decision-log rows (Task 1). The corrections below amend the P4b spec where Gate B approves them.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-11-29, "Approve"; decisions 1–16 approved as written; subagent-driven execution).
 
 ## Global Constraints
 
