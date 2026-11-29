@@ -14,7 +14,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 /** Maps scan error codes to problem responses: fixed titles, never a cause or request content (OBS-03, DATA-32). */
 @RestControllerAdvice(assignableTypes = {ContextController.class, ScopeController.class, ScanController.class,
-        AdminScanController.class, OutboxDrainController.class})
+        AdminScanController.class, OutboxDrainController.class, DispositionController.class})
 @Implements({"SCAN-07", "OBS-03", "DATA-31"})
 public final class ScanProblems {
     private static final String RETRY_AFTER_SECONDS = "30";

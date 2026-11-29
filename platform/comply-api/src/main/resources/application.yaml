@@ -1,4 +1,4 @@
-# implements: ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05
+# implements: DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05
 spring:
   application:
     name: comply-api
@@ -50,12 +50,25 @@ comply:
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
   operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
   publisher-pool-size: 2
-  relay-pool-size: 2
+  relay-pool-size: 1
+  disposer-pool-size: 1
   relay-db:
     # The outbox_relay role's own credentials; empty means the drain endpoint answers RELAY_NOT_CONFIGURED.
     url: ${COMPLY_RELAY_DB_URL:}
     username: ${COMPLY_RELAY_DB_USERNAME:}
     password: ${COMPLY_RELAY_DB_PASSWORD:}
+  disposer-db:
+    # The data_disposer role's own credentials; empty means the run endpoint answers DISPOSER_NOT_CONFIGURED.
+    url: ${COMPLY_DISPOSER_DB_URL:}
+    username: ${COMPLY_DISPOSER_DB_USERNAME:}
+    password: ${COMPLY_DISPOSER_DB_PASSWORD:}
+  disposition:
+    # ISO-8601 durations supplied by the owner (DATA-27); blank means that policy disposes nothing.
+    policy:
+      pol-ops-attempt: ${COMPLY_RETENTION_OPS_ATTEMPT:}
+      pol-outbox: ${COMPLY_RETENTION_OUTBOX:}
+      pol-tenant-result: ${COMPLY_RETENTION_TENANT_RESULT:}
+    backup-retention: ${COMPLY_BACKUP_RETENTION:}
   scan:
     expiry: PT1H
     stage-lease: PT5M

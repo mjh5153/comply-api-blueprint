@@ -116,7 +116,7 @@ public class ScanAdapters {
     RelayPool relayPool(@Value("${comply.relay-db.url:}") String url,
             @Value("${comply.relay-db.username:}") String username,
             @Value("${comply.relay-db.password:}") String password,
-            @Value("${comply.relay-pool-size:2}") int poolSize) {
+            @Value("${comply.relay-pool-size:1}") int poolSize) {
         return RelayPool.configured(url, username, password, poolSize);
     }
 }
