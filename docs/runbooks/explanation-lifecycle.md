@@ -235,7 +235,9 @@ hash, and a rebuild from the catalog must reproduce that hash (AC-12, TEST-14).
 - To check them in place: `rebuild(<catalog version id>)` re-reads every stored bundle of the version and deletes only
   one whose hash no longer reproduces. Run it after a catalog correction. Bundles that reproduce are kept.
 
-Only the worker's login may write the table, so run these from the worker runtime.
+These are library calls on the evidence bundle store. No runtime endpoint or job calls them yet; a follow-up task will add
+one. Until then they are run only from tests or a one-off operator task. Only the worker's login may write the table, so
+any such run uses the worker's pool.
 
 ### A current_published drift report
 
@@ -243,7 +245,8 @@ The inventory entry `current_published_pointer` is the `current_published` table
 the scan path pins from. `PublishedPointerReconciler` checks it against the publication record and reports drift. It never
 writes (INV-13). The expected pointer is the newest `catalog_version_status` row with status `PUBLISHED` with its ruleset,
 cross-checked against the target of the newest successful `catalog.publish` event in `catalog_audit_event`. A drift
-carries one of two reasons:
+carries one of two reasons. The reconciler is likewise a library call with no runtime endpoint or job yet; a follow-up task
+will add one, and until then drift is found only by calling it from a test or a one-off operator task:
 
 - `pointer differs from the latest PUBLISHED status`: the pointer row names an older (or different) version than the
   latest publication. Scans started now would pin the wrong ruleset.
@@ -258,8 +261,14 @@ the only login that may move the pointer.
 ## 6. DEC-CRED
 
 Two leaked database passwords remain in git history and must be rotated before the first deployment. This is not done yet.
-They are recorded by path and line in the credential decision record and are never reproduced here. Rotate them, and
-create `comply_disposer` and the other logins with fresh values, before anything is deployed.
+They are never reproduced here. Their locations, by path and line, are:
+
+| Location | SHA-256 prefix | Length |
+|---|---|---|
+| `.github/copilot-instructions.md:524` | `42dd643193d2` | 13 |
+| `Readme.md:213` | `4da337632304` | 13 |
+
+Rotate both, and create `comply_disposer` and the other logins with fresh values, before anything is deployed.
 
 ## Notes for a developer database
 

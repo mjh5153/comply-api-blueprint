@@ -343,9 +343,9 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
 | `lifecycle/application/RetentionRun.java` | the run: tenants, holds, policies, deletions, the shared catalog |
 | `lifecycle/application/LegalHolds.java` | place and release |
 | `lifecycle/application/TenantDeletionService.java` | request and report |
-| `lifecycle/application/PublishedPointerReconciler.java` | the `current_published` drift check |
+| `scan/application/PublishedPointerReconciler.java` | the `current_published` drift check |
 | `lifecycle/application/port/DisposalStore.java`, `TenantDisposal.java` | the disposer's database access |
-| `lifecycle/application/port/PublicationLedger.java` | reads for the reconciler |
+| `scan/application/port/PublicationLedger.java` | reads for the reconciler |
 | `tenancy/application/ActiveTenantCheck.java` | `requireActive()` for the API interceptor |
 
 `comply-adapters`:
@@ -2245,8 +2245,8 @@ git commit -m "Add legal holds, tenant deletion with a step report, and TENANT_N
 
 **Files:**
 - Create (core):
-  - `lifecycle/application/port/PublicationLedger.java`
-  - `lifecycle/application/PublishedPointerReconciler.java`
+  - `scan/application/port/PublicationLedger.java`
+  - `scan/application/PublishedPointerReconciler.java`
 - Create (adapters): `adapters/jdbc/JdbcPublicationLedger.java`
 - Modify: `comply-scan-worker/.../WorkerConfiguration.java`. Add a `DerivedCopyRegistry` bean. The existing `evidenceBundleStore` bean (line 104) already registers itself through `ObjectProvider<DerivedCopyRegistry>`, so no other change is needed.
 - Modify: `infra/terraform/modules/comply-stack/main.tf`
@@ -2302,10 +2302,10 @@ Expected: compile failure.
 - [ ] **Step 2: Write the reconciler**
 
 ```java
-package io.github.mjh5153.comply.lifecycle.application;
+package io.github.mjh5153.comply.scan.application;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.lifecycle.application.port.PublicationLedger;
+import io.github.mjh5153.comply.scan.application.port.PublicationLedger;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;
 import java.util.Objects;
 import java.util.Optional;

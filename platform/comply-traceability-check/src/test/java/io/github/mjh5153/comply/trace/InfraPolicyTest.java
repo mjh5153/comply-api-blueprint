@@ -146,6 +146,12 @@ class InfraPolicyTest {
         assertSetting(job, "uri", "\"${module.api.uri}/internal/disposition/run\"");
         assertSetting(job, "service_account_email", "module.iam.emails[\"scheduler\"]");
         assertSetting(job, "audience", "module.api.uri");
+        // The job never retries; the next day's run picks up what is left.
+        assertSetting(block(job, "retry_config {"), "retry_count", "0");
+        // The disposer secret has one accessor list (api), and is referenced only there and in the api's env_from_sm.
+        assertThat(block(block(stack, "module \"secrets\""), "accessors = {"))
+                .doesNotContainPattern("(?m)^\\s*\"comply-db-disposer-credential\"\\s*=\\s*\\[[^\\]]*\"(scan|ingestion)\"");
+        assertThat(stack.split(Pattern.quote("comply-db-disposer-credential"), -1).length - 1).isEqualTo(2);
         // Decision 14: one relay and one disposer connection per API instance keep prod at 48 of 50 and dev at 21.
         assertThat(connectionBudget("prod")).isEqualTo(48);
         assertThat(connectionBudget("dev")).isEqualTo(21);

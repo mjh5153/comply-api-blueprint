@@ -1,7 +1,7 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.lifecycle.application.port.PublicationLedger;
+import io.github.mjh5153.comply.scan.application.port.PublicationLedger;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;

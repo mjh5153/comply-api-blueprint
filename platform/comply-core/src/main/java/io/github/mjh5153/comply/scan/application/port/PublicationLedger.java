@@ -1,4 +1,4 @@
-package io.github.mjh5153.comply.lifecycle.application.port;
+package io.github.mjh5153.comply.scan.application.port;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;

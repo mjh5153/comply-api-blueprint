@@ -441,6 +441,16 @@ class ArchitectureTest {
                 .check(classes);
     }
 
+    /** The disposition core knows no other bounded context; contexts reach it, never the reverse (ARCH-01). */
+    @Test
+    @Tag("ARCH-01")
+    void ARCH01_lifecycleDoesNotDependOnScanExplanationOrInference() {
+        noClasses().that().resideInAPackage(ROOT + ".lifecycle..")
+                .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".scan..", ROOT + ".explanation..",
+                        ROOT + ".inference..")
+                .check(classes);
+    }
+
     private static List<String> parameterNames(List<JavaClass> types) {
         return types.stream().map(JavaClass::getName).toList();
     }
