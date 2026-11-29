@@ -99,6 +99,12 @@ class WorkerConfiguration {
         return JdbcFailures.translating(PublishedRulesetReader.class, ScanAdapters.publishedRulesetReader(workerPool));
     }
 
+    /** The worker's derived copies (DATA-25): the evidence bundle cache registers itself here. */
+    @Bean
+    DerivedCopyRegistry derivedCopyRegistry() {
+        return new DerivedCopyRegistry();
+    }
+
     /** On the worker pool: only worker_rw may write the bundle table. Registered as a derived copy when a registry exists. */
     @Bean
     EvidenceBundleStore evidenceBundleStore(DataSource workerPool, ObjectProvider<DerivedCopyRegistry> registry) {

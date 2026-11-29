@@ -72,6 +72,7 @@ class InfraPolicyTest {
         return apiInstances * poolSize("comply-api")
                 + apiInstances * publisherPoolSize()
                 + apiInstances * relayPoolSize()
+                + apiInstances * disposerPoolSize()
                 + intSetting(env, "scan_worker_max_instances") * poolSize("comply-scan-worker")
                 + INGESTION_PARALLELISM * poolSize("comply-ingestion")
                 + FLYWAY_CONNECTIONS_PER_API_INSTANCE * apiInstances
@@ -111,6 +112,43 @@ class InfraPolicyTest {
         Matcher m = Pattern.compile("(?m)^\\s*relay-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
         assertThat(m.find()).as("comply-api relay-pool-size").isTrue();
         return Integer.parseInt(m.group(1));
+    }
+
+    /** The disposer's own pool (DEC-DISPOSER-ROLE, decision 1): every API instance may hold this many extra connections. */
+    static int disposerPoolSize() throws IOException {
+        String yaml = Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-api").resolve("src/main/resources/application.yaml"));
+        Matcher m = Pattern.compile("(?m)^\\s*disposer-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
+        assertThat(m.find()).as("comply-api disposer-pool-size").isTrue();
+        return Integer.parseInt(m.group(1));
+    }
+
+    @Test
+    @Tag("DATA-14")
+    @Tag("DEC-DISPOSER-ROLE")
+    void DATA14_DECDISPOSERROLE_theDisposerLoginIsWiredFromSecretManagerAndRunsDaily() throws IOException {
+        String stack = module("comply-stack");
+        String api = block(stack, "module \"api\"");
+        String job = block(stack, "resource \"google_cloud_scheduler_job\" \"disposition_run\"");
+
+        assertThat(block(block(stack, "module \"secrets\""), "accessors = {"))
+                .containsPattern("(?m)^\\s*\"comply-db-disposer-credential\"\\s*=\\s*\\[\"api\"\\]\\s*$");
+        assertSetting(block(api, "env = {"), "COMPLY_DISPOSER_DB_URL",
+                "\"jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require\"");
+        assertSetting(block(api, "env = {"), "COMPLY_DISPOSER_DB_USERNAME", "\"comply_disposer\"");
+        assertSetting(block(api, "env_from_sm = {"), "COMPLY_DISPOSER_DB_PASSWORD",
+                "module.secrets.ids[\"comply-db-disposer-credential\"]");
+        // The password is never a literal in the plain environment.
+        assertThat(block(api, "env = {")).doesNotContain("COMPLY_DISPOSER_DB_PASSWORD");
+        assertSetting(job, "name", "\"comply-disposition-run\"");
+        assertSetting(job, "schedule", "\"17 3 * * *\"");
+        assertSetting(job, "time_zone", "\"Etc/UTC\"");
+        assertSetting(job, "uri", "\"${module.api.uri}/internal/disposition/run\"");
+        assertSetting(job, "service_account_email", "module.iam.emails[\"scheduler\"]");
+        assertSetting(job, "audience", "module.api.uri");
+        // Decision 14: one relay and one disposer connection per API instance keep prod at 48 of 50 and dev at 21.
+        assertThat(connectionBudget("prod")).isEqualTo(48);
+        assertThat(connectionBudget("dev")).isEqualTo(21);
     }
 
     @Test

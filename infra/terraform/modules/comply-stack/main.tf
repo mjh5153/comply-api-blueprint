@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -112,6 +112,7 @@ module "secrets" {
     "comply-db-api-credential"       = ["api"]
     "comply-db-migrator-credential"  = ["api"]
     "comply-db-relay-credential"     = ["api"]
+    "comply-db-disposer-credential"  = ["api"]
     "comply-db-worker-credential"    = ["scan"]
     "comply-db-ingestion-credential" = ["ingestion"]
     "comply-tenant-ref-key"          = ["api"]
@@ -162,17 +163,22 @@ module "api" {
     # The outbox relay's own small pool logs in as comply_relay (REL-09); its password is a secret reference below.
     COMPLY_RELAY_DB_URL      = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_RELAY_DB_USERNAME = "comply_relay"
-    COMPLY_PUBSUB_PROJECT    = var.project_id
+    # The retention run's own login, comply_disposer (a member of data_disposer; DEC-DISPOSER-ROLE). It uses the same
+    # database address as the relay, and its password is a secret reference below.
+    COMPLY_DISPOSER_DB_URL      = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
+    COMPLY_DISPOSER_DB_USERNAME = "comply_disposer"
+    COMPLY_PUBSUB_PROJECT       = var.project_id
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
   # TRACK (Task 12): a request-serving runtime holding migrator credentials is a known smell; separating migration
   # into a one-off Cloud Run job is deferred and is not redesigned here.
   env_from_sm = {
-    COMPLY_DB_PASSWORD       = module.secrets.ids["comply-db-api-credential"]
-    COMPLY_MIGRATOR_PASSWORD = module.secrets.ids["comply-db-migrator-credential"]
-    COMPLY_TENANT_REF_KEY    = module.secrets.ids["comply-tenant-ref-key"]
-    COMPLY_RELAY_DB_PASSWORD = module.secrets.ids["comply-db-relay-credential"]
+    COMPLY_DB_PASSWORD          = module.secrets.ids["comply-db-api-credential"]
+    COMPLY_MIGRATOR_PASSWORD    = module.secrets.ids["comply-db-migrator-credential"]
+    COMPLY_TENANT_REF_KEY       = module.secrets.ids["comply-tenant-ref-key"]
+    COMPLY_RELAY_DB_PASSWORD    = module.secrets.ids["comply-db-relay-credential"]
+    COMPLY_DISPOSER_DB_PASSWORD = module.secrets.ids["comply-db-disposer-credential"]
   }
 }
 
@@ -270,6 +276,32 @@ resource "google_cloud_scheduler_job" "outbox_drain" {
   http_target {
     http_method = "POST"
     uri         = "${module.api.uri}/internal/outbox/drain"
+
+    oidc_token {
+      service_account_email = module.iam.emails["scheduler"]
+      audience              = module.api.uri
+    }
+  }
+
+  depends_on = [module.services]
+}
+
+# The retention run (DEC-DISPOSER-ROLE): once a day the scheduler asks the API to apply the disposition policies and
+# advance tenant deletions. Same OIDC identity as the outbox drain.
+resource "google_cloud_scheduler_job" "disposition_run" {
+  project   = var.project_id
+  region    = var.region
+  name      = "comply-disposition-run"
+  schedule  = "17 3 * * *"
+  time_zone = "Etc/UTC"
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${module.api.uri}/internal/disposition/run"
 
     oidc_token {
       service_account_email = module.iam.emails["scheduler"]
