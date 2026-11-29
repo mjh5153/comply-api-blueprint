@@ -39,7 +39,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Implements({"DOM-04", "ARCH-13", "ARCH-15", "ARCH-18", "NORM-11", "NORM-12", "NORM-14", "AGT-04", "AGT-06",
-        "AGT-08", "AGT-12", "AGT-16", "AGT-17", "AGT-18", "AGT-21", "AGT-23", "AGT-24", "INV-19", "INV-20", "OBS-26"})
+        "AGT-08", "AGT-12", "AGT-16", "AGT-17", "AGT-18", "AGT-21", "AGT-23", "AGT-24", "INV-19", "INV-20", "OBS-26",
+        "DEC-THINKING-TOKENS"})
 class AgentWorkflowTest {
     final AgentFakes.Evidence evidence = new AgentFakes.Evidence();
     final AgentFakes.Records records = new AgentFakes.Records();
@@ -371,5 +372,28 @@ class AgentWorkflowTest {
             assertThat(records.withinBudget).as(reason.name()).isFalse();
         });
         assertThat(StageContract.of(AgentStage.RULE_PROPOSAL).iterationLimit()).isEqualTo(2);
+    }
+
+    @Test
+    @Tag("DEC-THINKING-TOKENS")
+    void DECTHINKINGTOKENS_budgetAndCostCountThinking() {
+        model.thinking = 1000;
+        scriptHappyPath();
+        RunResult overBudget = workflow(new RunBudget(25, 80, 1100, Duration.ofSeconds(120), 2_000_000))
+                .start(AgentFakes.DRAFT);
+        assertThat(overBudget.state()).isEqualTo(AgentRunState.FAILED_CLOSED);
+        assertThat(overBudget.reason()).isEqualTo(FailReason.BUDGET_TOKENS);
+        assertThat(records.withinBudget).isFalse();
+
+        model.answers.clear();
+        records.inferences.clear();
+        scriptHappyPath();
+        RunResult result = workflow().start(AgentFakes.DRAFT);
+        assertThat(result.state()).isEqualTo(AgentRunState.STAGED);
+        assertThat(records.inferences).hasSize(5).allSatisfy(i -> {
+            assertThat(i.inputTokens()).isEqualTo(100);
+            assertThat(i.outputTokens()).isEqualTo(1050);
+            assertThat(i.costMicros()).isEqualTo(new CostModel(300, 2500).costMicros(100, 1050));
+        });
     }
 }

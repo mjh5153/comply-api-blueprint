@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"AGT-25", "ARCH-16", "INV-20", "NORM-11", "GCP-07"})
+@Implements({"AGT-25", "ARCH-16", "INV-20", "NORM-11", "GCP-07", "DEC-THINKING-TOKENS"})
 class VertexModelGatewayTest {
     static final String PATH = "/v1/projects/p-1/locations/us-central1/publishers/google/models/model-x:generateContent";
     static final String INPUT = "{\"units\":[{\"locator\":\"nist:ac-1\"}]}";
@@ -167,5 +167,31 @@ class VertexModelGatewayTest {
                         e -> assertThat(e.kind()).isEqualTo(ModelCallException.Kind.UNAVAILABLE));
         assertThatThrownBy(() -> new VertexHttpTransport("http://example.invalid", Duration.ofSeconds(1)))
                 .as("plain HTTP is allowed for loopback only").isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("DEC-THINKING-TOKENS")
+    void DECTHINKINGTOKENS_readsThoughtsTokenCount() {
+        String base = reply("{}", 5, 6);
+        String usage = "\"candidatesTokenCount\":6";
+        server.stubFor(post(urlPathEqualTo(PATH))
+                .willReturn(okJson(base.replace(usage, usage + ",\"thoughtsTokenCount\":7"))));
+        ModelResponse withThoughts = gateway(() -> "t", Duration.ofSeconds(5)).invoke(request());
+        assertThat(withThoughts.thinkingTokens()).isEqualTo(7);
+        assertThat(withThoughts.outputTokens()).isEqualTo(6);
+        assertThat(withThoughts.billableOutputTokens()).isEqualTo(13);
+
+        server.resetAll();
+        server.stubFor(post(urlPathEqualTo(PATH)).willReturn(okJson(base)));
+        assertThat(gateway(() -> "t", Duration.ofSeconds(5)).invoke(request()).thinkingTokens()).isZero();
+
+        for (String bad : List.of("\"x\"", "1.5", "-1", "3000000000", "null")) {
+            server.resetAll();
+            server.stubFor(post(urlPathEqualTo(PATH))
+                    .willReturn(okJson(base.replace(usage, usage + ",\"thoughtsTokenCount\":" + bad))));
+            assertThatThrownBy(() -> gateway(() -> "t", Duration.ofSeconds(5)).invoke(request())).as(bad)
+                    .isInstanceOfSatisfying(ModelCallException.class,
+                            e -> assertThat(e.kind()).isEqualTo(ModelCallException.Kind.INVALID_RESPONSE));
+        }
     }
 }

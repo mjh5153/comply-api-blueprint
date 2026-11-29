@@ -214,6 +214,7 @@ final class AgentFakes {
         final List<ModelRequest> requests = new ArrayList<>();
         MutableClock clock;
         Duration perCall = Duration.ZERO;
+        int thinking = 0;
 
         ScriptedModel answer(AgentStage stage, Object jsonOrException) {
             answers.computeIfAbsent(stage.promptVersion(), k -> new ArrayDeque<>()).add(jsonOrException);
@@ -230,7 +231,7 @@ final class AgentFakes {
             if (next instanceof RuntimeException e) {
                 throw e;
             }
-            return new ModelResponse((String) next, 100, 50);
+            return new ModelResponse((String) next, 100, 50, thinking);
         }
     }
 

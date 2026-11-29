@@ -58,7 +58,8 @@ import java.util.stream.Collectors;
  * at most one correction, then stage. Every exit is STAGED or FAILED_CLOSED.
  */
 @Implements({"DOM-04", "ARCH-13", "ARCH-15", "ARCH-18", "NORM-11", "NORM-12", "NORM-14", "AGT-04", "AGT-06",
-        "AGT-08", "AGT-12", "AGT-16", "AGT-17", "AGT-21", "AGT-23", "AGT-24", "INV-19", "INV-20", "OBS-26", "OBS-27"})
+        "AGT-08", "AGT-12", "AGT-16", "AGT-17", "AGT-21", "AGT-23", "AGT-24", "INV-19", "INV-20", "OBS-26", "OBS-27",
+        "DEC-THINKING-TOKENS"})
 public final class AgentWorkflow {
     static final Map<String, Set<String>> ROUTES = Map.of(
             "oscal-catalog-json", Set.of("CONTROL", "CONTROL_ENHANCEMENT"),
@@ -227,14 +228,15 @@ public final class AgentWorkflow {
                 throw new FailClosed(e.reason());
             }
             long latencyMs = Duration.between(before, clock.instant()).toMillis();
-            long callCost = cost.costMicros(response.inputTokens(), response.outputTokens());
+            int billableOutput = response.billableOutputTokens();
+            long callCost = cost.costMicros(response.inputTokens(), billableOutput);
             calls++;
-            tokens += response.inputTokens() + response.outputTokens();
+            tokens += (long) response.inputTokens() + billableOutput;
             costMicros += callCost;
             telemetry.modelCall(stage, true, Duration.ofMillis(latencyMs), response.inputTokens(),
-                    response.outputTokens(), callCost);
+                    billableOutput, callCost);
             boundary(Boundary.MODEL_CALL_BACK, stage, inputHash, null, response.inputTokens(),
-                    response.outputTokens(), "received", null);
+                    billableOutput, "received", null);
             return new Call(inferenceId, stage, locator, inputHash, response, latencyMs, callCost);
         }
 
@@ -338,7 +340,7 @@ public final class AgentWorkflow {
         private InferenceRecord inference(Call c, ContentHash outputHash, InferenceRecord.Validation validation,
                 FailReason failure) {
             return inference(c.inferenceId(), c.stage(), c.locator(), c.inputHash(), outputHash, validation, failure,
-                    c.response().inputTokens(), c.response().outputTokens(), c.latencyMs(), c.costMicros());
+                    c.response().inputTokens(), c.response().billableOutputTokens(), c.latencyMs(), c.costMicros());
         }
 
         private InferenceRecord inference(UUID id, AgentStage stage, String locator, ContentHash inputHash,

@@ -19,7 +19,7 @@ import java.util.function.Supplier;
  * user part (ARCH-17, NORM-11). No tools are offered. The bearer is fetched per call from the injected supplier and is
  * never stored, logged or put in an exception (AGT-25, ARCH-16). Failures are typed and message-free (INV-20).
  */
-@Implements({"GCP-07", "NORM-11", "AGT-25", "ARCH-16", "INV-20", "TF-04"})
+@Implements({"GCP-07", "NORM-11", "AGT-25", "ARCH-16", "INV-20", "TF-04", "DEC-THINKING-TOKENS"})
 public final class VertexModelGateway implements ModelGateway {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final VertexTransport transport;
@@ -75,8 +75,12 @@ public final class VertexModelGateway implements ModelGateway {
                     || !usage.path("candidatesTokenCount").isIntegralNumber()) {
                 throw new ModelCallException(ModelCallException.Kind.INVALID_RESPONSE);
             }
+            JsonNode thoughts = usage.path("thoughtsTokenCount");
+            if (!thoughts.isMissingNode() && !(thoughts.isIntegralNumber() && thoughts.canConvertToInt())) {
+                throw new ModelCallException(ModelCallException.Kind.INVALID_RESPONSE);
+            }
             return new ModelResponse(text.asText(), usage.path("promptTokenCount").asInt(),
-                    usage.path("candidatesTokenCount").asInt());
+                    usage.path("candidatesTokenCount").asInt(), thoughts.asInt(0));
         } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new ModelCallException(ModelCallException.Kind.INVALID_RESPONSE);
         }
