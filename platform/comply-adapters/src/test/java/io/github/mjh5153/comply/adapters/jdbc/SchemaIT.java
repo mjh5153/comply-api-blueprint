@@ -31,7 +31,8 @@ class SchemaIT {
             "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule",
             "scan_admission", "evidence_bundle");
     static final List<String> GROUP_ROLES =
-            List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay");
+            List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay",
+                    "data_disposer");
     // Canonical pg_policies deparse; the schema is not on the search_path, so it is schema-qualified.
     static final String CANONICAL_TENANT_PREDICATE = "(tenant_id = comply.current_tenant_id())";
     static final String INSERT_OUTBOX = """
@@ -79,7 +80,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);
@@ -165,14 +166,16 @@ class SchemaIT {
             assertThat(policy.qual()).as("%s using", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
             assertThat(policy.withCheck()).as("%s with check", table).isEqualTo(CANONICAL_TENANT_PREDICATE);
         }
-        // The only policies for a named role are the two outbox relay policies (DEC-RELAY-ROLE).
+        // The only policies for a named role are the two outbox relay policies (DEC-RELAY-ROLE) and the disposer's
+        // read of the tenant table (DEC-DISPOSER-ROLE).
         List<PolicyRow> roleSpecific = policies.stream().filter(p -> !p.roles().equals("{public}")).toList();
         assertThat(roleSpecific).extracting(PolicyRow::table, PolicyRow::name, PolicyRow::permissive, PolicyRow::cmd,
                         PolicyRow::roles, PolicyRow::qual, PolicyRow::withCheck)
                 .containsExactlyInAnyOrder(
                         tuple("outbox_event", "relay_read", "PERMISSIVE", "SELECT", "{outbox_relay}", "true", null),
                         tuple("outbox_event", "relay_publish", "PERMISSIVE", "UPDATE", "{outbox_relay}", "true",
-                                "true"));
+                                "true"),
+                        tuple("tenant", "disposer_read", "PERMISSIVE", "SELECT", "{data_disposer}", "true", null));
     }
 
     @Test
@@ -181,18 +184,18 @@ class SchemaIT {
     void ARCH23_SEC03_runtimeRolesAreUnprivilegedNoLoginGroupsAndOwnNoTables() {
         List<String> privilegedRoles = DB.admin().sql("""
                 select rolname from pg_roles
-                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay')
+                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay', 'data_disposer')
                   and (rolcanlogin or rolcreaterole or rolcreatedb or rolsuper or rolbypassrls)""")
                 .query(String.class).list();
         List<String> ownedByRuntimeRole = DB.admin().sql("""
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                 join pg_roles r on r.oid = c.relowner
                 where n.nspname = 'comply' and c.relkind = 'r'
-                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'outbox_relay')""")
+                  and r.rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'outbox_relay', 'data_disposer')""")
                 .query(String.class).list();
         long existingGroupRoles = DB.admin().sql("""
                 select count(*) from pg_roles
-                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay')""")
+                where rolname in ('api_rw', 'worker_rw', 'ingestion_rw', 'publisher', 'migrator', 'outbox_relay', 'data_disposer')""")
                 .query(Long.class).single();
 
         assertThat(existingGroupRoles).isEqualTo(GROUP_ROLES.size());

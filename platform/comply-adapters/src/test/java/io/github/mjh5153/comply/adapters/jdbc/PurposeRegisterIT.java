@@ -208,6 +208,8 @@ class PurposeRegisterIT {
                     assertThat(derivedCopies).anySatisfy(d -> assertThat(d.get("name")).isEqualTo(c.get("name")));
                 });
         assertThat(derivedCopies).allSatisfy(d -> assertThat(d.keySet()).contains("name", "rebuildFrom", "purgeBy"));
+        assertThat(derivedCopies).allSatisfy(d -> assertThat(d.get("registeredIn")).as((String) d.get("name"))
+                .isIn("api", "worker", "ingestion", "platform"));
     }
 
     @Test
@@ -239,7 +241,8 @@ class PurposeRegisterIT {
                 "event", "request_key", "parser_id", "status", "failure_reason", "unit_count", "review_action", "draft_id",
                 "subject_ref", "outcome", "reason", "boundary", "agent_run_id", "stage", "proposal_id", "input_hash",
                 "output_hash", "input_tokens", "output_tokens", "rule_count", "active_tenant", "active_global",
-                "published_count", "event_id"));
+                "published_count", "event_id", "thinking_tokens", "cost_micros", "policy_id", "record_count",
+                "finding_code", "deletion_state", "step"));
         Arrays.stream(CorrelationKey.values()).map(CorrelationKey::key).forEach(allowed::add);
         assertThat((List<String>) register.get("logAttributes")).isSubsetOf(allowed);
     }

@@ -51,7 +51,7 @@ class ApiInfoIT {
             last = http.getForObject("http://localhost:" + managementPort + "/actuator/info", Map.class);
         }
 
-        assertThat((Map<String, Object>) last.get("comply")).containsEntry("schemaVersion", "9");
+        assertThat((Map<String, Object>) last.get("comply")).containsEntry("schemaVersion", "10");
         assertThat(flywayCalls()).as("Flyway calls made while serving 25 info requests").isEqualTo(before);
     }
 

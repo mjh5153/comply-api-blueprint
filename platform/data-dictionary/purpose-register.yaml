@@ -66,6 +66,14 @@ logAttributes:
   # event_id: the random outbox event UUID. Not personal data. Consumer: the operator, to tie a fast-path relay
   # failure to its outbox row (DEC-RELAY, OBS-03).
   - event_id
+  # Phase 4b explanation and data lifecycle: counts, ids and codes only (OBS-03, DATA-32).
+  - thinking_tokens
+  - cost_micros
+  - policy_id
+  - record_count
+  - finding_code
+  - deletion_state
+  - step
 
 indexes:
   - name: source_check_by_request
@@ -98,6 +106,12 @@ indexes:
   - name: scan_by_status
     table: scan
     accessPath: the scans of one tenant in a given status, for tenant admission counts and expiry sweeps (scan repository, P4a Task 5)
+  - name: scan_explanation_live_key
+    table: scan_explanation
+    accessPath: the live or succeeded explanation of one scan for a key, and the conflict target that keeps one live row per key (explanation store, P4b)
+  - name: scan_explanation_tenant_created
+    table: scan_explanation
+    accessPath: the explanations of one tenant by age, for the retention run and tenant deletion (disposer explanations step, P4b)
 
 # Real current reads and idempotent writes. Each index must exist in schema comply (constraint-backed included), and
 # `columns` (the predicate columns, in order) must be the leading key columns of that index.
@@ -197,12 +211,27 @@ derivedCopies:
   - name: normalization_run
     rebuildFrom: raw artifact in the raw bucket (source_id, request_key, content_hash) and the parser at parser_version
     purgeBy: disposition of POL-REG-EVIDENCE; rows are never updated, so a purge is a migration-owned operation
+    registeredIn: ingestion
   - name: normalized_unit
     rebuildFrom: its run's raw artifact and parser version
     purgeBy: with its run
+    registeredIn: ingestion
   - name: evidence_bundle
     rebuildFrom: the catalog version's normalized units, by the ordered rule ids hashed in rule_set_hash
     purgeBy: disposition of POL-REG-EVIDENCE; a bundle is rebuilt on demand, so a purge loses nothing
+    registeredIn: worker
+  - name: scan_explanation
+    rebuildFrom: on demand from scan_result and evidence_bundle (DEC-EXPLAIN-ONDEMAND)
+    purgeBy: the disposer explanations step (tenant deletion) and the retention run (POL-TENANT-RESULT)
+    registeredIn: api
+  - name: telemetry
+    rebuildFrom: not rebuilt; opaque references only
+    purgeBy: POL-TELEMETRY (Cloud Logging and Monitoring retention)
+    registeredIn: platform
+  - name: cloud_sql_backups
+    rebuildFrom: not rebuilt
+    purgeBy: expiry after comply.disposition.backup-retention
+    registeredIn: platform
 
 classes:
   - name: tenant
@@ -872,3 +901,112 @@ classes:
       bundle_hash: {purpose: integrity check of the bundle body, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       body: {purpose: the cited catalog clause bodies, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       created_at: {purpose: system-recorded build time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: scan_explanation
+    table: comply.scan_explanation
+    consumers: [on-demand plain-language explanation of a finished scan (SCAN-22; AGT-19), explanation cache and its rebuild (DATA-25; AC-12), cross-tenant isolation (AC-15)]
+    owner: platform-team
+    systemOfRecord: false
+    classification: derived
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: created_at and finished_at are system-recorded
+    lineage: derived on demand from the stored scan result and its evidence bundle; one live row per key; only status, outcome, usage and body move forward from IN_PROGRESS, then the row is final; deleted only by the disposer
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      explanation_id: {purpose: identity of one explanation attempt, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      scan_id: {purpose: which scan the explanation describes, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      result_hash: {purpose: hash of the stored scan result the explanation was derived from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      evidence_hash: {purpose: hash of the evidence bundle the explanation was derived from, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      prompt_version: {purpose: version of the explanation prompt, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      model_id: {purpose: model that produced the explanation, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      status: {purpose: where the attempt stands (in progress and succeeded and rejected or failed), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      finding_code: {purpose: why the attempt was rejected or failed; empty while in progress or succeeded, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      body: {purpose: the validated explanation items; present only when the attempt succeeded, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      input_tokens: {purpose: input tokens the model call used and for limits and cost, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      output_tokens: {purpose: output tokens the model call used and for limits and cost, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      thinking_tokens: {purpose: thinking tokens the model call used and counted as output, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      cost_micros: {purpose: cost of the model call in micro-units, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      latency_ms: {purpose: model call latency and for operations, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      created_at: {purpose: system-recorded start time of the attempt, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      finished_at: {purpose: system-recorded end time; empty while in progress, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: tenant_model_usage
+    table: comply.tenant_model_usage
+    consumers: [per-tenant monthly model limits (SEC-06), operator cost review (OBS-03)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: month is the calendar month the usage belongs to; counters are current totals
+    lineage: one row per tenant and month, created on first use; counters only grow; deleted by the disposer
+    dispositionPolicyId: POL-OPS-ATTEMPT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      month: {purpose: first day of the month the totals cover, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      tokens: {purpose: tokens charged to the tenant this month, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each model call}
+      cost_micros: {purpose: cost charged to the tenant this month and in micro-units, missing: reject, unknown: reject, notApplicable: reject, stale: re-read before each model call}
+
+  - name: legal_hold
+    table: comply.legal_hold
+    consumers: [retention run skips held tenants (INV-14), tenant deletion refusal while held (DATA-26), operator hold endpoints (DATA-29)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: placed_at and released_at are system-recorded
+    lineage: inserted when an operator places a hold; released once; never deleted
+    dispositionPolicyId: POL-AUDIT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      hold_id: {purpose: identity of one hold, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason_code: {purpose: operator-chosen code for why the hold exists; never free text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      placed_at: {purpose: system-recorded time the hold was placed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      placed_by: {purpose: operator reference that placed the hold, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      released_at: {purpose: system-recorded time the hold was released; empty while the hold stands, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      released_by: {purpose: operator reference that released the hold; empty while the hold stands, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: tenant_deletion
+    table: comply.tenant_deletion
+    consumers: [tenant deletion orchestration and its report (DATA-15; DATA-26), operator deletion endpoints (DATA-29)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: confidential
+    timeSemantics: requested_at, purged_at and completed_at are system-recorded; backups_expire_at is when the last backup holding the tenant expires
+    lineage: one row per tenant, inserted on request; state moves REQUESTED, PURGED, COMPLETE and never back; never deleted
+    dispositionPolicyId: POL-AUDIT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      state: {purpose: how far the deletion has progressed (requested and purged or complete), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      requested_at: {purpose: system-recorded time the deletion was requested, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      requested_by: {purpose: operator reference that requested the deletion, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      purged_at: {purpose: system-recorded time the tenant data was purged; empty before the purge, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      completed_at: {purpose: system-recorded time the deletion completed; empty before completion, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      backups_expire_at: {purpose: when the last backup holding the tenant expires; empty before completion, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      report: {purpose: step-by-step deletion report of counts and retained-data reasons and ids and counts only, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: disposition_tombstone
+    table: comply.disposition_tombstone
+    consumers: [proof that a record was disposed of and why (DATA-28), reading a superseded version that no longer exists (DATA-14)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: TENANT
+    sensitivity: internal
+    timeSemantics: disposed_at is the system-recorded disposal time
+    lineage: inserted by the disposer in the same transaction as the disposal; ids only, never content; never updated or deleted
+    dispositionPolicyId: POL-AUDIT
+    columns:
+      tenant_id: {purpose: tenant isolation key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      tombstone_id: {purpose: identity of one tombstone, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      data_class: {purpose: kind of record that was disposed of, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      record_ref: {purpose: id of the record that was disposed of, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      policy_id: {purpose: disposition policy that allowed the disposal, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason: {purpose: why the record was disposed of (retention and superseded or tenant deletion), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      disposed_at: {purpose: system-recorded disposal time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      actor_ref: {purpose: reference of the disposer that performed the disposal, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
