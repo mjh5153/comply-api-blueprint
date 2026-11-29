@@ -20,7 +20,11 @@ and a stored result can be reproduced from the versions it names.
 3. **Drain.** The Cloud Scheduler job `comply-outbox-drain` (`* * * * *`, OIDC) calls
    `POST /internal/outbox/drain` every minute. The drain publishes unpublished rows older than
    `comply.relay.drain-age` (`PT30S`) on the relay pool, in batches of `comply.relay.batch` (100). A row
-   published twice is harmless: the worker treats a repeated delivery as a duplicate.
+   published twice is harmless: the worker treats a repeated delivery as a duplicate. When a state write loses
+   to another writer (for example the relay moving the scan `ACCEPTED` to `QUEUED`), the worker re-reads the
+   scan and runs it again, up to three passes. A scan that is finished, or whose stage lease another delivery
+   holds, is a duplicate and is acknowledged. A scan that can still run after the third pass is answered
+   `503` (counted as `transient`) so Pub/Sub redelivers it.
 4. **Push.** The push subscription `comply-scan-commands-worker` (ack deadline 60 s, retry backoff 10 s to
    600 s, `max_delivery_attempts = 5`) posts each message to the worker at `POST /internal/pubsub/scan-commands`.
    The worker authenticates the push, decodes the message, and only then binds the tenant the message names.

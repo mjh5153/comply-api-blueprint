@@ -39,9 +39,11 @@ import java.util.Set;
  * at the next write rather than overwritten. The stored result is a pure function of the pinned inputs, so a stage
  * entered by resume or takeover recomputes what it needs and reproduces the same result (TEST-03, SCAN-16).
  */
-@Implements({"FR-11", "SCAN-06", "SCAN-16", "SCAN-19", "NFR-04", "INV-16", "TEST-07", "TEST-08", "REL-06", "NG-03"})
+@Implements({"FR-11", "SCAN-06", "SCAN-15", "SCAN-16", "SCAN-19", "NFR-04", "INV-16", "TEST-07", "TEST-08", "REL-06", "NG-03"})
 public final class ScanExecution {
     private static final String INTERNAL = "INTERNAL";
+    /** Passes over one scan in one delivery: the first, and reruns after a compare-and-set lost to another writer. */
+    private static final int RUN_ATTEMPTS = 3;
 
     private final ScanRepository scans;
     private final ScanResultRepository results;
@@ -99,8 +101,10 @@ public final class ScanExecution {
                 return DeliveryOutcome.TRANSIENT;
             }
             if (!recorded) {
-                // Lost the compare-and-set (a cancel or another delivery got there first): look again.
-                return run.lost();
+                // Lost the compare-and-set (a cancel or another delivery got there first): look again. A scan that
+                // can still run is redelivered, so the failure is judged on the next delivery.
+                DeliveryOutcome observed = run.lost();
+                return observed != null ? observed : DeliveryOutcome.TRANSIENT;
             }
             telemetry.scanFailed(message.scanId(), refusal.error().code(), name(e));
             return DeliveryOutcome.PERMANENT;
@@ -135,12 +139,32 @@ public final class ScanExecution {
         private List<PublishedRule> rules;
         private List<RuleOutcome> outcomes;
         private EvidenceBundle bundle;
+        private boolean resultCounted;
+        /** Set by {@link #lost()} when the scan can still run, so a caller that has no outcome to return can tell. */
+        private boolean rerun;
 
         Run(Scan scan) {
             this.scan = scan;
         }
 
+        /**
+         * Runs the delivery, again from the freshly read scan when a compare-and-set is lost to a writer that did not
+         * take the scan (for example the relay marking it QUEUED), up to {@link #RUN_ATTEMPTS} times in all. A scan
+         * that can still run after that is answered TRANSIENT so Pub/Sub redelivers it instead of dropping it.
+         */
         DeliveryOutcome execute() {
+            for (int attempt = 0; attempt < RUN_ATTEMPTS; attempt++) {
+                DeliveryOutcome outcome = runOnce();
+                if (outcome != null) {
+                    return outcome;
+                }
+            }
+            return DeliveryOutcome.TRANSIENT;
+        }
+
+        /** One pass over the current scan; null when a write was lost and the scan can still run. */
+        private DeliveryOutcome runOnce() {
+            rerun = false;
             Instant now = clock.instant();
             if (scan.expiredAt(now, settings.expiry())) {
                 return advance(scan.moveTo(ScanState.EXPIRED, now)) ? DeliveryOutcome.EXPIRED : lost();
@@ -158,7 +182,7 @@ public final class ScanExecution {
                 return advance(scan.moveTo(ScanState.CANCELLED, now)) ? DeliveryOutcome.CANCELLED : lost();
             }
             DeliveryOutcome refused = enterWork(now);
-            if (refused != null) {
+            if (refused != null || rerun) {
                 return refused;
             }
             while (scan.status() != ScanState.COMPLETED) {
@@ -260,7 +284,10 @@ public final class ScanExecution {
             ScanResult result = new ScanResult(scan.tenantId(), scan.scanId(), outcomes,
                     ScanResult.contentHashOf(outcomes), bundle.bundleHash(), PredicateEvaluator.ENGINE_VERSION, now);
             results.insert(result);
-            telemetry.results(result);
+            if (!resultCounted) {
+                resultCounted = true;
+                telemetry.results(result);
+            }
         }
 
         /** One compare-and-set; the run continues from the stored copy only when it won. */
@@ -272,16 +299,29 @@ public final class ScanExecution {
             return true;
         }
 
-        /** A lost compare-and-set: look again. A cancel request is honoured; anything else was done by another delivery. */
+        /**
+         * A lost compare-and-set: look again. A missing or terminal scan, and a working scan whose lease another
+         * delivery holds, is that delivery's to finish (DUPLICATE). A cancel request is honoured. Otherwise the scan
+         * can still run: the fresh copy replaces this run's scan and null asks the caller to run again.
+         */
         private DeliveryOutcome lost() {
             Optional<Scan> current = scans.find(scan.scanId());
-            if (current.isPresent() && current.get().status() == ScanState.CANCEL_REQUESTED) {
-                Scan cancelled = current.get().moveTo(ScanState.CANCELLED, clock.instant());
-                if (scans.update(cancelled, current.get().version())) {
-                    return DeliveryOutcome.CANCELLED;
-                }
+            if (current.isEmpty() || current.get().status().terminal()) {
+                return DeliveryOutcome.DUPLICATE;
             }
-            return DeliveryOutcome.DUPLICATE;
+            if (current.get().status() == ScanState.CANCEL_REQUESTED) {
+                Scan cancelled = current.get().moveTo(ScanState.CANCELLED, clock.instant());
+                return scans.update(cancelled, current.get().version())
+                        ? DeliveryOutcome.CANCELLED : DeliveryOutcome.DUPLICATE;
+            }
+            boolean held = current.get().status().working()
+                    && !current.get().leaseExpired(clock.instant(), settings.stageLease());
+            if (held) {
+                return DeliveryOutcome.DUPLICATE;
+            }
+            scan = current.get();
+            rerun = true;
+            return null;
         }
     }
 }

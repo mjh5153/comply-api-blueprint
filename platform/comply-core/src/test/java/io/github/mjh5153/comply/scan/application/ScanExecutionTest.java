@@ -474,6 +474,92 @@ class ScanExecutionTest {
         assertThat(stale.stored(lapsed).status()).isEqualTo(ScanState.CANCELLED);
     }
 
+    @Test
+    @Tag("SCAN-16")
+    void SCAN16_aScanTheRelayQueuedFirstIsRunAgainFromTheFreshRowAndCompletesOnce() {
+        // The race of the end-to-end flake: the worker read ACCEPTED, then the relay moved the scan to QUEUED, so the
+        // worker's own ACCEPTED to QUEUED write loses. The scan can still run, so the delivery runs it again.
+        Fixture f = new Fixture();
+        Scan accepted = f.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
+        f.scans.beforeUpdate = () -> {
+            Scan current = f.rows.rows.get(accepted.scanId());
+            f.rows.rows.put(accepted.scanId(), current.moveTo(ScanState.QUEUED, NOW));
+        };
+
+        assertThat(f.deliver(f.messageFor(accepted))).isEqualTo(DeliveryOutcome.PROCESSED);
+
+        assertThat(f.stored(accepted).status()).isEqualTo(ScanState.COMPLETED);
+        assertThat(f.scans.moves).containsExactly(ScanState.EVALUATING, ScanState.RETRIEVING_EVIDENCE,
+                ScanState.PERSISTING, ScanState.COMPLETED);
+        assertThat(f.results.rows).hasSize(1);
+        assertThat(f.telemetry.results).as("one result counted").containsExactly(accepted.scanId());
+        assertThat(f.telemetry.stages).as("no stage counted twice")
+                .containsExactly("EVALUATING", "RETRIEVING_EVIDENCE", "PERSISTING");
+        assertThat(f.telemetry.failures).isEmpty();
+    }
+
+    @Test
+    @Tag("SCAN-16")
+    void SCAN16_aWriteLostEveryTimeOnARunnableScanAsksForRedeliveryAndLeavesItRunnable() {
+        // Another writer wins every compare-and-set but never takes the scan: it stays a working scan whose lease
+        // has lapsed. After the capped reruns the delivery answers TRANSIENT (503) so Pub/Sub redelivers it.
+        Fixture f = new Fixture();
+        Scan lapsed = f.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofMinutes(10)),
+                NOW.minus(LEASE).minusSeconds(1));
+        int[] raced = {0};
+        f.scans.beforeEveryUpdate = () -> {
+            raced[0]++;
+            Scan current = f.rows.rows.get(lapsed.scanId());
+            f.rows.rows.put(lapsed.scanId(), current.takeOver(NOW.minus(LEASE).minusSeconds(1)));
+        };
+
+        assertThat(f.deliver(f.messageFor(lapsed))).isEqualTo(DeliveryOutcome.TRANSIENT);
+
+        assertThat(DeliveryOutcome.TRANSIENT.status()).isEqualTo(503);
+        assertThat(raced[0]).as("three passes, then it gives up").isEqualTo(3);
+        assertThat(f.scans.moves).isEmpty();
+        assertThat(f.stored(lapsed).status()).isEqualTo(ScanState.EVALUATING);
+        assertThat(f.results.rows).isEmpty();
+        assertThat(f.telemetry.stages).isEmpty();
+        assertThat(f.telemetry.failures).isEmpty();
+
+        // The redelivery, with the other writer gone, takes the scan over and completes it.
+        f.scans.beforeEveryUpdate = null;
+        assertThat(f.deliver(f.messageFor(lapsed))).isEqualTo(DeliveryOutcome.PROCESSED);
+        assertThat(f.stored(lapsed).status()).isEqualTo(ScanState.COMPLETED);
+        assertThat(f.results.rows).hasSize(1);
+    }
+
+    @Test
+    @Tag("SCAN-16")
+    void SCAN16_aLostWriteWhileAnotherDeliveryHoldsTheLeaseOrTheScanIsTerminalIsStillADuplicate() {
+        // Another delivery took the scan and holds a live stage lease: it will finish the scan, so this one stops.
+        Fixture held = new Fixture();
+        Scan accepted = held.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
+        held.scans.beforeUpdate = () -> {
+            Scan current = held.rows.rows.get(accepted.scanId());
+            held.rows.rows.put(accepted.scanId(),
+                    current.moveTo(ScanState.QUEUED, NOW).moveTo(ScanState.EVALUATING, NOW));
+        };
+        assertThat(held.deliver(held.messageFor(accepted))).isEqualTo(DeliveryOutcome.DUPLICATE);
+        assertThat(held.stored(accepted).status()).isEqualTo(ScanState.EVALUATING);
+        assertThat(held.scans.moves).isEmpty();
+        assertThat(held.results.rows).isEmpty();
+        assertThat(held.reader.ruleReads).isZero();
+
+        // The scan went terminal in the meantime: nothing is left to run.
+        Fixture terminal = new Fixture();
+        Scan queued = terminal.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
+        terminal.scans.beforeUpdate = () -> {
+            Scan current = terminal.rows.rows.get(queued.scanId());
+            terminal.rows.rows.put(queued.scanId(), current.moveTo(ScanState.EXPIRED, NOW));
+        };
+        assertThat(terminal.deliver(terminal.messageFor(queued))).isEqualTo(DeliveryOutcome.DUPLICATE);
+        assertThat(terminal.stored(queued).status()).isEqualTo(ScanState.EXPIRED);
+        assertThat(terminal.scans.moves).isEmpty();
+        assertThat(terminal.results.rows).isEmpty();
+    }
+
     /** Records every version the scan moves to; the row is the real in-memory compare-and-set. */
     private static final class RecordingScans implements ScanRepository {
         final ScanFakes.InMemoryScanRepository delegate;
@@ -481,6 +567,8 @@ class ScanExecutionTest {
         final List<Long> versions = new ArrayList<>();
         /** Runs once, just before the next write, to stand in for another writer that got there first. */
         Runnable beforeUpdate;
+        /** Runs before every write, for another writer that wins every compare-and-set. */
+        Runnable beforeEveryUpdate;
 
         RecordingScans(ScanFakes.InMemoryScanRepository delegate) {
             this.delegate = delegate;
@@ -502,6 +590,9 @@ class ScanExecutionTest {
                 Runnable hook = beforeUpdate;
                 beforeUpdate = null;
                 hook.run();
+            }
+            if (beforeEveryUpdate != null) {
+                beforeEveryUpdate.run();
             }
             boolean written = delegate.update(next, expectedVersion);
             if (written) {

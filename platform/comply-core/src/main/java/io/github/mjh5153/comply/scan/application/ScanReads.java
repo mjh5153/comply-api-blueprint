@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Reads a scan's status and result and requests its cancellation (SCAN-04, SCAN-05, SCAN-06). */
-@Implements({"SCAN-04", "SCAN-05", "SCAN-06"})
+@Implements({"SCAN-04", "SCAN-05", "SCAN-06", "SCAN-15"})
 public final class ScanReads {
     private static final int CANCEL_ATTEMPTS = 3;
 
