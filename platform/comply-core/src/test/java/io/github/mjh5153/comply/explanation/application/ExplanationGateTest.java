@@ -130,16 +130,50 @@ class ExplanationGateTest {
                 new RuleEvidence(R2, ApplicabilityStatus.REQUIRES_MORE_INFORMATION, List.of(), List.of(),
                         List.of("employee.count"), List.of("L-2"))), INPUT.evidenceByLocator());
         assertEquals(Optional.empty(), ExplanationGate.check(dotted, "dotted-fact", codec).finding());
-        // a bare UUID is not a leak (class comment of ExplanationGate); a tenant reference is
+        // a UUID that is not one of the input's rule ids is a leak (human ruling 2026-11-29); so is a tenant reference
         String uuid = UUID.randomUUID().toString();
-        codec.register("uuid-ok", item(R1, "R-1 applies to " + uuid + ".", "L-1"), item(R2, OK2, "L-2"));
-        assertEquals(Optional.empty(), finding(codec, "uuid-ok"));
+        codec.register("uuid-leaks", item(R1, "R-1 applies to " + uuid + ".", "L-1"), item(R2, OK2, "L-2"));
+        assertEquals(Optional.of(GateFinding.LEAK), finding(codec, "uuid-leaks"));
         codec.register("tenant-ref", item(R1, "R-1 applies to tr_" + "0123456789abcdef0123456789abcdef.", "L-1"),
                 item(R2, OK2, "L-2"));
         assertEquals(Optional.of(GateFinding.LEAK), finding(codec, "tenant-ref"));
-        // a tenant reference next to a UUID is still found (the UUID kind is skipped, not the whole check)
+        // a tenant reference next to a UUID is still found (a foreign UUID does not hide it)
         codec.register("both", item(R1, "R-1 applies to " + uuid + " and tr_" + "0123456789abcdef0123456789abcdef.",
                 "L-1"), item(R2, OK2, "L-2"));
         assertEquals(Optional.of(GateFinding.LEAK), finding(codec, "both"));
+    }
+
+    @Test
+    @Tag("AGT-20")
+    @Tag("SCAN-22")
+    void AGT20_SCAN22_aUuidIsAcceptedOnlyWhenItIsOneOfTheInputsRuleIds() {
+        StubCodec codec = new StubCodec();
+        String a = "00000000-0000-4000-8000-00000000000a";
+        String b = "00000000-0000-4000-8000-00000000000b";
+        UUID scan = UUID.fromString("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+        ExplanationInput input = new ExplanationInput(scan, List.of(
+                new RuleEvidence(a, ApplicabilityStatus.APPLICABLE, List.of(), List.of(), List.of(), List.of("L-1")),
+                new RuleEvidence(b, ApplicabilityStatus.APPLICABLE, List.of(), List.of(), List.of(), List.of("L-2"))),
+                Map.of("L-1", "body one", "L-2", "body two"));
+        ExplanationItem second = item(b, "Rule " + b + " applies to you.", "L-2");
+        // a summary naming its own rule id, another rule's id, or an uppercase form of a rule id passes
+        codec.register("own", item(a, "Rule " + a + " applies to you.", "L-1"), second);
+        assertEquals(Optional.empty(), ExplanationGate.check(input, "own", codec).finding());
+        codec.register("other", item(a, "Rule " + b + " applies to you.", "L-1"), second);
+        assertEquals(Optional.empty(), ExplanationGate.check(input, "other", codec).finding());
+        codec.register("upper", item(a, "Rule " + a.toUpperCase(java.util.Locale.ROOT) + " applies to you.", "L-1"),
+                second);
+        assertEquals(Optional.empty(), ExplanationGate.check(input, "upper", codec).finding());
+        // the scan id, a random UUID, and a rule id next to a foreign UUID are leaks
+        codec.register("scan-id", item(a, "Scan " + scan + " applies to you.", "L-1"), second);
+        assertEquals(Optional.of(GateFinding.LEAK), ExplanationGate.check(input, "scan-id", codec).finding());
+        codec.register("random", item(a, "Rule " + UUID.randomUUID() + " applies to you.", "L-1"), second);
+        assertEquals(Optional.of(GateFinding.LEAK), ExplanationGate.check(input, "random", codec).finding());
+        codec.register("mixed", item(a, "Rule " + a + " and " + scan + " apply to you.", "L-1"), second);
+        assertEquals(Optional.of(GateFinding.LEAK), ExplanationGate.check(input, "mixed", codec).finding());
+        // an allowed rule id does not hide another leak kind
+        codec.register("masked", item(a, "Rule " + a + " applies to you, see tr_" + "0123456789abcdef0123456789abcdef.",
+                "L-1"), second);
+        assertEquals(Optional.of(GateFinding.LEAK), ExplanationGate.check(input, "masked", codec).finding());
     }
 }

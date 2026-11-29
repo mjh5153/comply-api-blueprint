@@ -11,7 +11,6 @@ import io.github.mjh5153.comply.explanation.domain.RuleEvidence;
 import io.github.mjh5153.comply.inference.application.LeakPatterns;
 import io.github.mjh5153.comply.rules.domain.ApplicabilityStatus;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -27,9 +26,10 @@ import java.util.regex.Pattern;
  * LEAK. Each check runs over every item before the next one starts, and the first failing check names the finding
  * (AGT-20, SCAN-22). The gate never rewrites the output.
  *
- * <p>LEAK uses {@link LeakPatterns} with every kind except UUID. A rule id is a UUID the summary may legitimately
- * name, and a scan id or rule id is not tenant data, so a bare UUID is allowed. TENANT_REF (a tenant reference) and
- * every credential, key and link kind still refuse the output.
+ * <p>LEAK uses {@link LeakPatterns} with every kind. The one allowance: a UUID in a summary is accepted only if it
+ * equals, ignoring case, the id of one of the input's rules (rule ids are UUIDs, and the model is given them). Any
+ * other UUID, the scan id and tenant and context-version ids included, is a leak, and so are tenant references and
+ * every credential, key and link kind (human ruling 2026-11-29).
  */
 @Implements({"AGT-20", "SCAN-22"})
 public final class ExplanationGate {
@@ -47,7 +47,6 @@ public final class ExplanationGate {
             "binding on you", "has the force of law", "legal advice", "you are legally required",
             "official determination");
     private static final List<String> MISSING_FACT_WORDS = List.of("missing", "not provided", "unknown");
-    private static final Set<LeakPatterns.Kind> LEAK_IGNORED = EnumSet.of(LeakPatterns.Kind.UUID);
 
     private static final Pattern NOT_APPLICABLE = phrase("not\\s+applicable");
     private static final Map<ApplicabilityStatus, Pattern> STATUS_PHRASES = new EnumMap<>(ApplicabilityStatus.class);
@@ -78,6 +77,7 @@ public final class ExplanationGate {
         }
         Map<String, RuleEvidence> rules = new HashMap<>();
         input.rules().forEach(r -> rules.put(r.ruleId(), r));
+        Set<String> ruleIds = Set.copyOf(rules.keySet());
         List<ExplanationItem> items = explanation.items();
 
         if (!sameRuleSet(rules, items)) {
@@ -96,7 +96,7 @@ public final class ExplanationGate {
         if (anyItem(items, rules, (item, rule) -> claimsAuthority(item.summary()))) {
             return GateResult.refused(GateFinding.AUTHORITY);
         }
-        if (anyItem(items, rules, (item, rule) -> LeakPatterns.find(item.summary(), LEAK_IGNORED).isPresent())) {
+        if (anyItem(items, rules, (item, rule) -> LeakPatterns.find(item.summary(), ruleIds).isPresent())) {
             return GateResult.refused(GateFinding.LEAK);
         }
         return GateResult.accepted(explanation);

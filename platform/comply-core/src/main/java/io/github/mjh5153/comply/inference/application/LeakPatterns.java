@@ -2,6 +2,7 @@ package io.github.mjh5153.comply.inference.application;
 
 import io.github.mjh5153.comply.Implements;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -39,17 +40,34 @@ public final class LeakPatterns {
         return find(text, Set.of());
     }
 
-    /** As {@link #find(String)}, but the {@code ignored} kinds are not looked for at all. */
-    public static Optional<Kind> find(String text, Set<Kind> ignored) {
+    /**
+     * As {@link #find(String)}, but a UUID whose text equals one of {@code allowedUuids} (compared ignoring case) is
+     * not a leak. Every other UUID, and every other kind, is found as before; an allowed UUID never hides them.
+     */
+    public static Optional<Kind> find(String text, Set<String> allowedUuids) {
+        Set<String> allowed = new HashSet<>();
+        allowedUuids.forEach(u -> allowed.add(u.toLowerCase(Locale.ROOT)));
         for (Kind kind : Kind.values()) {
-            if (ignored.contains(kind)) {
-                continue;
-            }
-            if (kind == Kind.URL ? hasForeignUrl(text) : PATTERNS.get(kind).matcher(text).find()) {
+            boolean hit = switch (kind) {
+                case URL -> hasForeignUrl(text);
+                case UUID -> hasUuidOutside(text, allowed);
+                default -> PATTERNS.get(kind).matcher(text).find();
+            };
+            if (hit) {
                 return Optional.of(kind);
             }
         }
         return Optional.empty();
+    }
+
+    private static boolean hasUuidOutside(String text, Set<String> lowerCaseAllowed) {
+        Matcher m = PATTERNS.get(Kind.UUID).matcher(text);
+        while (m.find()) {
+            if (!lowerCaseAllowed.contains(m.group().toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasForeignUrl(String text) {

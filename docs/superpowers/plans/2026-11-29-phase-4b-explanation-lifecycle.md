@@ -1173,7 +1173,7 @@ void SEC06_limitsMustBePositiveAndOutputWithinModelMaximum() {
     - "potentially applicable" or "may apply" → POTENTIALLY_APPLICABLE.
   - "is applicable" inside "is not applicable" does not count as APPLICABLE: match "not applicable" first and remove it before matching the rest.
 - `MISSING_FACT` rule: for a REQUIRES_MORE_INFORMATION rule, at least one sentence must mention one of its missing fact names or one of the missing-fact words. Sentences split on `.!?` or a newline.
-- `LEAK` rule: `LeakPatterns.find(summary)` with every kind except `UUID`. A rule id or locator is never a UUID; a scan id must not appear, and `TENANT_REF` still catches tenant references. Write this choice in the class comment.
+- `LEAK` rule: `LeakPatterns` with every kind, where a UUID is accepted only if it equals (ignoring case) one of the input's rule ids. Any other UUID, the scan id included, is a `LEAK`, and `TENANT_REF` still catches tenant references (human ruling 2026-11-29). Write this choice in the class comment.
 
 `ExplanationInputsTest#AGT19_inputHoldsOnlyResultAndEvidence`, tagged `AGT-19`:
 - Build a `ScanResult` with two outcomes and a bundle with three locators, one of them not cited by any outcome.
