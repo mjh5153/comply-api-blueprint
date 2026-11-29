@@ -347,6 +347,8 @@ Two leaked DB passwords remain in git history and **must be rotated before the f
 
 ## PROC-08: Phase 4a approval
 
-Approval: pending. The human decides at the gate. This file does not claim it.
+- Approved by the human on 2026-11-29 at commit 52ea508, in these words: "Yes approve".
+- The approval gave no answer to the open decisions below. They stay open.
+- The approval does not cover the not-done items in section 5. The SEC-19 secret scan and credential rotation (DEC-CRED) are still required before merge or first deployment.
 
-Open decisions the human needs to settle at or after the gate: the `end_to_end` definition and the metrics export design (section 5.1 items 6 and 7), the cancel-race fix (item 8), the thinking-token budget and the six provisional facts (section 5.2), and the production verifiers (items 1 and 2). DEC-CRED must be done before the first deployment.
+Open decisions the human needs to settle after the gate: the `end_to_end` definition and the metrics export design (section 5.1 items 6 and 7), the cancel-race fix (item 8), the thinking-token budget and the six provisional facts (section 5.2), and the production verifiers (items 1 and 2). DEC-CRED must be done before the first deployment.
