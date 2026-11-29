@@ -9,6 +9,7 @@ import io.github.mjh5153.comply.explanation.application.ExplanationTelemetry;
 import io.github.mjh5153.comply.explanation.application.port.ExplanationCodec;
 import io.github.mjh5153.comply.explanation.domain.ExplanationLimits;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
+import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
 import io.github.mjh5153.comply.inference.domain.CostModel;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerExplanationTelemetry;
 import io.github.mjh5153.comply.scan.application.ScanReads;
@@ -18,6 +19,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -76,8 +78,11 @@ public class ExplanationConfiguration {
     }
 
     @Bean
-    JdbcExplanationStore explanationStore(DataSource dataSource, ExplanationCodec codec) {
-        return ScanAdapters.explanationStore(dataSource, codec);
+    JdbcExplanationStore explanationStore(DataSource dataSource, ExplanationCodec codec,
+            ObjectProvider<DerivedCopyRegistry> registry) {
+        JdbcExplanationStore store = ScanAdapters.explanationStore(dataSource, codec);
+        registry.ifAvailable(r -> r.register(store));
+        return store;
     }
 
     /** The shared evidence bundle table is read on the API pool; the API never builds a bundle. */

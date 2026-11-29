@@ -16,28 +16,46 @@ import java.util.Optional;
 public final class DispositionPolicies {
     private final Map<DispositionPolicyId, Duration> durations = new EnumMap<>(DispositionPolicyId.class);
 
-    private DispositionPolicies() {
+    private final Duration backupRetention;
+
+    private DispositionPolicies(Duration backupRetention) {
+        this.backupRetention = backupRetention;
     }
 
     public static DispositionPolicies of(Map<DispositionPolicyId, String> raw) {
-        DispositionPolicies policies = new DispositionPolicies();
+        return of(raw, null);
+    }
+
+    /** As {@link #of(Map)}, with the owner-supplied backup retention (DATA-26); null or blank means unknown. */
+    public static DispositionPolicies of(Map<DispositionPolicyId, String> raw, String backupRetention) {
+        DispositionPolicies policies = new DispositionPolicies(parse("backup retention", backupRetention));
         for (Map.Entry<DispositionPolicyId, String> e : raw.entrySet()) {
-            String value = e.getValue();
-            if (value == null || value.isBlank()) {
-                continue;
+            Duration d = parse(e.getKey().id(), e.getValue());
+            if (d != null) {
+                policies.durations.put(e.getKey(), d);
             }
-            Duration d;
-            try {
-                d = Duration.parse(value.trim());
-            } catch (DateTimeException ex) {
-                throw new IllegalArgumentException(e.getKey().id() + " must be an ISO-8601 duration");
-            }
-            if (d.isZero() || d.isNegative()) {
-                throw new IllegalArgumentException(e.getKey().id() + " must be a positive duration");
-            }
-            policies.durations.put(e.getKey(), d);
         }
         return policies;
+    }
+
+    private static Duration parse(String name, String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        Duration d;
+        try {
+            d = Duration.parse(value.trim());
+        } catch (DateTimeException ex) {
+            throw new IllegalArgumentException(name + " must be an ISO-8601 duration");
+        }
+        if (d.isZero() || d.isNegative()) {
+            throw new IllegalArgumentException(name + " must be a positive duration");
+        }
+        return d;
+    }
+
+    public Optional<Duration> backupRetention() {
+        return Optional.ofNullable(backupRetention);
     }
 
     public Optional<Duration> duration(DispositionPolicyId id) {

@@ -21,6 +21,9 @@ public interface TenantDisposal {
     /** The tenant's unreleased legal hold, if any. */
     Optional<LegalHold> activeHold();
 
+    /** One hold of this tenant by id, released or not (INV-14). */
+    Optional<LegalHold> hold(java.util.UUID holdId);
+
     long deleteExpiredOutbox(Instant publishedBefore);
 
     long deleteExpiredIdempotencyKeys(Instant createdBefore);

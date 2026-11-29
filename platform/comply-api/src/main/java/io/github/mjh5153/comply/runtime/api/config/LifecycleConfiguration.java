@@ -3,7 +3,10 @@ package io.github.mjh5153.comply.runtime.api.config;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.DisposerPool;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcDisposalStore;
+import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
+import io.github.mjh5153.comply.lifecycle.application.LegalHolds;
 import io.github.mjh5153.comply.lifecycle.application.RetentionRun;
+import io.github.mjh5153.comply.lifecycle.application.TenantDeletionService;
 import io.github.mjh5153.comply.lifecycle.application.port.DispositionTelemetry;
 import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicies;
 import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicyId;
@@ -52,8 +55,7 @@ public class LifecycleConfiguration {
         raw.put(DispositionPolicyId.POL_OUTBOX, usable(environment, POLICY + "pol-outbox"));
         raw.put(DispositionPolicyId.POL_TENANT_RESULT, usable(environment, POLICY + "pol-tenant-result"));
         // The backup retention is the same kind of owner-supplied duration; a bad one stops startup as well.
-        usable(environment, BACKUP);
-        return DispositionPolicies.of(raw);
+        return DispositionPolicies.of(raw, usable(environment, BACKUP));
     }
 
     /** The configured text, or null when blank. A set value that is not a positive duration names the key only. */
@@ -79,7 +81,25 @@ public class LifecycleConfiguration {
     }
 
     @Bean
-    RetentionRun retentionRun(JdbcDisposalStore store, DispositionPolicies policies, DispositionTelemetry telemetry) {
-        return new RetentionRun(store, policies, telemetry, Clock.systemUTC());
+    RetentionRun retentionRun(JdbcDisposalStore store, DispositionPolicies policies, DispositionTelemetry telemetry,
+            DerivedCopyRegistry registry) {
+        return new RetentionRun(store, policies, telemetry, Clock.systemUTC(), registry);
     }
+
+    /** Every derived copy registers itself here; tenant deletion purges them all (DATA-15, DATA-27). */
+    @Bean
+    DerivedCopyRegistry derivedCopyRegistry() {
+        return new DerivedCopyRegistry();
+    }
+
+    @Bean
+    LegalHolds legalHolds(JdbcDisposalStore store) {
+        return new LegalHolds(store, Clock.systemUTC());
+    }
+
+    @Bean
+    TenantDeletionService tenantDeletionService(JdbcDisposalStore store) {
+        return new TenantDeletionService(store, Clock.systemUTC());
+    }
+
 }

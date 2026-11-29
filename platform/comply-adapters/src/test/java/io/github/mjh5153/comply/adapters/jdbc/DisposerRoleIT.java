@@ -76,6 +76,13 @@ class DisposerRoleIT {
 
         assertThat(actual).isEqualTo(expected);
         assertThat(tenantColumnUpdates).containsExactly("status");
+
+        // Added in Task 7: the deletion report counts audit events, so the disposer may read this one column only.
+        List<String> auditColumnReads = DB.admin().sql("""
+                select column_name from information_schema.column_privileges
+                where grantee = 'data_disposer' and table_schema = 'comply' and table_name = 'tenant_audit_event'
+                  and privilege_type = 'SELECT'""").query(String.class).list();
+        assertThat(auditColumnReads).containsExactly("tenant_id");
     }
 
     @Test

@@ -288,4 +288,6 @@ GRANT SELECT ON comply.agent_run TO data_disposer;
 GRANT SELECT, INSERT, UPDATE ON comply.legal_hold, comply.tenant_deletion TO data_disposer;
 GRANT SELECT, INSERT ON comply.disposition_tombstone TO data_disposer;
 GRANT INSERT ON comply.tenant_audit_event TO data_disposer;
+-- The deletion report counts the retained audit events (DATA-15): the tenant id column only, under the tenant policy.
+GRANT SELECT (tenant_id) ON comply.tenant_audit_event TO data_disposer;
 GRANT SELECT ON comply.legal_hold, comply.tenant_deletion TO api_rw;

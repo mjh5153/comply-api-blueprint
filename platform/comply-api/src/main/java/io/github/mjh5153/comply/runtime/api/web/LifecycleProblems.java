@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Maps lifecycle error codes to problem responses: fixed titles, never a cause or a record (OBS-03, DATA-32). */
-@RestControllerAdvice(assignableTypes = {DispositionController.class})
+// The whole web package: TENANT_NOT_ACTIVE is raised by an interceptor in front of every tenant controller.
+@RestControllerAdvice(basePackageClasses = DispositionController.class)
 @Implements({"DEC-DISPOSER-ROLE", "OBS-03", "DATA-32"})
 public final class LifecycleProblems {
     @ExceptionHandler(LifecycleException.class)

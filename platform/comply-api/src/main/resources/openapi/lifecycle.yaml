@@ -1,0 +1,145 @@
+# implements: INV-14, DATA-15, DATA-26, DATA-14, DEC-DISPOSER-ROLE
+openapi: 3.1.0
+info:
+  title: Comply legal holds, tenant deletion and retention
+  version: "1"
+paths:
+  /v1/admin/tenants/{tenantId}/holds:
+    post:
+      operationId: placeLegalHold
+      parameters: [{$ref: '#/components/parameters/tenantId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PlaceHoldRequest'}}}
+      responses:
+        "201":
+          description: The hold is active
+          headers: {Location: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/tenants/{tenantId}/holds/{holdId}/release:
+    post:
+      operationId: releaseLegalHold
+      parameters: [{$ref: '#/components/parameters/tenantId'}, {$ref: '#/components/parameters/holdId'}]
+      responses:
+        "200": {description: The released hold; releasing again returns it unchanged, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/tenants/{tenantId}/deletion:
+    post:
+      operationId: requestTenantDeletion
+      parameters: [{$ref: '#/components/parameters/tenantId'}]
+      responses:
+        "200": {description: Deletion was already requested; the current report, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionReport'}}}}
+        "202": {description: Deletion requested; the purge runs with the retention run, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionReport'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: getTenantDeletion
+      parameters: [{$ref: '#/components/parameters/tenantId'}]
+      responses:
+        "200": {description: The deletion report, content: {application/json: {schema: {$ref: '#/components/schemas/DeletionReport'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /internal/disposition/run:
+    post:
+      operationId: runRetention
+      responses:
+        "200": {description: Counts per policy and outcome, content: {application/json: {schema: {$ref: '#/components/schemas/RunSummary'}}}}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "500": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+components:
+  parameters:
+    tenantId:
+      name: tenantId
+      in: path
+      required: true
+      schema: {type: string}
+    holdId:
+      name: holdId
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Problem:
+      description: RFC 9457 problem. 403 is NOT_OPERATOR on the admin and run endpoints. 409 is LEGAL_HOLD. 503 is DISPOSER_NOT_CONFIGURED. 500 is RETENTION_FAILED.
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, pattern: '^urn:comply:problem:[a-z-]+$'}
+        title: {type: string}
+        status: {type: integer}
+        code:
+          enum: [NOT_OPERATOR, INVALID_REQUEST, TENANT_NOT_FOUND, HOLD_NOT_FOUND, DELETION_NOT_FOUND, LEGAL_HOLD,
+                 TENANT_NOT_ACTIVE, DISPOSER_NOT_CONFIGURED, RETENTION_FAILED]
+    PlaceHoldRequest:
+      type: object
+      additionalProperties: false
+      required: [reasonCode]
+      properties:
+        reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+    Hold:
+      type: object
+      additionalProperties: false
+      required: [holdId, tenantId, reasonCode, placedAt]
+      properties:
+        holdId: {type: string, format: uuid}
+        tenantId: {type: string}
+        reasonCode: {type: string}
+        placedAt: {type: string, format: date-time}
+        releasedAt: {type: string, format: date-time}
+    DeletionReport:
+      type: object
+      additionalProperties: false
+      required: [tenantId, state, requestedAt, purgedAt, completedAt, backupsExpireAt, steps]
+      properties:
+        tenantId: {type: string}
+        state: {enum: [REQUESTED, PURGED, COMPLETE]}
+        requestedAt: {type: string, format: date-time}
+        purgedAt: {type: [string, "null"], format: date-time}
+        completedAt: {type: [string, "null"], format: date-time}
+        backupsExpireAt: {type: [string, "null"], format: date-time}
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [step, outcome, count, note]
+            properties:
+              step: {type: string}
+              outcome: {enum: [DONE, RETAINED, NOT_APPLICABLE, NOT_TENANT_DATA]}
+              count: {type: integer, minimum: 0}
+              note: {type: [string, "null"]}
+    RunSummary:
+      type: object
+      additionalProperties: false
+      required: [startedAt, records, tenantsVisited, tenantsHeld, deletionsAdvanced]
+      properties:
+        startedAt: {type: string, format: date-time}
+        records:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {type: integer, minimum: 0}
+        tenantsVisited: {type: integer, minimum: 0}
+        tenantsHeld: {type: integer, minimum: 0}
+        deletionsAdvanced: {type: integer, minimum: 0}

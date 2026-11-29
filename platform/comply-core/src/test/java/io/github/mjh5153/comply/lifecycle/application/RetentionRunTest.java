@@ -81,6 +81,11 @@ class RetentionRunTest {
         }
 
         @Override
+        public Optional<LegalHold> hold(UUID holdId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public long deleteExpiredOutbox(Instant cutoff) {
             step("deleteExpiredOutbox");
             cutoffs.put("outbox", cutoff);
@@ -211,6 +216,11 @@ class RetentionRunTest {
         @Override
         public List<UUID> tenantIds() {
             return new ArrayList<>(tenants.keySet());
+        }
+
+        @Override
+        public List<UUID> tenantIdsWithDeletionRequested() {
+            return List.of();
         }
 
         @Override

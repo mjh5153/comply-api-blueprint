@@ -339,6 +339,11 @@ class RetentionRunIT {
             }
 
             @Override
+            public List<UUID> tenantIdsWithDeletionRequested() {
+                return store.tenantIdsWithDeletionRequested();
+            }
+
+            @Override
             public <T> T withTenantLock(UUID tenantId, Function<TenantDisposal, T> work) {
                 return store.withTenantLock(tenantId, tenant -> {
                     T result = work.apply(tenant);

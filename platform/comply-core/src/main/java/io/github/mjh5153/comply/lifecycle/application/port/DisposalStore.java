@@ -15,6 +15,9 @@ public interface DisposalStore {
     /** Every tenant id, read before any tenant lock is taken. */
     List<UUID> tenantIds();
 
+    /** Ids of the tenants whose status is DELETION_REQUESTED, read before any tenant lock is taken (DATA-15). */
+    List<UUID> tenantIdsWithDeletionRequested();
+
     /** Runs {@code work} in one transaction bound to the tenant, holding the tenant row lock. */
     <T> T withTenantLock(UUID tenantId, Function<TenantDisposal, T> work);
 

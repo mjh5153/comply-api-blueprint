@@ -1,10 +1,20 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.lifecycle.application.port.DisposalStore;
 import io.github.mjh5153.comply.lifecycle.application.port.TenantDisposal;
 import io.github.mjh5153.comply.lifecycle.domain.DisposalStep;
+import io.github.mjh5153.comply.lifecycle.domain.DeletionState;
+import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicyId;
 import io.github.mjh5153.comply.lifecycle.domain.LegalHold;
+import io.github.mjh5153.comply.lifecycle.domain.LifecycleError;
+import io.github.mjh5153.comply.lifecycle.domain.LifecycleException;
+import io.github.mjh5153.comply.lifecycle.domain.StepOutcome;
+import io.github.mjh5153.comply.lifecycle.domain.StepRecord;
 import io.github.mjh5153.comply.lifecycle.domain.TenantDeletion;
 import io.github.mjh5153.comply.lifecycle.domain.TombstoneTarget;
 import io.github.mjh5153.comply.tenancy.domain.TenantStatus;
@@ -12,6 +22,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Implements({"DEC-DISPOSER-ROLE", "DATA-14", "DATA-28", "DATA-29"})
 public final class JdbcDisposalStore implements DisposalStore {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String TERMINAL = "('COMPLETED', 'CANCELLED', 'FAILED_PERMANENT', 'EXPIRED')";
 
     private final DisposerPool pool;
@@ -61,6 +73,12 @@ public final class JdbcDisposalStore implements DisposalStore {
     }
 
     @Override
+    public List<UUID> tenantIdsWithDeletionRequested() {
+        return handles().jdbc().sql("select tenant_id from comply.tenant where status = 'DELETION_REQUESTED'"
+                + " order by tenant_id").query(UUID.class).list();
+    }
+
+    @Override
     public <T> T withTenantLock(UUID tenantId, Function<TenantDisposal, T> work) {
         Handles h = handles();
         return h.tx().execute(status -> {
@@ -68,7 +86,7 @@ public final class JdbcDisposalStore implements DisposalStore {
                     .query(String.class).single();
             String tenantStatus = h.jdbc().sql("select status from comply.tenant where tenant_id = :t for no key update")
                     .param("t", tenantId).query(String.class).optional()
-                    .orElseThrow(() -> new IllegalStateException("tenant not found"));
+                    .orElseThrow(() -> new LifecycleException(LifecycleError.TENANT_NOT_FOUND));
             return work.apply(new Disposal(h.jdbc(), tenantId, TenantStatus.valueOf(tenantStatus)));
         });
     }
@@ -116,16 +134,28 @@ public final class JdbcDisposalStore implements DisposalStore {
             return status;
         }
 
+        private static LegalHold hold(java.sql.ResultSet rs) throws java.sql.SQLException {
+            OffsetDateTime released = rs.getObject("released_at", OffsetDateTime.class);
+            return new LegalHold(rs.getObject("hold_id", UUID.class), rs.getString("reason_code"),
+                    rs.getObject("placed_at", OffsetDateTime.class).toInstant(), rs.getString("placed_by"),
+                    Optional.ofNullable(released).map(OffsetDateTime::toInstant),
+                    Optional.ofNullable(rs.getString("released_by")));
+        }
+
         @Override
         public Optional<LegalHold> activeHold() {
             return jdbc.sql("""
-                    select hold_id, reason_code, placed_at, placed_by from comply.legal_hold
+                    select hold_id, reason_code, placed_at, placed_by, released_at, released_by from comply.legal_hold
                     where tenant_id = :t and released_at is null order by placed_at limit 1""")
-                    .param("t", tenant)
-                    .query((rs, n) -> new LegalHold(rs.getObject("hold_id", UUID.class), rs.getString("reason_code"),
-                            rs.getObject("placed_at", OffsetDateTime.class).toInstant(), rs.getString("placed_by"),
-                            Optional.empty(), Optional.empty()))
-                    .optional();
+                    .param("t", tenant).query((rs, n) -> hold(rs)).optional();
+        }
+
+        @Override
+        public Optional<LegalHold> hold(UUID holdId) {
+            return jdbc.sql("""
+                    select hold_id, reason_code, placed_at, placed_by, released_at, released_by from comply.legal_hold
+                    where tenant_id = :t and hold_id = :h""")
+                    .param("t", tenant).param("h", holdId).query((rs, n) -> hold(rs)).optional();
         }
 
         @Override
@@ -251,41 +281,133 @@ public final class JdbcDisposalStore implements DisposalStore {
                     .param("version", attributes.get("targetVersion")).param("at", at(at)).update();
         }
 
-        // The tenant deletion methods belong to the next task.
-
         @Override
         public Optional<TenantDeletion> deletion() {
-            throw new UnsupportedOperationException();
+            return jdbc.sql("""
+                    select state, requested_at, requested_by, purged_at, completed_at, backups_expire_at,
+                           report::text as report
+                    from comply.tenant_deletion where tenant_id = :t""")
+                    .param("t", tenant).query((rs, n) -> new TenantDeletion(
+                            DeletionState.valueOf(rs.getString("state")),
+                            rs.getObject("requested_at", OffsetDateTime.class).toInstant(), rs.getString("requested_by"),
+                            instant(rs, "purged_at"), instant(rs, "completed_at"), instant(rs, "backups_expire_at"),
+                            steps(rs.getString("report")))).optional();
+        }
+
+        private static Optional<Instant> instant(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
+            return Optional.ofNullable(rs.getObject(column, OffsetDateTime.class)).map(OffsetDateTime::toInstant);
+        }
+
+        private static List<StepRecord> steps(String report) {
+            try {
+                List<StepRecord> steps = new ArrayList<>();
+                for (JsonNode n : JSON.readTree(report).path("steps")) {
+                    steps.add(new StepRecord(
+                            DisposalStep.valueOf(n.path("step").asText().toUpperCase(java.util.Locale.ROOT)),
+                            StepOutcome.valueOf(n.path("outcome").asText()), n.path("count").asLong(),
+                            n.path("note").asText("")));
+                }
+                return steps;
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("the deletion report is not readable", e);
+            }
+        }
+
+        private static String report(TenantDeletion deletion) {
+            ObjectNode root = JSON.createObjectNode();
+            ArrayNode array = root.putArray("steps");
+            for (StepRecord r : deletion.steps()) {
+                ObjectNode n = array.addObject();
+                n.put("step", r.step().reportName());
+                n.put("outcome", r.outcome().name());
+                n.put("count", r.count());
+                n.put("note", r.note());
+            }
+            return root.toString();
         }
 
         @Override
-        public void saveDeletion(TenantDeletion deletion) {
-            throw new UnsupportedOperationException();
+        public void saveDeletion(TenantDeletion d) {
+            jdbc.sql("""
+                    insert into comply.tenant_deletion (tenant_id, state, requested_at, requested_by, purged_at,
+                        completed_at, backups_expire_at, report)
+                    values (:t, :state, :requestedAt, :requestedBy, :purgedAt, :completedAt, :expires,
+                        cast(:report as jsonb))
+                    on conflict (tenant_id) do update set state = excluded.state, purged_at = excluded.purged_at,
+                        completed_at = excluded.completed_at, backups_expire_at = excluded.backups_expire_at,
+                        report = excluded.report""")
+                    .param("t", tenant).param("state", d.state().name()).param("requestedAt", at(d.requestedAt()))
+                    .param("requestedBy", d.requestedBy())
+                    .param("purgedAt", d.purgedAt().map(JdbcDisposalStore::at).orElse(null))
+                    .param("completedAt", d.completedAt().map(JdbcDisposalStore::at).orElse(null))
+                    .param("expires", d.backupsExpireAt().map(JdbcDisposalStore::at).orElse(null))
+                    .param("report", report(d)).update();
+        }
+
+        private long delete(String table) {
+            return jdbc.sql("delete from comply." + table + " where tenant_id = :t").param("t", tenant).update();
+        }
+
+        /** Ids only (DATA-28): one tombstone per record about to go, for the whole tenant. */
+        private void tombstoneAll(String dataClass, String table, String idColumn) {
+            jdbc.sql("insert into comply.disposition_tombstone (tenant_id, tombstone_id, data_class, record_ref,"
+                    + " policy_id, reason, disposed_at, actor_ref)"
+                    + " select :t, gen_random_uuid(), :class, " + idColumn + ", :policy, 'TENANT_DELETION', now(),"
+                    + " (select requested_by from comply.tenant_deletion where tenant_id = :t)"
+                    + " from comply." + table + " where tenant_id = :t"
+                    + " on conflict (tenant_id, data_class, record_ref) do nothing")
+                    .param("t", tenant).param("class", dataClass)
+                    .param("policy", DispositionPolicyId.POL_TENANT_RESULT.id()).update();
         }
 
         @Override
         public long purge(DisposalStep step) {
-            throw new UnsupportedOperationException();
+            switch (step) {
+                case RESULTS:
+                    return delete("applicability_result") + delete("scan_result");
+                case EXPLANATIONS:
+                    return delete("scan_explanation");
+                case SCANS:
+                    tombstoneAll("scan", "scan", "scan_id");
+                    return delete("outbox_event") + delete("scan_idempotency_key") + delete("scan");
+                case CONTEXT_AND_SCOPE:
+                    tombstoneAll("assessment_scope_version", "assessment_scope_version", "scope_version_id");
+                    tombstoneAll("operating_context_version", "operating_context_version", "context_version_id");
+                    return delete("scope_item") + delete("scope_regulation") + delete("assessment_scope_version")
+                            + delete("fact_assertion") + delete("operating_context_version");
+                case USAGE:
+                    return delete("tenant_model_usage");
+                default:
+                    throw new IllegalArgumentException("step " + step + " is not a purge of rows");
+            }
         }
 
         @Override
         public long auditEventCount() {
-            throw new UnsupportedOperationException();
+            return jdbc.sql("select count(*) from comply.tenant_audit_event where tenant_id = :t")
+                    .param("t", tenant).query(Long.class).single();
         }
 
         @Override
         public void insertHold(LegalHold hold) {
-            throw new UnsupportedOperationException();
+            jdbc.sql("""
+                    insert into comply.legal_hold (tenant_id, hold_id, reason_code, placed_at, placed_by)
+                    values (:t, :h, :reason, :at, :by)""")
+                    .param("t", tenant).param("h", hold.holdId()).param("reason", hold.reasonCode())
+                    .param("at", at(hold.placedAt())).param("by", hold.placedBy()).update();
         }
 
         @Override
         public void releaseHold(UUID holdId, Instant at, String actorRef) {
-            throw new UnsupportedOperationException();
+            exactlyOne(jdbc.sql("update comply.legal_hold set released_at = :at, released_by = :by"
+                    + " where tenant_id = :t and hold_id = :h and released_at is null")
+                    .param("t", tenant).param("h", holdId).param("at", at(at)).param("by", actorRef).update());
         }
 
         @Override
         public void markDeletionRequested() {
-            throw new UnsupportedOperationException();
+            exactlyOne(jdbc.sql("update comply.tenant set status = 'DELETION_REQUESTED' where tenant_id = :t")
+                    .param("t", tenant).update());
         }
     }
 }
