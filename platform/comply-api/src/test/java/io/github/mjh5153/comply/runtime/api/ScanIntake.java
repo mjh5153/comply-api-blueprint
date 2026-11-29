@@ -48,6 +48,28 @@ final class ScanIntake {
         }
     }
 
+    /**
+     * Accepts a second, distinct scan: a context with one fewer fact and a scope on it, so it is not the scan
+     * {@link #accept()} already made (equal inputs are deduplicated to that scan).
+     */
+    String acceptAnother() {
+        String observedAt = ContextScopeApiIT.observed();
+        String otherContext = created(ContextScopeApiIT.CONTEXTS, "{\"assertions\":["
+                + ContextScopeApiIT.assertion("hipaa.covered_entity", "{\"state\":\"KNOWN\",\"value\":true}", observedAt)
+                + "]}", "contextVersionId");
+        String otherScope = created(ContextScopeApiIT.SCOPES, "{\"contextVersionId\":\"" + otherContext
+                + "\",\"regulations\":{\"include\":[\"hipaa\"]},\"items\":[]}", "scopeVersionId");
+        ResponseEntity<String> response = send(HttpMethod.POST, "/v1/scans", token,
+                "{\"contextVersionId\":\"" + otherContext + "\",\"scopeVersionId\":\"" + otherScope + "\"}",
+                "key-" + UUID.randomUUID());
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(202);
+        try {
+            return ContextScopeApiIT.tree(response).path("scanId").asText();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private String created(String path, String json, String member) {
         ResponseEntity<String> response = send(HttpMethod.POST, path, token, json, null);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);

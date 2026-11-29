@@ -103,6 +103,29 @@ paths:
         "401": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "409": {$ref: '#/components/responses/Problem'}
+  /v1/scans/{scanId}/explanation:
+    post:
+      operationId: explainScan
+      description: Writes a plain-language explanation of a completed scan's result, or returns the stored one. On demand only; it never changes the result.
+      parameters: [{$ref: '#/components/parameters/scanId'}]
+      responses:
+        "200": {description: The stored explanation, content: {application/json: {schema: {$ref: '#/components/schemas/ExplanationResponse'}}}}
+        "201": {description: The explanation was written, content: {application/json: {schema: {$ref: '#/components/schemas/ExplanationResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "422": {$ref: '#/components/responses/Problem'}
+        "429": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+    get:
+      operationId: getScanExplanation
+      parameters: [{$ref: '#/components/parameters/scanId'}]
+      responses:
+        "200": {description: The latest stored explanation, content: {application/json: {schema: {$ref: '#/components/schemas/ExplanationResponse'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
   /v1/scans/{scanId}/cancel:
     post:
       operationId: cancelScan
@@ -171,7 +194,32 @@ components:
           enum: [TENANT_ID_NOT_ALLOWED, IDEMPOTENCY_KEY_REQUIRED, INVALID_REQUEST, CONTEXT_NOT_FOUND,
                  SCOPE_NOT_FOUND, SCAN_NOT_FOUND, SCOPE_CONTEXT_MISMATCH, FACT_UNDEFINED, FACT_NOT_REQUIRED,
                  FACT_VALUE_INVALID, NO_PUBLISHED_RULESET, IDEMPOTENCY_KEY_REUSED, ADMISSION_LIMIT,
-                 RESULT_NOT_READY, SCAN_TERMINAL, NOT_OPERATOR, RELAY_NOT_CONFIGURED]
+                 RESULT_NOT_READY, SCAN_TERMINAL, NOT_OPERATOR, RELAY_NOT_CONFIGURED, NOT_FOUND,
+                 SCAN_NOT_COMPLETED, EXPLANATION_IN_PROGRESS, EXPLANATION_CONCURRENCY_LIMITED,
+                 EXPLANATION_RATE_LIMITED, EXPLANATION_TOO_LARGE, EXPLANATION_BUDGET_EXCEEDED,
+                 EXPLANATION_REJECTED, EXPLANATION_NOT_FOUND, MODEL_UNAVAILABLE]
+        finding: {type: string}
+    ExplanationResponse:
+      type: object
+      additionalProperties: false
+      required: [scanId, promptVersion, modelId, resultHash, evidenceHash, items, createdAt]
+      properties:
+        scanId: {type: string, format: uuid}
+        promptVersion: {type: string}
+        modelId: {type: string}
+        resultHash: {type: string}
+        evidenceHash: {type: string}
+        createdAt: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [ruleId, summary, citedLocators]
+            properties:
+              ruleId: {type: string}
+              summary: {type: string}
+              citedLocators: {type: array, items: {type: string}}
     ReplayResponse:
       type: object
       additionalProperties: false

@@ -386,6 +386,9 @@ class ArchitectureTest {
         noClasses().that(DescribedPredicate.not(inWorkflow))
                 .and().resideOutsideOfPackages(ROOT + ".adapters.vertex..", ROOT + ".inference.application.port..")
                 .and().doNotHaveFullyQualifiedName(ROOT + ".runtime.api.config.AiConfiguration")
+                // The explanation use case makes a tool-less, credential-less model call (human ruling 2026-11-29).
+                .and().doNotHaveFullyQualifiedName(ROOT + ".explanation.application.ExplainScan")
+                .and().doNotHaveFullyQualifiedName(ROOT + ".runtime.api.config.ExplanationConfiguration")
                 .should().dependOnClassesThat()
                 .haveFullyQualifiedName(ROOT + ".inference.application.port.ModelGateway")
                 .check(classes);

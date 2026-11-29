@@ -76,6 +76,16 @@ comply:
   ai:
     proposals:
       enabled: ${COMPLY_AI_PROPOSALS_ENABLED:false}
+    explanations:
+      enabled: ${COMPLY_EXPLANATIONS_ENABLED:false}
+      prompt-version: explanation.v1
+      limits:
+        max-in-flight: ${COMPLY_EXPLANATIONS_MAX_IN_FLIGHT:}
+        per-minute: ${COMPLY_EXPLANATIONS_PER_MINUTE:}
+        max-input-tokens: ${COMPLY_EXPLANATIONS_MAX_INPUT_TOKENS:}
+        max-output-tokens: ${COMPLY_EXPLANATIONS_MAX_OUTPUT_TOKENS:}
+        monthly-tokens: ${COMPLY_EXPLANATIONS_MONTHLY_TOKENS:}
+        monthly-cost-micros: ${COMPLY_EXPLANATIONS_MONTHLY_COST_MICROS:}
     vertex:
       project: ${COMPLY_AI_VERTEX_PROJECT:}
       location: ${COMPLY_AI_VERTEX_LOCATION:}

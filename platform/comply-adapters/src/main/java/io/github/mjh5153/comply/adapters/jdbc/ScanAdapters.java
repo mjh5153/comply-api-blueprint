@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.explanation.application.port.ExplanationCodec;
 import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
 import java.time.Clock;
 import java.util.Optional;
@@ -37,6 +38,11 @@ public class ScanAdapters {
 
     public static JdbcScanResultRepository scanResultRepository(DataSource dataSource) {
         return new JdbcScanResultRepository(scoped(dataSource), dataSource);
+    }
+
+    /** The explanation rows and usage of the current tenant, on the API pool. */
+    public static JdbcExplanationStore explanationStore(DataSource dataSource, ExplanationCodec codec) {
+        return new JdbcExplanationStore(scoped(dataSource), dataSource, codec);
     }
 
     /** The relay pool is empty when the relay role is not configured; the drain then fails closed. */
