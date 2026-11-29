@@ -20,6 +20,7 @@ import io.github.mjh5153.comply.scan.application.port.ScanRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
@@ -60,11 +61,11 @@ class WorkerConfiguration {
         return new ScanCommandAuthenticator();
     }
 
-    /** The log-only telemetry; the observability task replaces it with the metered one. */
+    /** The metered telemetry (OBS-11, OBS-13), with the scan.failed log event kept. */
     @Bean
     @ConditionalOnMissingBean(ScanTelemetry.class)
-    ScanTelemetry scanTelemetry() {
-        return new WorkerScanTelemetry();
+    ScanTelemetry scanTelemetry(MeterRegistry registry) {
+        return new MicrometerWorkerTelemetry(registry, new WorkerScanTelemetry());
     }
 
     @Bean

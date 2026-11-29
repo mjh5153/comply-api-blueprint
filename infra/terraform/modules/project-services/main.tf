@@ -1,4 +1,4 @@
-# implements: GCP-10
+# implements: GCP-10, GCP-03
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -19,6 +19,7 @@ locals {
     "iamcredentials.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "pubsub.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com",
     "servicenetworking.googleapis.com",

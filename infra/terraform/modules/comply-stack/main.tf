@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -59,6 +59,24 @@ variable "notification_channels" {
   default = []
 }
 
+variable "dlq_alert_threshold" {
+  type        = number
+  default     = 0
+  description = "Dead-lettered scan commands above which the alert fires (any dead letter, held for five minutes)"
+}
+
+variable "unacked_age_alert_seconds" {
+  type        = number
+  default     = 600
+  description = "Age in seconds of the oldest unacknowledged scan command above which the alert fires"
+}
+
+variable "outbox_age_alert_seconds" {
+  type        = number
+  default     = 120
+  description = "Age in seconds of the oldest unpublished outbox event above which the alert fires"
+}
+
 module "services" {
   source     = "../project-services"
   project_id = var.project_id
@@ -93,6 +111,7 @@ module "secrets" {
   accessors = {
     "comply-db-api-credential"       = ["api"]
     "comply-db-migrator-credential"  = ["api"]
+    "comply-db-relay-credential"     = ["api"]
     "comply-db-worker-credential"    = ["scan"]
     "comply-db-ingestion-credential" = ["ingestion"]
     "comply-tenant-ref-key"          = ["api"]
@@ -120,8 +139,9 @@ module "cloudsql" {
   depends_on                  = [module.network]
 }
 
-# Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and this baseline binds no invoker
-# role (no allUsers), so callers need roles/run.invoker granted at deploy time. The app authenticates tenants itself.
+# Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and binds no invoker role to allUsers.
+# The only invoker grant is the scheduler identity's, for the outbox drain (google_cloud_run_v2_service_iam_member
+# below); other callers need roles/run.invoker granted at deploy time. The app authenticates tenants itself.
 # Actuator (health, info, prometheus) listens on the internal management port (COMPLY_MANAGEMENT_PORT, default 8081),
 # which Cloud Run does not route; the startup and liveness probes use /readyz and /livez on the serving port.
 module "api" {
@@ -139,6 +159,10 @@ module "api" {
     COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_DB_USER         = "comply_api"
     COMPLY_MIGRATOR_USER   = "comply_migrator"
+    # The outbox relay's own small pool logs in as comply_relay (REL-09); its password is a secret reference below.
+    COMPLY_RELAY_DB_URL      = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
+    COMPLY_RELAY_DB_USERNAME = "comply_relay"
+    COMPLY_PUBSUB_PROJECT    = var.project_id
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
@@ -148,10 +172,12 @@ module "api" {
     COMPLY_DB_PASSWORD       = module.secrets.ids["comply-db-api-credential"]
     COMPLY_MIGRATOR_PASSWORD = module.secrets.ids["comply-db-migrator-credential"]
     COMPLY_TENANT_REF_KEY    = module.secrets.ids["comply-tenant-ref-key"]
+    COMPLY_RELAY_DB_PASSWORD = module.secrets.ids["comply-db-relay-credential"]
   }
 }
 
-# Worker: INGRESS_TRAFFIC_INTERNAL_ONLY, and no invoker IAM binding is created here either.
+# Worker: INGRESS_TRAFFIC_INTERNAL_ONLY. The only invoker grant is the scan identity's, which Pub/Sub's push
+# subscription presents as an OIDC token (module.pubsub below).
 module "scan_worker" {
   source                = "../cloudrun-service"
   project_id            = var.project_id
@@ -208,6 +234,124 @@ module "ingestion_schedule" {
   job_name              = module.ingestion_job.name
   service_account_email = module.iam.emails["scheduler"]
   depends_on            = [module.services]
+}
+
+module "pubsub" {
+  source                          = "../pubsub"
+  project_id                      = var.project_id
+  push_endpoint                   = "${module.scan_worker.uri}/internal/pubsub/scan-commands"
+  push_service_account_email      = module.iam.emails["scan"]
+  publisher_service_account_email = module.iam.emails["api"]
+  depends_on                      = [module.services]
+}
+
+# The push subscription calls the worker as the scan identity.
+resource "google_cloud_run_v2_service_iam_member" "scan_invokes_worker" {
+  project  = var.project_id
+  location = var.region
+  name     = module.scan_worker.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${module.iam.emails["scan"]}"
+}
+
+# The outbox drain (DEC-RELAY): once a minute the scheduler asks the API to publish any outbox event the fast path
+# missed. The call carries an OIDC token of the scheduler identity, which may invoke the API service and nothing else.
+resource "google_cloud_scheduler_job" "outbox_drain" {
+  project   = var.project_id
+  region    = var.region
+  name      = "comply-outbox-drain"
+  schedule  = "* * * * *"
+  time_zone = "Etc/UTC"
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${module.api.uri}/internal/outbox/drain"
+
+    oidc_token {
+      service_account_email = module.iam.emails["scheduler"]
+      audience              = module.api.uri
+    }
+  }
+
+  depends_on = [module.services]
+}
+
+resource "google_cloud_run_v2_service_iam_member" "scheduler_invokes_api" {
+  project  = var.project_id
+  location = var.region
+  name     = module.api.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${module.iam.emails["scheduler"]}"
+}
+
+# Scan command alerts (OBS-12, OBS-19). The same notification channels as the platform alerts.
+resource "google_monitoring_alert_policy" "scan_command_dead_letters" {
+  project               = var.project_id
+  display_name          = "comply: scan command dead letters"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "dead-lettered scan commands"
+    condition_threshold {
+      filter          = "resource.type = \"pubsub_subscription\" AND resource.labels.subscription_id = \"${module.pubsub.subscription_id}\" AND metric.type = \"pubsub.googleapis.com/subscription/dead_letter_message_count\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.dlq_alert_threshold
+      duration        = "300s"
+      aggregations {
+        alignment_period   = "60s"
+        per_series_aligner = "ALIGN_MAX"
+      }
+    }
+  }
+  depends_on = [module.services]
+}
+
+resource "google_monitoring_alert_policy" "scan_command_oldest_unacked" {
+  project               = var.project_id
+  display_name          = "comply: scan command oldest unacked age"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "oldest unacknowledged scan command"
+    condition_threshold {
+      filter          = "resource.type = \"pubsub_subscription\" AND resource.labels.subscription_id = \"${module.pubsub.subscription_id}\" AND metric.type = \"pubsub.googleapis.com/subscription/oldest_unacked_message_age\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.unacked_age_alert_seconds
+      duration        = "300s"
+      aggregations {
+        alignment_period   = "60s"
+        per_series_aligner = "ALIGN_MAX"
+      }
+    }
+  }
+  depends_on = [module.services]
+}
+
+# The API exports comply.outbox.oldest_unpublished_age (seconds) through the OTLP pipeline, so it appears as a custom
+# metric under workload.googleapis.com.
+resource "google_monitoring_alert_policy" "outbox_oldest_unpublished" {
+  project               = var.project_id
+  display_name          = "comply: outbox oldest unpublished age"
+  combiner              = "OR"
+  notification_channels = var.notification_channels
+  conditions {
+    display_name = "oldest unpublished outbox event"
+    condition_threshold {
+      filter          = "metric.type = \"workload.googleapis.com/comply.outbox.oldest_unpublished_age\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.outbox_age_alert_seconds
+      duration        = "120s"
+      aggregations {
+        alignment_period   = "60s"
+        per_series_aligner = "ALIGN_MAX"
+      }
+    }
+  }
+  depends_on = [module.services]
 }
 
 module "monitoring" {

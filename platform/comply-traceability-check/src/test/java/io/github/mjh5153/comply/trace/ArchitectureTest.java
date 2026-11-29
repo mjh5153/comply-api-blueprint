@@ -401,6 +401,16 @@ class ArchitectureTest {
                 .check(classes);
     }
 
+    /** SEC-05: scan context and scope live only in Cloud SQL under RLS; nothing on the scan path reaches the bucket. */
+    @Test
+    @Tag("SEC-05")
+    void SEC05_scanContextAndScopeNeverReachTheObjectStore() {
+        noClasses().that().resideInAnyPackage(ROOT + ".scan..", ROOT + ".rules..", ROOT + ".runtime.worker..")
+                .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".adapters.store..",
+                        "com.google.cloud.storage..")
+                .check(classes);
+    }
+
     private static List<String> parameterNames(List<JavaClass> types) {
         return types.stream().map(JavaClass::getName).toList();
     }

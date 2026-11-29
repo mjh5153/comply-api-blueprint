@@ -5,22 +5,51 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.shared.domain.TenantId;
+import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The scan path's log events on the API side. Only codes, counts and the tenant's keyed reference are logged; the
- * exception is named by its simple class name and never attached (OBS-03). Metrics are added in the observability task.
+ * exception is named by its simple class name and never attached (OBS-03). The four metric calls are forwarded to the
+ * metrics telemetry given at construction, so one bean serves both; with none given they do nothing.
  */
 @Implements({"OBS-03", "DEC-RELAY", "SCAN-12"})
 public final class LoggingScanTelemetry implements ScanTelemetry {
     private static final Logger LOG = LoggerFactory.getLogger(LoggingScanTelemetry.class);
 
     private final TenantRefHasher hasher;
+    private final ScanTelemetry metrics;
 
     public LoggingScanTelemetry(TenantRefHasher hasher) {
+        this(hasher, new ScanTelemetry() {
+        });
+    }
+
+    public LoggingScanTelemetry(TenantRefHasher hasher, ScanTelemetry metrics) {
         this.hasher = hasher;
+        this.metrics = metrics;
+    }
+
+    @Override
+    public void request(String outcome, String reason) {
+        metrics.request(outcome, reason);
+    }
+
+    @Override
+    public void admitted(int tenantActive, int globalActive) {
+        metrics.admitted(tenantActive, globalActive);
+    }
+
+    @Override
+    public void published(String kind, boolean ok) {
+        metrics.published(kind, ok);
+    }
+
+    @Override
+    public void oldestUnpublished(Duration age) {
+        metrics.oldestUnpublished(age);
     }
 
     @Override

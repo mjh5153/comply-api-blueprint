@@ -25,7 +25,11 @@ import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.ScopeService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.mjh5153.comply.runtime.api.observability.MicrometerScanTelemetry;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import javax.sql.DataSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
@@ -66,8 +70,8 @@ public class ScanConfiguration {
     }
 
     @Bean
-    ScanTelemetry scanTelemetry(TenantRefHasher hasher) {
-        return new LoggingScanTelemetry(hasher);
+    ScanTelemetry scanTelemetry(TenantRefHasher hasher, MeterRegistry registry, DataSource dataSource) {
+        return new LoggingScanTelemetry(hasher, new MicrometerScanTelemetry(registry, JdbcClient.create(dataSource)));
     }
 
     /**

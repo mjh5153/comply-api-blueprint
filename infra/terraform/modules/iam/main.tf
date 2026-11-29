@@ -17,7 +17,8 @@ locals {
     scan      = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
     publisher = ["roles/logging.logWriter"]
     deploy    = ["roles/run.developer"]
-    # Holds no project role; its only grant is run.invoker on the ingestion job (modules/scheduler).
+    # Holds no project role; its only grants are run.invoker on the ingestion job (modules/scheduler) and on the API
+    # service, for the outbox drain (modules/comply-stack).
     scheduler = []
   }
   bindings = flatten([

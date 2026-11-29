@@ -71,6 +71,7 @@ class InfraPolicyTest {
         int apiInstances = intSetting(env, "api_max_instances");
         return apiInstances * poolSize("comply-api")
                 + apiInstances * publisherPoolSize()
+                + apiInstances * relayPoolSize()
                 + intSetting(env, "scan_worker_max_instances") * poolSize("comply-scan-worker")
                 + INGESTION_PARALLELISM * poolSize("comply-ingestion")
                 + FLYWAY_CONNECTIONS_PER_API_INSTANCE * apiInstances
@@ -100,6 +101,15 @@ class InfraPolicyTest {
                 .resolve("comply-api").resolve("src/main/resources/application.yaml"));
         Matcher m = Pattern.compile("(?m)^\\s*publisher-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
         assertThat(m.find()).as("comply-api publisher-pool-size").isTrue();
+        return Integer.parseInt(m.group(1));
+    }
+
+    /** The outbox relay's own pool (decision 14): every API instance may hold this many extra connections. */
+    static int relayPoolSize() throws IOException {
+        String yaml = Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-api").resolve("src/main/resources/application.yaml"));
+        Matcher m = Pattern.compile("(?m)^\\s*relay-pool-size:\\s*(\\d+)\\s*$").matcher(yaml);
+        assertThat(m.find()).as("comply-api relay-pool-size").isTrue();
         return Integer.parseInt(m.group(1));
     }
 
@@ -301,5 +311,125 @@ class InfraPolicyTest {
                 "jsonPayload.security=true", "EXTRACT(jsonPayload.source_id)");
         assertThat(rejected).containsPattern("(?m)^\\s*notification_channels\\s*=\\s*var\\.notification_channels\\s*$");
         assertThat(runner).contains("\"fetch_policy_rejected\"", "\"security\"", "\"source_id\"");
+    }
+
+    @Test
+    @Tag("GCP-03")
+    @Tag("GCP-04")
+    @Tag("REL-06")
+    void GCP03_GCP04_REL06_pubsubTopologyHasPushRetryAndDeadLetter() throws IOException {
+        String pubsub = module("pubsub");
+        String stack = module("comply-stack");
+        String topic = block(pubsub, "resource \"google_pubsub_topic\" \"commands\"");
+        String dlq = block(pubsub, "resource \"google_pubsub_topic\" \"dlq\"");
+        String worker = block(pubsub, "resource \"google_pubsub_subscription\" \"worker\"");
+        String dlqOps = block(pubsub, "resource \"google_pubsub_subscription\" \"dlq_ops\"");
+        String retry = block(worker, "retry_policy {");
+        String deadLetter = block(worker, "dead_letter_policy {");
+        String push = block(worker, "push_config {");
+
+        assertSetting(topic, "name", "\"comply-scan-commands\"");
+        assertSetting(dlq, "name", "\"comply-scan-commands-dlq\"");
+        assertSetting(worker, "name", "\"comply-scan-commands-worker\"");
+        assertSetting(worker, "ack_deadline_seconds", "60");
+        assertSetting(retry, "minimum_backoff", "\"10s\"");
+        assertSetting(retry, "maximum_backoff", "\"600s\"");
+        assertSetting(deadLetter, "max_delivery_attempts", "5");
+        assertSetting(deadLetter, "dead_letter_topic", "google_pubsub_topic.dlq.id");
+        assertSetting(push, "push_endpoint", "var.push_endpoint");
+        assertSetting(block(push, "oidc_token {"), "service_account_email", "var.push_service_account_email");
+        assertSetting(dlqOps, "name", "\"comply-scan-commands-dlq-ops\"");
+        assertSetting(dlqOps, "topic", "google_pubsub_topic.dlq.name");
+        assertThat(dlqOps).as("the operator subscription pulls").doesNotContain("push_config");
+
+        // The Pub/Sub service agent forwards to the DLQ and acknowledges on the main subscription.
+        assertThat(pubsub).contains("service-${data.google_project.this.number}@gcp-sa-pubsub.iam.gserviceaccount.com");
+        String agentPublishes = block(pubsub,
+                "resource \"google_pubsub_topic_iam_member\" \"agent_publishes_dlq\"");
+        assertSetting(agentPublishes, "role", "\"roles/pubsub.publisher\"");
+        assertSetting(agentPublishes, "topic", "google_pubsub_topic.dlq.name");
+        assertSetting(agentPublishes, "member", "local.pubsub_service_agent");
+        String agentSubscribes = block(pubsub,
+                "resource \"google_pubsub_subscription_iam_member\" \"agent_subscribes_worker\"");
+        assertSetting(agentSubscribes, "role", "\"roles/pubsub.subscriber\"");
+        assertSetting(agentSubscribes, "subscription", "google_pubsub_subscription.worker.name");
+        assertSetting(agentSubscribes, "member", "local.pubsub_service_agent");
+        String apiPublishes = block(pubsub,
+                "resource \"google_pubsub_topic_iam_member\" \"publisher_publishes_commands\"");
+        assertSetting(apiPublishes, "role", "\"roles/pubsub.publisher\"");
+        assertSetting(apiPublishes, "topic", "google_pubsub_topic.commands.name");
+        assertSetting(apiPublishes, "member", "\"serviceAccount:${var.publisher_service_account_email}\"");
+
+        // The stack instantiates the module with the worker's URL, the scan identity and the API identity.
+        String instance = block(stack, "module \"pubsub\"");
+        assertSetting(instance, "source", "\"../pubsub\"");
+        assertSetting(instance, "push_endpoint", "\"${module.scan_worker.uri}/internal/pubsub/scan-commands\"");
+        assertSetting(instance, "push_service_account_email", "module.iam.emails[\"scan\"]");
+        assertSetting(instance, "publisher_service_account_email", "module.iam.emails[\"api\"]");
+        assertThat(module("project-services")).contains("\"pubsub.googleapis.com\"");
+    }
+
+    @Test
+    @Tag("OBS-12")
+    @Tag("OBS-19")
+    void OBS12_OBS19_alertsCoverDlqUnackedAgeAndUnpublishedOutbox() throws IOException {
+        String stack = module("comply-stack");
+        List<String> names = List.of("comply: scan command dead letters", "comply: scan command oldest unacked age",
+                "comply: outbox oldest unpublished age");
+        List<String> metrics = List.of("subscription/dead_letter_message_count",
+                "subscription/oldest_unacked_message_age", "comply.outbox.oldest_unpublished_age");
+        List<String> thresholds = List.of("dlq_alert_threshold", "unacked_age_alert_seconds",
+                "outbox_age_alert_seconds");
+
+        assertThat(stack.split("resource \"google_monitoring_alert_policy\"", -1)).as("three alert policies")
+                .hasSize(4);
+        Matcher policies = Pattern.compile("resource \"google_monitoring_alert_policy\" \"\\w+\"").matcher(stack);
+        List<String> blocks = new java.util.ArrayList<>();
+        while (policies.find()) {
+            blocks.add(block(stack, policies.group()));
+        }
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            Pattern displayName = Pattern.compile("(?m)^\\s*display_name\\s*=\\s*" + Pattern.quote("\"" + name + "\"")
+                    + "\\s*$");
+            List<String> matching = blocks.stream().filter(b -> displayName.matcher(b).find()).toList();
+            assertThat(matching).as("alert policy %s", name).hasSize(1);
+            String policy = matching.get(0);
+            assertThat(policy).contains(metrics.get(i));
+            assertSetting(policy, "threshold_value", "var." + thresholds.get(i));
+            assertThat(policy).containsPattern(
+                    "(?m)^\\s*notification_channels\\s*=\\s*var\\.notification_channels\\s*$");
+            assertThat(block(stack, "variable \"" + thresholds.get(i) + "\"")).contains("default");
+        }
+    }
+
+    @Test
+    @Tag("SEC-05")
+    void SEC05_noTenantBucketOrTenantPrefixGrantExists() throws IOException {
+        String all = allTerraform();
+        String raw = block(module("comply-stack"), "module \"raw_bucket\"");
+
+        // One bucket exists (the raw evidence store); neither its name nor the module's name input is tenant, scan
+        // or context shaped.
+        assertThat(all.split("resource \"google_storage_bucket\" ", -1)).as("one bucket resource").hasSize(2);
+        String bucket = block(all, "resource \"google_storage_bucket\" \"this\"");
+        List<String> names = new java.util.ArrayList<>();
+        for (String text : List.of(bucket, raw)) {
+            Matcher m = Pattern.compile("(?m)^\\s*name\\s*=\\s*(.+)$").matcher(text);
+            assertThat(m.find()).isTrue();
+            names.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        for (String name : names) {
+            assertThat(name).doesNotContain("tenant", "scan", "context");
+        }
+        // The one bucket grant is the ingestion writer; no scan-worker or API identity reaches a bucket.
+        assertThat(all.split("resource \"google_storage_bucket_iam_", -1)).as("one bucket grant").hasSize(2);
+        assertSetting(raw, "writer_email", "module.iam.emails[\"ingestion\"]");
+        assertThat(raw).doesNotContain("emails[\"scan\"]", "emails[\"api\"]", "scan_worker", "module.api");
+        assertThat(all).doesNotContain("google_storage_bucket_iam_binding", "google_storage_bucket_iam_policy");
+        // No IAM condition anywhere, and nothing shaped like a tenant prefix.
+        assertThat(all).doesNotContainPattern("(?m)^\\s*expression\\s*=");
+        assertThat(all.toLowerCase(java.util.Locale.ROOT)).doesNotContain("tenant/", "startswith(\"tenant",
+                "tenant_prefix");
     }
 }
