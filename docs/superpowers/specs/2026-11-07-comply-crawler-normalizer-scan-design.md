@@ -1090,8 +1090,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-11 | P3a | Never overwrite a published rule. | 6.1, 9.3 | T | IMPLEMENTED |
 | DATA-12 | P4a | Collect only facts required by selected rules/scope or a named product use case. | 10.2 | T | IMPLEMENTED |
 | DATA-13 | P4a | supersede with a new version. | 10.2 | T | IMPLEMENTED |
-| DATA-14 | P4b | Stage-attempt detail is operational and may use a shorter policy-defined retention after terminal completion. | 7.4 | T | PLANNED |
-| DATA-15 | P4b | A deletion workflow must address result, evidence, cache, export, backup, and audit references explicitly. | 7.3, 7.4 | T | PLANNED |
+| DATA-14 | P4b | Stage-attempt detail is operational and may use a shorter policy-defined retention after terminal completion. | 7.4 | T | IMPLEMENTED |
+| DATA-15 | P4b | A deletion workflow must address result, evidence, cache, export, backup, and audit references explicitly. | 7.3, 7.4 | T | IMPLEMENTED |
 | DATA-16 | P3b | Do not store hidden reasoning. | 9.4 | T | IMPLEMENTED |
 | DATA-17 | P3b | do not create parallel copies of model-call or human-review data. | 6.2 | T | IMPLEMENTED |
 | DATA-18 | P3a | One general review record | 6.2 | T | IMPLEMENTED |
@@ -1101,11 +1101,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-22 | P4a | Do not treat a cache as evidence. | 7.3 | T | IMPLEMENTED |
 | DATA-23 | P2b | Record lineage at transitions, not a full duplicate at every stage. | 7.2 | T | IMPLEMENTED |
 | DATA-24 | P1+ | Keep authoritative state separate from derived indexes | 7.2, 7.3 | T | IMPLEMENTED |
-| DATA-25 | P4b | Maintain a derived-copy inventory | 7.3 | T | PLANNED |
-| DATA-26 | P4b | Backup expiry is part of deletion completion semantics. | 7.4 | T | PLANNED |
+| DATA-25 | P4b | Maintain a derived-copy inventory | 7.3 | T | IMPLEMENTED |
+| DATA-26 | P4b | Backup expiry is part of deletion completion semantics. | 7.4 | T | IMPLEMENTED |
 | DATA-27 | P1 | Use a policy identifier and disposition outcome | 7.4 | T | IMPLEMENTED |
-| DATA-28 | P4b | Deletion events may retain a minimal tombstone/audit reference | 7.4 | T | PLANNED |
-| DATA-29 | P4b | Public regulatory source evidence and tenant-owned organization evidence are | 7.4 | T | PLANNED |
+| DATA-28 | P4b | Deletion events may retain a minimal tombstone/audit reference | 7.4 | T | IMPLEMENTED |
+| DATA-29 | P4b | Public regulatory source evidence and tenant-owned organization evidence are | 7.4 | T | IMPLEMENTED |
 | DATA-30 | P1+ | analyst location, inferred region, device location, or IP-derived jurisdiction; | 7.5 | T | IMPLEMENTED |
 | DATA-31 | P4a | arbitrary organization documents or entire data lakes; | 7.5 | T | IMPLEMENTED |
 | DATA-32 | P3b | hidden model reasoning or complete prompts/responses in ordinary logs; | 7.5, 14 | T | IMPLEMENTED |
@@ -1245,8 +1245,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AGT-16 | P3b | independently checks entailment, missing conditions, boolean-logic errors, | 9.4 | T | IMPLEMENTED |
 | AGT-17 | P3b | receives the proposal and source evidence but not the proposal agent's hidden | 9.4 | T | IMPLEMENTED |
 | AGT-18 | P3b | returns structured pass/fail findings and cannot rewrite a failure into a | 9.4 | T | IMPLEMENTED |
-| AGT-19 | P4b | receives only the immutable deterministic result, matched/missing facts, and evidence bundle; | 9.5 | T | PLANNED |
-| AGT-20 | P4b | cannot create findings, change enums, fill missing facts, or recommend that | 9.5 | T | PLANNED |
+| AGT-19 | P4b | receives only the immutable deterministic result, matched/missing facts, and evidence bundle; | 9.5 | T | IMPLEMENTED |
+| AGT-20 | P4b | cannot create findings, change enums, fill missing facts, or recommend that | 9.5 | T | IMPLEMENTED |
 | AGT-21 | P3b | Agent work uses explicit durable records, not opaque conversation memory. | 6.2 | T | IMPLEMENTED |
 | AGT-22 | P3a | is explicit (`SHARED_CATALOG` or `TENANT`) | 6.1 | T | IMPLEMENTED |
 | AGT-23 | P3b | Every transition has typed JSON Schema input/output, maximum input size, token | 9.4 | T | IMPLEMENTED |
@@ -1297,7 +1297,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SCAN-19 | P4a | matched and unmatched predicates; | 11.5 | T | IMPLEMENTED |
 | SCAN-20 | P4a | evaluation timestamp and engine version; | 11.5 | T | IMPLEMENTED |
 | SCAN-21 | P4a | human-review status where appropriate. | 11.5 | T | IMPLEMENTED |
-| SCAN-22 | P4b | It cannot change the enum or applicability decision. | 9.5 | T | PLANNED |
+| SCAN-22 | P4b | It cannot change the enum or applicability decision. | 9.5 | T | IMPLEMENTED |
 | SCAN-23 | P3a | Include admin validate/approve/publish actions with separation of duties interfaces. | 9.2 | T | IMPLEMENTED |
 
 ### A.14 Multi-tenancy, security, safety (source §12 + prompt secure fetch)
@@ -1309,7 +1309,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SEC-03 | P1+ | Enable PostgreSQL row-level security and also enforce tenant filters in repositories. | 10.1 | T | IMPLEMENTED |
 | SEC-04 | P1 | Use transaction-local tenant context; fail closed when it is absent. | 10.1 | T | IMPLEMENTED |
 | SEC-05 | P4a | Prefix tenant artifacts with opaque tenant IDs and enforce storage IAM. | 10.1 | T | IMPLEMENTED |
-| SEC-06 | P4b | Apply tenant-aware idempotency, concurrency, rate, token, and monthly cost limits. | 11.3 | T | PLANNED |
+| SEC-06 | P4b | Apply tenant-aware idempotency, concurrency, rate, token, and monthly cost limits. | 11.3 | T | IMPLEMENTED |
 | SEC-07 | P1+ | Keep regulatory catalog data shared and company inputs/results tenant-owned. | 10.1 | T | IMPLEMENTED |
 | SEC-08 | P1+ | Test cross-tenant access attempts at repository, service, and API layers. | 10.1 | T | IMPLEMENTED |
 | SEC-09 | P2a | No API accepts an arbitrary crawl URL. | 8.3 | T | IMPLEMENTED |
@@ -1395,8 +1395,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TEST-10 | P5 | Load tests at 1, 10, and 25 concurrent scans with small, normal, and large contexts. | 15.2 | T | PLANNED |
 | TEST-11 | P1 | ArchUnit/Maven tests proving core has no Spring, JPA, GCP, Vertex, HTTP-client, or adapter dependency. | 5.3 | T | IMPLEMENTED |
 | TEST-12 | P4a | Schema/event compatibility tests plus mixed-version producer/consumer rollout tests. | 11.6 | T | IMPLEMENTED |
-| TEST-13 | P4b | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | PLANNED |
-| TEST-14 | P4b | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | PLANNED |
+| TEST-13 | P4b | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | IMPLEMENTED |
+| TEST-14 | P4b | Rebuild/reconciliation tests proving caches and materialized evidence bundles can be regenerated from authoritative versions. | 7.3 | T | IMPLEMENTED |
 | TEST-15 | P2b | Temporal tests distinguishing source effective/publication time from retrieval and processing time. | 6.1 | T | IMPLEMENTED |
 | TEST-16 | P2a | WireMock upstream tests; never depend on live authority availability. | 15.2 | T | IMPLEMENTED |
 | TEST-17 | P3a | (session decision) | 15.2 | T | IMPLEMENTED |
@@ -1451,9 +1451,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-07 | P4a | a tenant-scoped operating context and assessment scope can create an asynchronous scan. | 11.3 | T | IMPLEMENTED |
 | AC-08 | P4a | duplicate requests return the same running/completed scan when all fingerprint inputs match. | 11.3 | T | IMPLEMENTED |
 | AC-09 | P4a | the deterministic engine emits traced applicability results and missing facts. | 6.4 | T | IMPLEMENTED |
-| AC-10 | P4b | the explanation cannot alter applicability results. | 9.5 | T | PLANNED |
+| AC-10 | P4b | the explanation cannot alter applicability results. | 9.5 | T | IMPLEMENTED |
 | AC-11 | P4a | every result is reproducible from pinned versions. | 6.5 | T | IMPLEMENTED |
-| AC-12 | P4b | authoritative and derived data are distinguished; every cache/materialized view | 7.2, 7.3 | T | PLANNED |
+| AC-12 | P4b | authoritative and derived data are distinguished; every cache/materialized view | 7.2, 7.3 | T | IMPLEMENTED |
 | AC-13 | P1 | `comply-core` passes automated dependency-rule tests | 5.3 | T | IMPLEMENTED |
 | AC-14 | P5 | event/schema compatibility, mixed-version rollout, restore/replay, and | 11.6, 13 | T | PLANNED |
 | AC-15 | P4a | cross-tenant access, SSRF, XXE, oversized-content, and duplicate-delivery tests pass. | 12 | T | IMPLEMENTED |
@@ -1474,11 +1474,11 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | INV-07 | P1+ | The tenant comes from authenticated identity, never request JSON. | 10.1 | T | IMPLEMENTED |
 | INV-08 | P4a | Every applicability result contains a deterministic evaluation trace and evidence locators. | 6.4, 11.5 | T | IMPLEMENTED |
 | INV-09 | P4a | Missing facts yield REQUIRES_MORE_INFORMATION or POTENTIALLY_APPLICABLE, never an invented answer. | 6.4 | T | IMPLEMENTED |
-| INV-10 | P4b | An AI explanation cannot modify the deterministic result. | 9.5 | T | PLANNED |
+| INV-10 | P4b | An AI explanation cannot modify the deterministic result. | 9.5 | T | IMPLEMENTED |
 | INV-11 | P2b | Reprocessing identical content with the same parser/schema version is idempotent. | 8.2 | T | IMPLEMENTED |
 | INV-12 | P2b | Reprocessing with a new parser/schema/engine version writes new derived outputs and never rewrites published history. | 6.5 | T | IMPLEMENTED |
-| INV-13 | P4b | Derived state is rebuildable and reconcilable from its authoritative input versions. | 7.3 | T | PLANNED |
-| INV-14 | P4b | legal hold blocks disposition without changing the source record. | 7.4 | T | PLANNED |
+| INV-13 | P4b | Derived state is rebuildable and reconcilable from its authoritative input versions. | 7.3 | T | IMPLEMENTED |
+| INV-14 | P4b | legal hold blocks disposition without changing the source record. | 7.4 | T | IMPLEMENTED |
 | INV-15 | P2b | Unknown source effective/publication time remains unknown and is never replaced by retrieval time. | 6.1 | T | IMPLEMENTED |
 | INV-16 | P4a | Repeated scan commands and Scheduler/Pub/Sub deliveries are safe. | 11.5, 13 | T | IMPLEMENTED |
 | INV-17 | P3b | Agents never possess publication credentials or arbitrary database/network access. | 9.4 | T | IMPLEMENTED |
@@ -1537,9 +1537,9 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-P4-SPLIT | P4a | (session decision) | 15.6, 16 | P | IMPLEMENTED |
 | DEC-RELAY-ROLE | P4a | (session decision) | 11.4 | T | IMPLEMENTED |
 | DEC-SCOPE-SEL | P4a | (session decision) | 6.4 | T | IMPLEMENTED |
-| DEC-EXPLAIN-ONDEMAND | P4b | (session decision) | 6.3 | T | PLANNED |
-| DEC-THINKING-TOKENS | P4b | (session decision) | 9 | T | PLANNED |
-| DEC-DISPOSER-ROLE | P4b | (session decision) | 11.4 | T | PLANNED |
+| DEC-EXPLAIN-ONDEMAND | P4b | (session decision) | 6.3 | T | IMPLEMENTED |
+| DEC-THINKING-TOKENS | P4b | (session decision) | 9 | T | IMPLEMENTED |
+| DEC-DISPOSER-ROLE | P4b | (session decision) | 11.4 | T | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
