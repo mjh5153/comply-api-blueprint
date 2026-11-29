@@ -358,6 +358,10 @@ ACCEPTED|QUEUED older than policy -> EXPIRED
 Every transition is a compare-and-set on `(scan_id, version)`; illegal transitions
 throw in the domain and are rejected by the database check.
 
+Amended by DEC-EXPLAIN-ONDEMAND (2026-11-29): the scan path goes from `RETRIEVING_EVIDENCE` to
+`PERSISTING`; `EXPLAINING` stays a valid state but is not entered in this release. Explanations
+are requested on demand once a scan is `COMPLETED` and never change its state or result.
+
 ### 6.4 Predicate AST and evaluation (DEC-AST)
 
 Rule body: versioned JSON (`schemaVersion: "predicate/1"`), closed operator set:
@@ -821,7 +825,7 @@ derived data; secret rotation; tenant correction/deletion with legal hold.
 | P3a | Deterministic validation, review/approve/reject/publish admin APIs, SoD, atomic publication, audit, OpenAPI contract tests (DEC-P3-SPLIT) | Phase 3a approval |
 | P3b | Agent stages behind `comply.ai.proposals.enabled=false`, safe-output, adversarial tests, evaluations (DEC-P3-SPLIT) | Phase 3b approval |
 | P4a | Scan path: context, scope, evaluator, acceptance, outbox, worker, evidence (81 rows) (DEC-P4-SPLIT) | Phase 4a approval |
-| P4b | Explanations, disposition and retention (17 rows) (DEC-P4-SPLIT) | Phase 4b approval |
+| P4b | Explanations, disposition and retention (20 rows) (DEC-P4-SPLIT, DEC-EXPLAIN-ONDEMAND, DEC-THINKING-TOKENS, DEC-DISPOSER-ROLE) | Phase 4b approval |
 | P5 | Dashboards/alerts, load, failure/recovery, migration/DLQ/restore rehearsals, data-purpose audit, cost, SLO report, README truth labels | Launch approval |
 
 ---
@@ -839,6 +843,9 @@ derived data; secret rotation; tenant correction/deletion with legal hold.
 | DEC-P4-SPLIT | 2026-11-28 | Phase 4 is delivered as P4a (scan path, 81 rows) then P4b (explanations, disposition, 17 rows); P4 is no longer a valid phase label. | 15.6, 16 |
 | DEC-RELAY-ROLE | 2026-11-28 | A dedicated NOLOGIN outbox_relay role with role-scoped SELECT and UPDATE(published_at) policies on outbox_event drains every tenant's outbox; it can read and write nothing else. | 11.4 |
 | DEC-SCOPE-SEL | 2026-11-28 | scope.includes(L) is TRUE when L is under an included regulation prefix and under no excluded prefix (boundary characters : . / - ( or a prefix ending in one); scope items (entities, systems, datasets, processes, locations) are recorded and pinned but do not change applicability in P4a. | 6.4 |
+| DEC-EXPLAIN-ONDEMAND | 2026-11-29 | Explanations are produced on demand by POST /v1/scans/{scanId}/explanation after a scan is COMPLETED, cached per (scanId, resultHash, evidenceHash, promptVersion, modelId) and stored in scan_explanation; EXPLAINING is not entered by the scan path in this release. | 6.3, 9.5 |
+| DEC-THINKING-TOKENS | 2026-11-29 | Model thinking tokens count as output tokens in every output-token budget and every cost calculation, for the agents and for explanations; VertexModelGateway reads usageMetadata.thoughtsTokenCount (absent means 0). | 9 |
+| DEC-DISPOSER-ROLE | 2026-11-29 | A dedicated NOLOGIN data_disposer role on its own pool runs retention, legal holds and tenant deletion tenant by tenant under tenant_isolation; its only cross-tenant read is the role-scoped disposer_read policy on tenant; it may delete only the tables the P4b spec §5.4 and §5.6 name; audit tables stay append-only for it. | 11.4, 12 |
 | DEC-TRACE | 2026-11-07 | Requirement IDs; tests named and tagged by ID; `@Implements` in code; build-enforced traceability matrix; source document pinned in `docs/source/`. | §3 |
 | DEC-ACK | 2026-11-07 | Every acknowledgment names the exact promise it makes (§11.2). | — |
 | DEC-TIME | 2026-11-07 | Event/observed time and ingestion/received time kept separately everywhere data can arrive late; reports state their grouping time. | — |
@@ -1530,6 +1537,9 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-P4-SPLIT | P4a | (session decision) | 15.6, 16 | P | IMPLEMENTED |
 | DEC-RELAY-ROLE | P4a | (session decision) | 11.4 | T | IMPLEMENTED |
 | DEC-SCOPE-SEL | P4a | (session decision) | 6.4 | T | IMPLEMENTED |
+| DEC-EXPLAIN-ONDEMAND | P4b | (session decision) | 6.3 | T | PLANNED |
+| DEC-THINKING-TOKENS | P4b | (session decision) | 9 | T | PLANNED |
+| DEC-DISPOSER-ROLE | P4b | (session decision) | 11.4 | T | PLANNED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
