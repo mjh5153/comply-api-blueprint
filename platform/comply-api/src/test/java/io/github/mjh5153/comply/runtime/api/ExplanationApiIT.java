@@ -44,12 +44,13 @@ class ExplanationApiIT extends ExplanationItSupport {
     void DECEXPLAINONDEMAND_AGT19_explanationIsOnDemandAndNeverAScanStage() throws Exception {
         ScanIntake tenant = new ScanIntake(http);
         String scanId = completedScan(tenant);
+        assertThat(seedEvidenceBundle(scanId)).isPositive();
 
         // The scan state machine still names EXPLAINING, but explaining a result never moves the scan: the status and
         // version read back identical after every explain call below.
         String scanBefore = admin.sql("select status || ':' || version from comply.scan where scan_id = :s")
                 .param("s", UUID.fromString(scanId)).query(String.class).single();
-        assertThat(explanationRows(scanId, "SUCCEEDED") + explanationRows(scanId, "IN_PROGRESS")).isZero();
+        assertThat(explanationRows(scanId)).isZero();
         assertThat(model.requests).isEmpty();
         assertThat(admin.sql("select status from comply.scan where scan_id = :s").param("s", UUID.fromString(scanId))
                 .query(String.class).single()).isEqualTo("COMPLETED");

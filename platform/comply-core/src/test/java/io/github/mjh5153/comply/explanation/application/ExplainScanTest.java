@@ -21,6 +21,7 @@ import io.github.mjh5153.comply.explanation.domain.StoredExplanation;
 import io.github.mjh5153.comply.inference.application.PromptTemplates;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
 import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.inference.domain.ModelCallException;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.inference.domain.ModelResponse;
 import io.github.mjh5153.comply.rules.domain.ApplicabilityStatus;
@@ -182,7 +183,7 @@ class ExplainScanTest {
     @Test
     @Tag("SCAN-22")
     void SCAN22_modelFailureIsFailedAnd503() {
-        gateway.failure = new IllegalStateException("provider said something private");
+        gateway.failure = new ModelCallException(ModelCallException.Kind.UNAVAILABLE);
 
         assertThatThrownBy(() -> service(LIMITS).explain(scanId))
                 .isInstanceOfSatisfying(ExplanationException.class,
@@ -194,6 +195,35 @@ class ExplainScanTest {
         assertThat(store.tokens).isEqualTo(estimate());
         assertThat(store.costMicros).isEqualTo(COST.costMicros(estimate(), 0));
         assertThat(telemetry.requests).containsExactly("failed:model_unavailable");
+    }
+
+    @Test
+    @Tag("SCAN-22")
+    void SCAN22_unexpectedFailureEndsTheRowAndPropagates() {
+        IllegalStateException bug = new IllegalStateException("not a model error");
+        gateway.failure = bug;
+
+        assertThatThrownBy(() -> service(LIMITS).explain(scanId)).isSameAs(bug);
+
+        FakeStore.Row row = store.only();
+        assertThat(row.status).isEqualTo(ExplanationStatus.FAILED);
+        assertThat(row.finding).contains(GateFinding.MODEL_ERROR);
+        assertThat(store.tokens).isEqualTo(estimate());
+        assertThat(telemetry.requests).containsExactly("failed:unexpected");
+    }
+
+    @Test
+    @Tag("SCAN-22")
+    void SCAN22_lapsedLeaseAtFinishIs503() {
+        gateway.answer = new ModelResponse(GOOD, 100, 50, 0);
+        store.finishSucceeds = false;
+
+        assertThatThrownBy(() -> service(LIMITS).explain(scanId))
+                .isInstanceOfSatisfying(ExplanationException.class,
+                        e -> assertThat(e.error()).isEqualTo(ExplanationError.MODEL_UNAVAILABLE));
+
+        assertThat(store.tokens).isEqualTo(150);
+        assertThat(telemetry.requests).containsExactly("failed:lease_lapsed");
     }
 
     @Test
@@ -392,6 +422,7 @@ class ExplainScanTest {
     /** Rows match a key by scan id, prompt and model; the hashes are constant in these tests. */
     private final class FakeStore implements ExplanationStore {
         final List<Row> rows = new ArrayList<>();
+        boolean finishSucceeds = true;
         long tokens;
         long costMicros;
 
@@ -474,13 +505,14 @@ class ExplainScanTest {
         }
 
         @Override
-        public void finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
+        public boolean finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
                 Optional<String> bodyJson, ModelResponse usage, long cost, long latencyMs, Instant finishedAt) {
             Row row = rows.stream().filter(r -> r.id.equals(explanationId)).findFirst().orElseThrow();
             row.status = status;
             row.finding = finding;
             row.bodyJson = bodyJson;
             row.costMicros = cost;
+            return finishSucceeds;
         }
 
         @Override

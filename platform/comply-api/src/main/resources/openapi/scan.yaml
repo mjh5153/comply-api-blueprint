@@ -116,7 +116,10 @@ paths:
         "404": {$ref: '#/components/responses/Problem'}
         "409": {$ref: '#/components/responses/Problem'}
         "422": {$ref: '#/components/responses/Problem'}
-        "429": {$ref: '#/components/responses/Problem'}
+        "429":
+          description: A per-tenant explanation limit applies; retry after the stated seconds
+          headers: {Retry-After: {schema: {type: integer}}}
+          content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
         "503": {$ref: '#/components/responses/Problem'}
     get:
       operationId: getScanExplanation

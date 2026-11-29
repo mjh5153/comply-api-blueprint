@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.explanation.application.ExplainScan;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
+import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.scan.application.ScanReads;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
@@ -89,6 +90,20 @@ class ExplanationConfigurationTest {
         runner().withPropertyValues(properties.toArray(String[]::new)).run(context -> {
             Throwable root = rootCause(context.getStartupFailure());
             assertThat(root.getMessage()).contains(P + "limits.max-input-tokens").doesNotContain("secret-value-123");
+        });
+    }
+
+    @Test
+    @Tag("SEC-06")
+    void SEC06_outputLimitAboveTheModelCeilingRefusesToStart() {
+        String above = String.valueOf(ModelRequest.MAX_OUTPUT_TOKENS + 1);
+        List<String> properties = allSet(P + "limits.max-output-tokens");
+        properties.add(P + "limits.max-output-tokens=" + above);
+        runner().withPropertyValues(properties.toArray(String[]::new)).run(context -> {
+            assertThat(context).hasFailed();
+            Throwable root = rootCause(context.getStartupFailure());
+            assertThat(root).isInstanceOf(IllegalStateException.class);
+            assertThat(root.getMessage()).contains(P + "limits.max-output-tokens").doesNotContain(above);
         });
     }
 

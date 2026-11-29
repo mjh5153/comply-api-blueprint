@@ -31,7 +31,7 @@ public interface ExplanationStore {
     Optional<StoredExplanation> latestSucceeded(UUID scanId, String promptVersion, String modelId);
 
     /** Ends an IN_PROGRESS row. {@code usage} supplies the token counts stored on the row. */
-    void finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
+    boolean finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
             Optional<String> bodyJson, ModelResponse usage, long costMicros, long latencyMs, Instant finishedAt);
 
     void addUsage(YearMonth month, long tokens, long costMicros);

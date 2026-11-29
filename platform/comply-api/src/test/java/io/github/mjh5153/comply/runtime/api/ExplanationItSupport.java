@@ -14,7 +14,12 @@ import io.github.mjh5153.comply.inference.domain.ModelResponse;
 import io.github.mjh5153.comply.runtime.api.testing.RecordingCommandPublisher;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
+import io.github.mjh5153.comply.scan.domain.EvidenceBundle;
+import java.time.Instant;
 import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -141,6 +146,41 @@ abstract class ExplanationItSupport {
         String scanId = tenant.acceptAnother();
         ScanSeeds.completedResult(admin, tenant.id, UUID.fromString(scanId), 2);
         return scanId;
+    }
+
+    /**
+     * Stores the shared evidence bundle for the scan's catalog and rule set, one body per rule locator, so the
+     * bundle-present path of the use case runs. Returns the number of locators embedded.
+     */
+    int seedEvidenceBundle(String scanId) {
+        UUID scan = UUID.fromString(scanId);
+        String catalog = admin.sql("select catalog_version_id from comply.scan where scan_id = :s")
+                .param("s", scan).query(String.class).single();
+        List<UUID> ruleIds = admin.sql("select rule_id from comply.applicability_result where scan_id = :s")
+                .param("s", scan).query(UUID.class).list();
+        List<String> locators = admin.sql("select distinct unnest(locators) from comply.applicability_result"
+                + " where scan_id = :s").param("s", scan).query(String.class).list();
+        SortedMap<String, String> bodies = new TreeMap<>();
+        StringBuilder json = new StringBuilder("{\"bodies\":{");
+        for (String locator : locators) {
+            String body = "{\"clause\": \"text of " + locator + "\"}";
+            bodies.put(locator, body);
+            json.append(json.charAt(json.length() - 1) == '{' ? "" : ",")
+                    .append('"').append(locator).append("\":").append(body);
+        }
+        json.append("}}");
+        EvidenceBundle bundle = EvidenceBundle.of(CatalogVersionId.of(catalog), ruleIds, bodies, Instant.now());
+        admin.sql("insert into comply.evidence_bundle (catalog_version_id, rule_set_hash, bundle_hash, body, created_at)"
+                + " values (:c, :h, :b, cast(:body as jsonb), now()) on conflict do nothing")
+                .param("c", catalog).param("h", bundle.ruleSetHash().value())
+                .param("b", bundle.bundleHash().value()).param("body", json.toString()).update();
+        return bodies.size();
+    }
+
+    /** Every explanation row of the scan, whatever its status. */
+    int explanationRows(String scanId) {
+        return admin.sql("select count(*) from comply.scan_explanation where scan_id = :s")
+                .param("s", UUID.fromString(scanId)).query(Integer.class).single();
     }
 
     ResponseEntity<String> explain(ScanIntake tenant, String scanId) {

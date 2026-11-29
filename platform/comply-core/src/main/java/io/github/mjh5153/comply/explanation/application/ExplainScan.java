@@ -14,6 +14,7 @@ import io.github.mjh5153.comply.explanation.domain.StoredExplanation;
 import io.github.mjh5153.comply.inference.application.PromptTemplates;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
 import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.inference.domain.ModelCallException;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.inference.domain.ModelResponse;
 import io.github.mjh5153.comply.scan.application.ScanReads;
@@ -152,44 +153,66 @@ public final class ExplainScan {
     private Outcome call(UUID explanationId, ExplanationKey key, ExplanationInput input, String inputJson,
             int estimate, YearMonth month, Instant createdAt) {
         long startNanos = System.nanoTime();
+        ModelRequest request = new ModelRequest(promptVersion, modelId, inputJson, limits.maxOutputTokens());
         ModelResponse response;
         try {
-            response = gateway.invoke(new ModelRequest(promptVersion, modelId, inputJson, limits.maxOutputTokens()));
-        } catch (RuntimeException e) {
-            // Whatever the gateway threw, the call spent its input and stored nothing. No message is read.
-            settle(explanationId, month, ExplanationStatus.FAILED, Optional.of(GateFinding.MODEL_ERROR),
-                    Optional.empty(), new ModelResponse("", estimate, 0), startNanos);
+            response = gateway.invoke(request);
+        } catch (ModelCallException e) {
+            // The call spent its input and stored nothing. No message is read.
+            settleFailed(explanationId, month, estimate, startNanos);
             telemetry.request("failed", "model_unavailable");
             throw ExplanationException.of(ExplanationError.MODEL_UNAVAILABLE);
+        } catch (RuntimeException e) {
+            // A bug, not a model outage: end the row so it is not left IN_PROGRESS, then let it surface as a 500.
+            settleFailed(explanationId, month, estimate, startNanos);
+            telemetry.request("failed", "unexpected");
+            throw e;
         }
         ExplanationGate.GateResult gate = ExplanationGate.check(input, response.outputJson(), codec);
         if (gate.explanation().isPresent()) {
-            settle(explanationId, month, ExplanationStatus.SUCCEEDED, Optional.empty(),
-                    Optional.of(response.outputJson()), response, startNanos);
+            if (!settle(explanationId, month, ExplanationStatus.SUCCEEDED, Optional.empty(),
+                    Optional.of(response.outputJson()), response, startNanos)) {
+                throw leaseLapsed();
+            }
             telemetry.request("created", "none");
             return new Outcome(new StoredExplanation(explanationId, key, ExplanationStatus.SUCCEEDED,
                     Optional.empty(), gate.explanation(), createdAt), true);
         }
         GateFinding finding = gate.finding().orElseThrow();
-        settle(explanationId, month, ExplanationStatus.REJECTED, Optional.of(finding), Optional.empty(), response,
-                startNanos);
+        if (!settle(explanationId, month, ExplanationStatus.REJECTED, Optional.of(finding), Optional.empty(), response,
+                startNanos)) {
+            throw leaseLapsed();
+        }
         telemetry.request("rejected", finding.name().toLowerCase(Locale.ROOT));
         throw ExplanationException.rejected(finding);
     }
 
+    private void settleFailed(UUID explanationId, YearMonth month, int estimate, long startNanos) {
+        settle(explanationId, month, ExplanationStatus.FAILED, Optional.of(GateFinding.MODEL_ERROR), Optional.empty(),
+                new ModelResponse("", estimate, 0), startNanos);
+    }
+
+    /** The row was already ended as lapsed by another request: the answer is dropped and this one is a 503. */
+    private ExplanationException leaseLapsed() {
+        telemetry.request("failed", "lease_lapsed");
+        return ExplanationException.of(ExplanationError.MODEL_UNAVAILABLE);
+    }
+
     /**
-     * Charges the spend, then ends the row. The charge goes first so that a failure between the two can only leave
+     * Charges the spend, then ends the row; false when the row had already lapsed and was ended by another request. The charge goes first so that a failure between the two can only leave
      * the row IN_PROGRESS, where it lapses and is charged the call maximum: usage is never undercounted.
      */
-    private void settle(UUID explanationId, YearMonth month, ExplanationStatus status, Optional<GateFinding> finding,
+    private boolean settle(UUID explanationId, YearMonth month, ExplanationStatus status, Optional<GateFinding> finding,
             Optional<String> bodyJson, ModelResponse usage, long startNanos) {
         long tokens = (long) usage.inputTokens() + usage.billableOutputTokens();
         long micros = cost.costMicros(usage.inputTokens(), usage.billableOutputTokens());
         long latencyMs = Math.max(0, (System.nanoTime() - startNanos) / 1_000_000);
         store.addUsage(month, tokens, micros);
-        store.finish(explanationId, status, finding, bodyJson, usage, micros, latencyMs, clock.instant());
+        boolean finished = store.finish(explanationId, status, finding, bodyJson, usage, micros, latencyMs,
+                clock.instant());
         telemetry.tokens(usage.inputTokens(), usage.outputTokens(), usage.thinkingTokens());
         telemetry.costMicros(micros);
+        return finished;
     }
 
     private ExplanationException refusalFor(ExplanationError error, Instant now) {

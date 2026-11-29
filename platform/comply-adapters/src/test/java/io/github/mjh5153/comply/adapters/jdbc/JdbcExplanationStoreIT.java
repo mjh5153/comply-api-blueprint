@@ -142,8 +142,10 @@ class JdbcExplanationStoreIT {
             });
             assertThat(store.live(key)).map(StoredExplanation::status).contains(ExplanationStatus.IN_PROGRESS);
 
-            store.finish(id, ExplanationStatus.SUCCEEDED, Optional.empty(), Optional.of(BODY),
-                    new ModelResponse(BODY, 100, 50, 25), 123, 40, finished);
+            assertThat(store.finish(id, ExplanationStatus.SUCCEEDED, Optional.empty(), Optional.of(BODY),
+                    new ModelResponse(BODY, 100, 50, 25), 123, 40, finished)).isTrue();
+            assertThat(store.finish(id, ExplanationStatus.FAILED, Optional.empty(), Optional.empty(),
+                    new ModelResponse("", 1, 1, 0), 1, 1, finished)).isFalse();
             store.addUsage(MONTH, 175, 123);
 
             StoredExplanation stored = store.live(key).orElseThrow();

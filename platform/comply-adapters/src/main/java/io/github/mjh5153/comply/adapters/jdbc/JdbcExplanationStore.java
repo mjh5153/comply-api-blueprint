@@ -162,10 +162,10 @@ public final class JdbcExplanationStore implements ExplanationStore, DerivedCopy
      * failed and charged by the lock, and is not revived.
      */
     @Override
-    public void finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
+    public boolean finish(UUID explanationId, ExplanationStatus status, Optional<GateFinding> finding,
             Optional<String> bodyJson, ModelResponse usage, long costMicros, long latencyMs, Instant finishedAt) {
         TenantId tenant = TenantContext.requireCurrent().tenantId();
-        scoped.inCurrentTenant(() -> {
+        return scoped.inCurrentTenant(() -> {
             TenantScopedJdbc.requireBoundTo(dataSource, tenant);
             int updated = jdbc.sql("""
                     update comply.scan_explanation set status = :status, finding_code = :finding,
@@ -182,10 +182,7 @@ public final class JdbcExplanationStore implements ExplanationStore, DerivedCopy
                     .param("finished", finishedAt.atOffset(ZoneOffset.UTC))
                     .param("id", explanationId)
                     .update();
-            if (updated != 1) {
-                throw new IllegalStateException("explanation is no longer in progress");
-            }
-            return null;
+            return updated == 1;
         });
     }
 
