@@ -111,7 +111,8 @@ class ScanWorkerObservabilityIT {
     void OBS11_OBS13_stageLatencyAndResultDistributionsArePublished() {
         assertThat(telemetry).isInstanceOf(MicrometerWorkerTelemetry.class);
 
-        // One real delivery: the three working stages are timed and the two-rule result is counted.
+        // One real delivery: the three working stages and the delivery as a whole (end_to_end) are timed, and the
+        // two-rule result is counted.
         List<String> stages = List.of("evaluating", "retrieving_evidence", "persisting", "end_to_end");
         List<Long> stagesBefore = new ArrayList<>();
         stages.forEach(s -> stagesBefore.add(timerCount(s)));
@@ -123,7 +124,7 @@ class ScanWorkerObservabilityIT {
 
         assertThat(push(http, seeded.message())).isEqualTo(204);
 
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < stages.size(); i++) {
             assertThat(timerCount(stages.get(i)) - stagesBefore.get(i)).as(stages.get(i)).isEqualTo(1);
         }
         assertThat(counter("comply.scan.deliveries", "outcome", "processed") - processedBefore).isEqualTo(1);

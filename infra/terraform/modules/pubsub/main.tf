@@ -51,9 +51,9 @@ resource "google_pubsub_subscription" "worker" {
     }
   }
 
+  # The subscription IAM member references this subscription, so it cannot be a dependency here.
   depends_on = [
     google_pubsub_topic_iam_member.agent_publishes_dlq,
-    google_pubsub_subscription_iam_member.agent_subscribes_worker,
   ]
 }
 

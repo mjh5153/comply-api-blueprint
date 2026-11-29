@@ -16,6 +16,7 @@ import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -30,10 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
  * The Pub/Sub push endpoint for scan.requested. One request carries one message and runs at most one scan (REL-10).
  * The answer is the whole contract with Pub/Sub: 204 acknowledges, 503 asks for a redelivery, 400 marks a message that
  * can never succeed (REL-06), and 403 refuses a caller that is not the subscription. No response has a body and
- * nothing of the payload is logged (OBS-03, DATA-32).
+ * nothing of the payload is logged (OBS-03, DATA-32). A delivery that completes a scan is timed as the end_to_end
+ * stage (OBS-11): the message carries no accept time, so this is the worker's handling time for that delivery.
  */
 @RestController
-@Implements({"REL-06", "REL-10", "TF-09"})
+@Implements({"REL-06", "REL-10", "TF-09", "OBS-11"})
 class PushController {
     static final String PATH = "/internal/pubsub/scan-commands";
 
@@ -69,6 +71,7 @@ class PushController {
         }
         ScanRequested scanRequested = message.get();
         DeliveryOutcome outcome;
+        long startedAt = System.nanoTime();
         try {
             AuthenticatedPrincipal principal = commandAuthenticator
                     .authenticate(ScanCommandAuthenticator.PREFIX + scanRequested.tenant().value())
@@ -81,6 +84,9 @@ class PushController {
                     kv("scan_id", scanRequested.scanId()),
                     kv("error_type", e.getClass().getSimpleName()));
             outcome = DeliveryOutcome.TRANSIENT;
+        }
+        if (outcome == DeliveryOutcome.PROCESSED) {
+            telemetry.stage("end_to_end", Duration.ofNanos(System.nanoTime() - startedAt));
         }
         return respond(outcome, scanRequested);
     }

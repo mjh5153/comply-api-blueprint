@@ -354,6 +354,9 @@ class InfraPolicyTest {
         assertSetting(agentSubscribes, "role", "\"roles/pubsub.subscriber\"");
         assertSetting(agentSubscribes, "subscription", "google_pubsub_subscription.worker.name");
         assertSetting(agentSubscribes, "member", "local.pubsub_service_agent");
+        // The subscription IAM member references the subscription, so the subscription must not depend on it back.
+        assertThat(worker).as("the worker subscription must not depend on its own subscription IAM member")
+                .doesNotContain("google_pubsub_subscription_iam_member.agent_subscribes_worker");
         String apiPublishes = block(pubsub,
                 "resource \"google_pubsub_topic_iam_member\" \"publisher_publishes_commands\"");
         assertSetting(apiPublishes, "role", "\"roles/pubsub.publisher\"");
