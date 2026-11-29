@@ -308,7 +308,7 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
 14. **The connection budget after this phase.** Prod (3 API instances) is 48 of 50 and dev is 21. The relay and disposer terms are 1 per instance each; every other term is unchanged from P4a.
 15. **Codes the spec omits.** `TENANT_NOT_FOUND`, `HOLD_NOT_FOUND` and `DELETION_NOT_FOUND` (404) are added for admin paths that name nothing. The run summary also gains `WAITING_FOR_ACTIVE_SCANS` (decision 7).
 16. **The hold race.**
-    - Placing a hold and running disposal for a tenant both lock the `comply.tenant` row first (`SELECT ... FOR UPDATE`).
+    - Placing a hold and running disposal for a tenant both lock the `comply.tenant` row first (`SELECT ... FOR NO KEY UPDATE`; human ruling 2026-11-29, so that inserts that reference the tenant row by foreign key are not blocked during disposal). Hold placement takes the same lock before it inserts.
     - A hold placed during a run therefore either blocks that tenant's transaction or waits for it, and no disposal commits after a hold that committed earlier (INV-14).
 
 ## File Structure
@@ -1672,7 +1672,7 @@ public record TombstoneTarget(String dataClass, UUID recordRef, DispositionPolic
 public interface DisposalStore {
     List<UUID> tenantIds();
 
-    <T> T withTenantLock(UUID tenantId, Function<TenantDisposal, T> work);   // one transaction, tenant row FOR UPDATE
+    <T> T withTenantLock(UUID tenantId, Function<TenantDisposal, T> work);   // one transaction, tenant row FOR NO KEY UPDATE
 
     long deleteAgentRecordsEndedBefore(Instant cutoff);                       // shared catalog, POL-OPS-ATTEMPT
 }
@@ -1835,7 +1835,7 @@ Wire it like `RelayPool`: find the bean with `grep -rn "RelayPool.configured" pl
 - `tenantIds()`: `SELECT tenant_id FROM comply.tenant ORDER BY tenant_id`. This works through the `disposer_read` policy.
 - `withTenantLock`, in one transaction:
   1. `SELECT set_config('app.tenant_id', ?, true)`;
-  2. `SELECT status FROM comply.tenant WHERE tenant_id = ? FOR UPDATE`;
+  2. `SELECT status FROM comply.tenant WHERE tenant_id = ? FOR NO KEY UPDATE`;
   3. the callback.
 - Every statement names its table and relies on `tenant_isolation`. No statement takes a tenant id other than the bound one.
 - `deleteScan` deletes, for the scan id:
@@ -1887,7 +1887,7 @@ Annotate with `@Implements({"DEC-DISPOSER-ROLE", "DATA-14", "DATA-28", "DATA-29"
   - Every disposed scan id has exactly one tombstone.
 - `INV14_holdBlocksEveryDisposal`, tagged `INV-14`:
   - With a hold on tenant A, nothing of A's changes and B's expired records go.
-  - Concurrency: start the run on A in thread 1, blocked after the lock through a test hook in the fake clock or a latch in the callback. Place a hold from thread 2. Assert that the hold waits until the run commits, then a second run disposes nothing new.
+  - Concurrency: start the run on A in thread 1, blocked after the lock through a test hook in the fake clock or a latch in the callback. Place a hold from thread 2, which takes the same `FOR NO KEY UPDATE` tenant lock first. Assert that the hold waits until the run commits, then a second run disposes nothing new.
 - `DATA14_secondRunIsANoOp`: a second run reports zero `DISPOSED`.
 
 `DispositionApiIT`:
@@ -2126,7 +2126,7 @@ In the test, `purged(T0, Optional.empty())` is called with no steps recorded. Th
 
 `place`:
 - Validate the reason code against `^[A-Z][A-Z0-9_]{1,63}$`.
-- Insert the hold with a new UUID.
+- Lock the tenant row first (`FOR NO KEY UPDATE`, decision 16), then insert the hold with a new UUID.
 - Audit `legal_hold.placed` with the attributes `hold_id` and `reason_code`.
 
 `release`:

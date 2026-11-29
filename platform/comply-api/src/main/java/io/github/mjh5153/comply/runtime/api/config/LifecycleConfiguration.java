@@ -48,27 +48,29 @@ public class LifecycleConfiguration {
     @Bean
     DispositionPolicies dispositionPolicies(Environment environment) {
         Map<DispositionPolicyId, String> raw = new EnumMap<>(DispositionPolicyId.class);
-        raw.put(DispositionPolicyId.POL_OPS_ATTEMPT, environment.getProperty(POLICY + "pol-ops-attempt"));
-        raw.put(DispositionPolicyId.POL_OUTBOX, environment.getProperty(POLICY + "pol-outbox"));
-        raw.put(DispositionPolicyId.POL_TENANT_RESULT, environment.getProperty(POLICY + "pol-tenant-result"));
-        DispositionPolicies policies;
+        raw.put(DispositionPolicyId.POL_OPS_ATTEMPT, usable(environment, POLICY + "pol-ops-attempt"));
+        raw.put(DispositionPolicyId.POL_OUTBOX, usable(environment, POLICY + "pol-outbox"));
+        raw.put(DispositionPolicyId.POL_TENANT_RESULT, usable(environment, POLICY + "pol-tenant-result"));
+        // The backup retention is the same kind of owner-supplied duration; a bad one stops startup as well.
+        usable(environment, BACKUP);
+        return DispositionPolicies.of(raw);
+    }
+
+    /** The configured text, or null when blank. A set value that is not a positive duration names the key only. */
+    private static String usable(Environment environment, String key) {
+        String value = environment.getProperty(key);
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
-            policies = DispositionPolicies.of(raw);
-        } catch (IllegalArgumentException e) {
-            // The core message names the policy and never the value.
-            throw new IllegalStateException(POLICY + " has an unusable duration: " + e.getMessage());
-        }
-        String backup = environment.getProperty(BACKUP);
-        if (backup != null && !backup.isBlank()) {
-            try {
-                if (Duration.parse(backup.trim()).isZero() || Duration.parse(backup.trim()).isNegative()) {
-                    throw new IllegalStateException(BACKUP + " must be a positive ISO-8601 duration");
-                }
-            } catch (DateTimeParseException e) {
-                throw new IllegalStateException(BACKUP + " must be a positive ISO-8601 duration");
+            Duration parsed = Duration.parse(value.trim());
+            if (!parsed.isZero() && !parsed.isNegative()) {
+                return value.trim();
             }
+        } catch (DateTimeParseException e) {
+            // Fall through: the message never carries the value or the parser's text.
         }
-        return policies;
+        throw new IllegalStateException(key + " must be a positive ISO-8601 duration");
     }
 
     @Bean

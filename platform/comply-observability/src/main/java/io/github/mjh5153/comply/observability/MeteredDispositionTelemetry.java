@@ -13,7 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Disposition counts and failures. Metric tags are policy and outcome only; logs carry the keyed tenant reference, the
+ * Disposition counts and failures. The only metric is the records counter, tagged policy and outcome (the approved
+ * keys); a failure is a log line and the run's 500, as no approved metric carries one. Logs carry the keyed tenant reference, the
  * policy id and counts, and name a failure by its simple class name without attaching it (OBS-03). Lives here, not in
  * the API package, because the failing tenant arrives as a TenantId.
  */
@@ -31,7 +32,7 @@ public final class MeteredDispositionTelemetry implements DispositionTelemetry {
 
     @Override
     public void records(DispositionPolicyId policy, DispositionOutcome outcome, long count) {
-        registry.counter("comply.disposition.records", "policy", policy.name().toLowerCase(Locale.ROOT),
+        registry.counter("comply.disposition.records", "policy", policy.id().toLowerCase(Locale.ROOT),
                 "outcome", outcome.name().toLowerCase(Locale.ROOT)).increment(count);
         LOG.info("disposition records", kv("policy_id", policy.id()), kv("outcome", outcome.name()),
                 kv("record_count", count));
@@ -39,14 +40,12 @@ public final class MeteredDispositionTelemetry implements DispositionTelemetry {
 
     @Override
     public void tenantFailed(TenantId tenant, String failureType) {
-        registry.counter("comply.disposition.failures", "scope", "tenant").increment();
         LOG.error("disposition failed for a tenant", kv("tenant_ref", hasher.refFor(tenant)),
-                kv("failure_type", failureType));
+                kv("error_type", failureType));
     }
 
     @Override
     public void catalogFailed(String failureType) {
-        registry.counter("comply.disposition.failures", "scope", "catalog").increment();
-        LOG.error("disposition failed for shared agent records", kv("failure_type", failureType));
+        LOG.error("disposition failed for shared agent records", kv("error_type", failureType));
     }
 }

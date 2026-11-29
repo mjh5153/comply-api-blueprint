@@ -25,7 +25,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Disposal as the data_disposer role (DEC-DISPOSER-ROLE). A tenant's work runs in one transaction that binds the tenant
- * and takes its row lock with {@code FOR UPDATE}, so a legal hold placed meanwhile waits for the transaction to commit
+ * and takes its row lock with {@code FOR NO KEY UPDATE} (it excludes a concurrent hold placement and another run, but
+ * not the foreign key checks of inserts that reference the tenant), so a legal hold placed meanwhile waits for the transaction to commit
  * (INV-14). With a pool of one connection nothing here nests a second connection: the tenant list is read and released
  * before any tenant lock is taken. Tombstones hold ids only (DATA-28); every delete names the tenant besides RLS.
  */
@@ -65,7 +66,7 @@ public final class JdbcDisposalStore implements DisposalStore {
         return h.tx().execute(status -> {
             h.jdbc().sql("select set_config('app.tenant_id', :t, true)").param("t", tenantId.toString())
                     .query(String.class).single();
-            String tenantStatus = h.jdbc().sql("select status from comply.tenant where tenant_id = :t for update")
+            String tenantStatus = h.jdbc().sql("select status from comply.tenant where tenant_id = :t for no key update")
                     .param("t", tenantId).query(String.class).optional()
                     .orElseThrow(() -> new IllegalStateException("tenant not found"));
             return work.apply(new Disposal(h.jdbc(), tenantId, TenantStatus.valueOf(tenantStatus)));
@@ -101,6 +102,13 @@ public final class JdbcDisposalStore implements DisposalStore {
             this.jdbc = jdbc;
             this.tenant = tenant;
             this.status = status;
+        }
+
+        /** A parent that was listed but is not there to delete means the tenant's state moved: roll the tenant back. */
+        private static void exactlyOne(int deleted) {
+            if (deleted != 1) {
+                throw new IllegalStateException("a disposal delete removed " + deleted + " rows, expected 1");
+            }
         }
 
         @Override
@@ -158,8 +166,8 @@ public final class JdbcDisposalStore implements DisposalStore {
                 jdbc.sql("delete from comply." + table + " where tenant_id = :t and scan_id = :s")
                         .param("t", tenant).param("s", scanId).update();
             }
-            jdbc.sql("delete from comply.scan where tenant_id = :t and scan_id = :s")
-                    .param("t", tenant).param("s", scanId).update();
+            exactlyOne(jdbc.sql("delete from comply.scan where tenant_id = :t and scan_id = :s")
+                    .param("t", tenant).param("s", scanId).update());
         }
 
         @Override
@@ -182,8 +190,9 @@ public final class JdbcDisposalStore implements DisposalStore {
                 jdbc.sql("delete from comply." + table + " where tenant_id = :t and scope_version_id = :v")
                         .param("t", tenant).param("v", scopeVersionId).update();
             }
-            jdbc.sql("delete from comply.assessment_scope_version where tenant_id = :t and scope_version_id = :v")
-                    .param("t", tenant).param("v", scopeVersionId).update();
+            exactlyOne(jdbc.sql("delete from comply.assessment_scope_version"
+                    + " where tenant_id = :t and scope_version_id = :v")
+                    .param("t", tenant).param("v", scopeVersionId).update());
         }
 
         @Override
@@ -206,8 +215,9 @@ public final class JdbcDisposalStore implements DisposalStore {
         public void deleteContextVersion(UUID contextVersionId) {
             jdbc.sql("delete from comply.fact_assertion where tenant_id = :t and context_version_id = :v")
                     .param("t", tenant).param("v", contextVersionId).update();
-            jdbc.sql("delete from comply.operating_context_version where tenant_id = :t and context_version_id = :v")
-                    .param("t", tenant).param("v", contextVersionId).update();
+            exactlyOne(jdbc.sql("delete from comply.operating_context_version"
+                    + " where tenant_id = :t and context_version_id = :v")
+                    .param("t", tenant).param("v", contextVersionId).update());
         }
 
         @Override

@@ -83,7 +83,8 @@ class RetentionRunIT {
     /** Ids of what one tenant holds; the "old" ones are back-dated past the thirty days. */
     record Seeded(TenantId tenant, UUID expiredScan, UUID freshScan, UUID oldScope, UUID currentScope,
             UUID oldContext, UUID currentContext, UUID freshScope, UUID freshContext, UUID oldOutbox, UUID freshOutbox,
-            UUID unpublishedOutbox, String oldKey, String freshKey, UUID oldExplanation, UUID freshExplanation) {
+            UUID unpublishedOutbox, String oldKey, String freshKey, UUID oldExplanation, UUID freshExplanation,
+            UUID runningScan, String expiredScanKey, UUID expiredScanExplanation) {
     }
 
     static TenantId tenant() {
@@ -155,12 +156,15 @@ class RetentionRunIT {
         UUID s3 = ScanSeeds.scope(admin, tenant, c3);
         UUID fresh = ScanSeeds.scan(admin, tenant, c3, s3, published);
         ScanSeeds.completedResult(admin, tenant, fresh, 1);
+        // A scan still in flight, back-dated past the cutoff below: only a terminal scan may ever be disposed.
+        UUID running = ScanSeeds.scan(admin, tenant, c3, s3, published);
 
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         Seeded seeded = new Seeded(tenant, expired, fresh, s1, s2, c1, c2, s3, c3,
                 outbox(tenant, OLD, OLD), outbox(tenant, now, now), outbox(tenant, OLD, null),
                 key(tenant, fresh, OLD), key(tenant, fresh, now),
-                explanation(tenant, fresh, "model-old", OLD), explanation(tenant, fresh, "model-new", now));
+                explanation(tenant, fresh, "model-old", OLD), explanation(tenant, fresh, "model-new", now),
+                running, key(tenant, expired, now), explanation(tenant, expired, "model-expired-scan", now));
         usage(tenant, LocalDate.now(ZoneOffset.UTC).minusYears(2).withDayOfMonth(1));
         usage(tenant, LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1));
 
@@ -173,6 +177,9 @@ class RetentionRunIT {
             jdbc.sql("update comply.scan set accepted_at = :o, status_changed_at = :o, completed_at = :o "
                     + "where tenant_id = :t and scan_id = :s").param("o", OLD).param("t", tenant.value())
                     .param("s", expired).update();
+            jdbc.sql("update comply.scan set accepted_at = :o, status_changed_at = :o "
+                    + "where tenant_id = :t and scan_id = :s").param("o", OLD).param("t", tenant.value())
+                    .param("s", running).update();
             jdbc.sql("update comply.operating_context_version set created_at = :o "
                     + "where tenant_id = :t and context_version_id in (:a, :b)").param("o", OLD)
                     .param("t", tenant.value()).param("a", c1).param("b", c2).update();
@@ -209,6 +216,11 @@ class RetentionRunIT {
         assertThat(present("scan", "scan_id", s.expiredScan())).as("expired scan").isFalse();
         assertThat(count("scan_result", "scan_id", s.expiredScan())).as("expired scan result").isZero();
         assertThat(count("applicability_result", "scan_id", s.expiredScan())).as("expired rule results").isZero();
+        assertThat(present("scan_idempotency_key", "idempotency_key", s.expiredScanKey())).as("key of expired scan")
+                .isFalse();
+        assertThat(present("scan_explanation", "explanation_id", s.expiredScanExplanation()))
+                .as("explanation of expired scan").isFalse();
+        assertThat(present("scan", "scan_id", s.runningScan())).as("old but still running scan").isTrue();
         assertThat(present("scan", "scan_id", s.freshScan())).as("fresh scan").isTrue();
         assertThat(count("scan_result", "scan_id", s.freshScan())).as("fresh scan result").isEqualTo(1);
         assertThat(present("assessment_scope_version", "scope_version_id", s.oldScope())).as("old scope").isFalse();
@@ -379,7 +391,7 @@ class RetentionRunIT {
         return new TransactionTemplate(new DataSourceTransactionManager(ds)).execute(status -> {
             jdbc.sql("select set_config('app.tenant_id', :t, true)").param("t", tenant.value().toString())
                     .query(String.class).single();
-            jdbc.sql("select status from comply.tenant where tenant_id = :t for update")
+            jdbc.sql("select status from comply.tenant where tenant_id = :t for no key update")
                     .param("t", tenant.value()).query(String.class).single();
             jdbc.sql("insert into comply.legal_hold (tenant_id, hold_id, reason_code, placed_at, placed_by) "
                     + "values (:t, :h, 'LITIGATION', now(), 'it')").param("t", tenant.value())

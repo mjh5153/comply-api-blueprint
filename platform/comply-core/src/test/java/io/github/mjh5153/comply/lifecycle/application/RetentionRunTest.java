@@ -7,7 +7,6 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.lifecycle.application.port.DisposalStore;
 import io.github.mjh5153.comply.lifecycle.application.port.DispositionTelemetry;
 import io.github.mjh5153.comply.lifecycle.application.port.TenantDisposal;
-import io.github.mjh5153.comply.lifecycle.domain.DeletionState;
 import io.github.mjh5153.comply.lifecycle.domain.DisposalStep;
 import io.github.mjh5153.comply.lifecycle.domain.DispositionOutcome;
 import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicies;
@@ -410,12 +409,9 @@ class RetentionRunTest {
 
         assertThat(good.calls).contains("deleteExpiredOutbox", "deleteExpiredUsage");
         assertThat(telemetry.failures).containsExactly("IllegalStateException");
+        assertThat(bad.calls).as("the failing tenant had already counted its outbox rows").contains("deleteExpiredOutbox");
+        assertThat(telemetry.records).as("the rolled-back tenant's partial counts are excluded")
+                .filteredOn(r -> r.startsWith("POL-OUTBOX:DISPOSED:")).containsExactly("POL-OUTBOX:DISPOSED:2");
         assertThat(store.agentCutoffs).as("the shared catalog is still disposed").hasSize(1);
-    }
-
-    @Test
-    @Tag("DATA-14")
-    void DATA14_deletionStateIsDeclaredForTheNextTask() {
-        assertThat(DeletionState.values()).isNotEmpty();
     }
 }

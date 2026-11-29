@@ -1,12 +1,12 @@
 package io.github.mjh5153.comply.runtime.api.web;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.jdbc.DisposerPool;
 import io.github.mjh5153.comply.lifecycle.application.RetentionRun;
 import io.github.mjh5153.comply.lifecycle.domain.LifecycleError;
 import io.github.mjh5153.comply.lifecycle.domain.LifecycleException;
 import io.github.mjh5153.comply.runtime.api.dto.RunSummaryResponse;
 import io.github.mjh5153.comply.runtime.api.security.ScanOperatorAccess;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,11 +23,10 @@ public class DispositionController {
     private final ScanOperatorAccess access;
     private final boolean disposerConfigured;
 
-    public DispositionController(RetentionRun retention, ScanOperatorAccess access,
-            @Value("${comply.disposer-db.url:}") String disposerDbUrl) {
+    public DispositionController(RetentionRun retention, ScanOperatorAccess access, DisposerPool pool) {
         this.retention = retention;
         this.access = access;
-        this.disposerConfigured = disposerDbUrl != null && !disposerDbUrl.isBlank();
+        this.disposerConfigured = pool.dataSource().isPresent();
     }
 
     @PostMapping("/internal/disposition/run")
