@@ -257,7 +257,7 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
    - DATA-25 boots the API and the worker, and asserts that each runtime's registry holds exactly the entries with its `registeredIn`.
    - `normalization_run` and `normalized_unit` get `registeredIn: ingestion`. The ingestion runtime has no registry yet, so DATA-25 checks them by inventory only, and the gate record says so.
    - The inventory gains three entries, each with `registeredIn: platform`:
-     - `current_published`: shared and reconcilable;
+     - `current_published_pointer` (the inventory name for the `current_published` table, which keeps its own name and class): shared and reconcilable;
      - `telemetry`: `POL-TELEMETRY`;
      - `cloud_sql_backups`: `comply.disposition.backup-retention`.
 4. **When a context version can be disposed of.**
@@ -279,7 +279,7 @@ Items marked **human** need an explicit decision at Gate B. The rest are correct
 9. **Which triggers need disposer exceptions.**
    - The scan result tables have no append-only triggers (V9 created none).
    - Only the context and scope `_immutable` triggers and the `inference_run` and `agent_tool_invocation` triggers need disposer exceptions.
-   - They are recreated with two new functions that let a DELETE through when `pg_has_role(current_user, 'data_disposer', 'MEMBER')`.
+   - They are recreated with two new functions that let a DELETE through when the session role inherits the privileges of `data_disposer` and is not a superuser: `pg_has_role(current_user, 'data_disposer', 'USAGE') AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)`. (`MEMBER` would also admit superusers and the migrator that created the role.)
    - The audit triggers, `reject_mutation()` and `reject_record_change()` are unchanged.
 10. **Tenant ids in admin paths.**
     - Admin endpoints pass the path tenant id as a `String` to the core use cases, which parse it with `TenantId.of`.
@@ -770,11 +770,13 @@ CREATE TRIGGER operating_context_version_supersedes BEFORE INSERT ON comply.oper
 CREATE TRIGGER assessment_scope_version_supersedes BEFORE INSERT ON comply.assessment_scope_version
     FOR EACH ROW EXECUTE FUNCTION comply.check_supersedes_exists();
 
--- Disposer exceptions (decision 9). Audit tables keep reject_mutation() unchanged.
+-- Disposer exceptions (decision 9). Audit tables keep reject_mutation() unchanged. Only a role that inherits
+-- data_disposer deletes: USAGE, not MEMBER, because MEMBER is also true for superusers and for the migrator that created the role.
 CREATE FUNCTION comply.reject_mutation_unless_disposer_delete() RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, comply AS $$
 BEGIN
-    IF TG_OP = 'DELETE' AND pg_has_role(current_user, 'data_disposer', 'MEMBER') THEN
+    IF TG_OP = 'DELETE' AND pg_has_role(current_user, 'data_disposer', 'USAGE')
+       AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
         RETURN OLD;
     END IF;
     RAISE EXCEPTION 'comply: % on %.% rejected: audit tables are append-only', TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME
@@ -783,7 +785,8 @@ END $$;
 CREATE FUNCTION comply.reject_record_change_unless_disposer_delete() RETURNS trigger LANGUAGE plpgsql
     SET search_path = pg_catalog, comply AS $$
 BEGIN
-    IF TG_OP = 'DELETE' AND pg_has_role(current_user, 'data_disposer', 'MEMBER') THEN
+    IF TG_OP = 'DELETE' AND pg_has_role(current_user, 'data_disposer', 'USAGE')
+       AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
         RETURN OLD;
     END IF;
     RAISE EXCEPTION 'comply: % on %.% rejected: the record is immutable', TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME
@@ -885,7 +888,7 @@ If `tenant_audit_event` has an `actor_ref` or `action` constraint the disposer's
       rebuildFrom: on demand from scan_result and evidence_bundle (DEC-EXPLAIN-ONDEMAND)
       purgeBy: the disposer explanations step (tenant deletion) and the retention run (POL-TENANT-RESULT)
       registeredIn: api
-    - name: current_published
+    - name: current_published_pointer
       rebuildFrom: latest PUBLISHED catalog_version_status row, cross-checked with the catalog.publish audit event
       purgeBy: not tenant data; PublishedPointerReconciler reports drift
       registeredIn: platform
@@ -2368,6 +2371,7 @@ public final class PublishedPointerReconciler {
   - Load `comply/purpose-register.yaml` through the existing register loader used by `PurposeRegisterIT`.
   - The set of `derivedCopies` names with `registeredIn: api` equals the set of `registry.all()` names. Today both are `{"scan_explanation"}`.
   - Every entry with `registeredIn: platform` or `ingestion` has a non-blank `purgeBy`.
+  - The inventory names the pointer `current_published_pointer`; the `current_published` table and its systemOfRecord class keep their names, and the name check in `PurposeRegisterIT` is unchanged.
 
 `WorkerDerivedCopyIT` (worker, `@SpringBootTest`, the existing worker IT base):
 - `DATA25_workerRegistryMatchesTheRegister`, tagged `DATA-25`: the names with `registeredIn: worker` equal the worker registry's names, `{"evidence_bundle"}`.
@@ -2472,7 +2476,7 @@ Expected: PASS, with prod at 48 of 50 and dev at 21.
 5. **Derived copies:**
    - the inventory and `registeredIn`;
    - rebuilding the bundle cache;
-   - a `current_published` drift report and how to correct it. A human publishes again; the reconciler never writes.
+   - a `current_published` drift report (inventory entry `current_published_pointer`) and how to correct it. A human publishes again; the reconciler never writes.
 6. **DEC-CRED:** two leaked database passwords remain in git history and must be rotated before the first deployment.
 
 The runbook names no credential value.

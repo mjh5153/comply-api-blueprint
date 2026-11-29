@@ -224,6 +224,10 @@ derivedCopies:
     rebuildFrom: on demand from scan_result and evidence_bundle (DEC-EXPLAIN-ONDEMAND)
     purgeBy: the disposer explanations step (tenant deletion) and the retention run (POL-TENANT-RESULT)
     registeredIn: api
+  - name: current_published_pointer
+    rebuildFrom: latest PUBLISHED catalog_version_status row, cross-checked with the catalog.publish audit event
+    purgeBy: not tenant data; PublishedPointerReconciler reports drift
+    registeredIn: platform
   - name: telemetry
     rebuildFrom: not rebuilt; opaque references only
     purgeBy: POL-TELEMETRY (Cloud Logging and Monitoring retention)

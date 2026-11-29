@@ -252,7 +252,7 @@ its holds, its tombstones, its deletion row and its audit events are kept.
   §5.6; INSERT and UPDATE on `legal_hold`, `tenant_deletion`, `disposition_tombstone`; UPDATE
   (`status`) on `tenant`. A role-scoped SELECT policy `disposer_read` on `tenant`.
 - The append-only triggers on `inference_run`, `agent_tool_invocation` and the scan result
-  tables allow DELETE when the session role is a member of `data_disposer`. The audit table
+  tables allow DELETE when the session role inherits the privileges of `data_disposer` and is not a superuser. The audit table
   triggers are unchanged.
 - New tenant tables (tenant id leads every key; `tenant_isolation` policy):
   - `scan_explanation` (key columns of §5.1, status, finding code, body `jsonb`, input,
@@ -276,7 +276,7 @@ its holds, its tombstones, its deletion row and its audit events are kept.
   `derivedCopy`, and `DATA25_everyDerivedStoreIsRegistered` boots the application context and
   asserts the registry holds exactly those names. Registered: the evidence bundle cache, the
   explanation cache, the scan idempotency index. The normalization reuse key and the
-  `current_published` pointer are recorded as shared and reconcilable, not tenant-purged.
+  `current_published` pointer (inventory entry `current_published_pointer`) are recorded as shared and reconcilable, not tenant-purged.
   Logs, traces and metrics hold opaque references only and are covered by `POL-TELEMETRY` on
   the platform side; the inventory lists them as such.
 - Rebuild and reconcile: the evidence bundle cache is deleted and rebuilt from the catalog
