@@ -41,6 +41,24 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- Test only: the worker ITs reuse the API's intake and cancel helpers; no main code depends on the API. -->
+            <groupId>io.github.mjh5153.comply</groupId>
+            <artifactId>comply-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mjh5153.comply</groupId>
+            <artifactId>comply-api</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>postgresql</artifactId>
             <scope>test</scope>

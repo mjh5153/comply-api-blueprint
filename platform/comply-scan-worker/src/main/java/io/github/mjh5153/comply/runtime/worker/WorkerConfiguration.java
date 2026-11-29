@@ -1,0 +1,116 @@
+package io.github.mjh5153.comply.runtime.worker;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.identity.ScanCommandAuthenticator;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcFailures;
+import io.github.mjh5153.comply.adapters.jdbc.ScanAdapters;
+import io.github.mjh5153.comply.adapters.json.ScanRequestedV1Codec;
+import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
+import io.github.mjh5153.comply.runtime.worker.security.DenyAllPushAuthenticator;
+import io.github.mjh5153.comply.runtime.worker.security.PushAuthenticator;
+import io.github.mjh5153.comply.scan.application.EvidenceAssembler;
+import io.github.mjh5153.comply.scan.application.ScanExecution;
+import io.github.mjh5153.comply.scan.application.ScanSettings;
+import io.github.mjh5153.comply.scan.application.port.ContextRepository;
+import io.github.mjh5153.comply.scan.application.port.EvidenceBundleStore;
+import io.github.mjh5153.comply.scan.application.port.PublishedRulesetReader;
+import io.github.mjh5153.comply.scan.application.port.ScanMessageCodec;
+import io.github.mjh5153.comply.scan.application.port.ScanRepository;
+import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
+import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
+import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.Set;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Wires scan execution on the worker pool. The DataSource bean is the only one in this application and logs in as
+ * worker_rw (decision 10); every adapter is built on it with the static ScanAdapters factories, so the worker never
+ * holds the API's login and never creates the relay pool. Each adapter is wrapped so a database that is unavailable
+ * reaches ScanExecution as a TransientFailure, which it answers with a redelivery (TEST-08). Nothing here refers to
+ * fetching, ingestion or normalization (NG-10, NG-03).
+ */
+@Configuration(proxyBeanMethods = false)
+@Implements({"REL-10", "TEST-08", "SEC-03"})
+class WorkerConfiguration {
+    @Bean
+    ScanSettings scanSettings(@Value("${comply.scan.expiry}") Duration expiry,
+            @Value("${comply.scan.stage-lease}") Duration stageLease,
+            @Value("${comply.scan.estimated-completion-seconds}") int estimatedCompletionSeconds) {
+        // The worker reads none of the intake settings; positive defaults satisfy the record's checks.
+        return new ScanSettings(expiry, stageLease, estimatedCompletionSeconds, Duration.ofDays(7), Set.of(), 100,
+                Duration.ofSeconds(30));
+    }
+
+    @Bean
+    ScanMessageCodec scanMessageCodec(ObjectMapper mapper) {
+        return new ScanRequestedV1Codec(mapper);
+    }
+
+    @Bean
+    ScanCommandAuthenticator scanCommandAuthenticator() {
+        return new ScanCommandAuthenticator();
+    }
+
+    /** The log-only telemetry; the observability task replaces it with the metered one. */
+    @Bean
+    @ConditionalOnMissingBean(ScanTelemetry.class)
+    ScanTelemetry scanTelemetry() {
+        return new WorkerScanTelemetry();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(PushAuthenticator.class)
+    PushAuthenticator pushAuthenticator() {
+        return new DenyAllPushAuthenticator();
+    }
+
+    @Bean
+    ScanRepository scanRepository(DataSource workerPool) {
+        return JdbcFailures.translating(ScanRepository.class, ScanAdapters.scanRepository(workerPool));
+    }
+
+    @Bean
+    ScanResultRepository scanResultRepository(DataSource workerPool) {
+        return JdbcFailures.translating(ScanResultRepository.class, ScanAdapters.scanResultRepository(workerPool));
+    }
+
+    @Bean
+    ContextRepository contextRepository(DataSource workerPool) {
+        return JdbcFailures.translating(ContextRepository.class, ScanAdapters.contextRepository(workerPool));
+    }
+
+    @Bean
+    ScopeRepository scopeRepository(DataSource workerPool) {
+        return JdbcFailures.translating(ScopeRepository.class, ScanAdapters.scopeRepository(workerPool));
+    }
+
+    @Bean
+    PublishedRulesetReader publishedRulesetReader(DataSource workerPool) {
+        return JdbcFailures.translating(PublishedRulesetReader.class, ScanAdapters.publishedRulesetReader(workerPool));
+    }
+
+    /** On the worker pool: only worker_rw may write the bundle table. Registered as a derived copy when a registry exists. */
+    @Bean
+    EvidenceBundleStore evidenceBundleStore(DataSource workerPool, ObjectProvider<DerivedCopyRegistry> registry) {
+        return JdbcFailures.translating(EvidenceBundleStore.class, ScanAdapters.evidenceBundleStore(workerPool,
+                Clock.systemUTC(), Optional.ofNullable(registry.getIfAvailable())));
+    }
+
+    @Bean
+    ScanExecution scanExecution(ScanRepository scans, ScanResultRepository results, ContextRepository contexts,
+            ScopeRepository scopes, PublishedRulesetReader reader, EvidenceBundleStore store, ScanTelemetry telemetry,
+            ScanSettings settings) {
+        Clock clock = Clock.systemUTC();
+        return new ScanExecution(scans, results, contexts, scopes, reader, new EvidenceAssembler(reader, store, clock),
+                telemetry, settings, clock);
+    }
+}

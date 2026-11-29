@@ -112,12 +112,69 @@ public final class ScanSeeds {
         return new Published(catalog, ruleset, ruleIds);
     }
 
+    /**
+     * Gives a published catalog version the normalized units its rules cite, so an evidence bundle can be built from
+     * it: one new SUCCEEDED normalization run holding one CONTROL unit per locator, and one catalog_version_member
+     * row. Additive: {@link #publishedRuleset} is unchanged, and a test that never builds a bundle need not call this.
+     */
+    public static UUID withUnits(PostgresTestDatabase db, Published published, List<String> unitLocators) {
+        UUID run = UUID.randomUUID();
+        db.admin().sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count,
+                    processed_at)
+                values (:run, 'nist-sp-800-53-r5', :request, :hash, 'oscal-catalog-json', 1, 'canonical/1', :registry,
+                    'SUCCEEDED', null, :count, now())""")
+                .param("run", run).param("request", "u" + run.toString().replace("-", "").substring(0, 12))
+                .param("hash", randomHash()).param("registry", randomHash()).param("count", unitLocators.size())
+                .update();
+        int ordinal = 1;
+        for (String locator : unitLocators) {
+            db.admin().sql("""
+                    insert into comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body)
+                    values (:run, :locator, null, :ordinal, 'CONTROL', cast(:body as jsonb))""")
+                    .param("run", run).param("locator", locator).param("ordinal", ordinal++)
+                    .param("body", "{\"title\":\"unit " + locator + "\"}").update();
+        }
+        db.admin().sql("insert into comply.catalog_version_member (catalog_version_id, run_id) values (:c, :r)")
+                .param("c", published.catalogVersionId()).param("r", run).update();
+        return run;
+    }
+
     /** An operating context version with no facts. Returns its id. */
     public static UUID context(JdbcClient jdbc, TenantId tenant) {
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into comply.operating_context_version (tenant_id, context_version_id, supersedes, "
                 + "content_hash, created_at) values (:t, :id, null, :h, now())")
                 .param("t", tenant.value()).param("id", id).param("h", randomHash()).update();
+        return id;
+    }
+
+    /**
+     * Like {@link #context} but its stored hash is the real hash of an empty assertion list, so the domain can
+     * rebuild it (a worker reads the context back through the domain's own integrity check).
+     */
+    public static UUID readableContext(JdbcClient jdbc, TenantId tenant) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("insert into comply.operating_context_version (tenant_id, context_version_id, supersedes, "
+                + "content_hash, created_at) values (:t, :id, null, :h, now())")
+                .param("t", tenant.value()).param("id", id)
+                .param("h", io.github.mjh5153.comply.scan.domain.OperatingContextVersion.hashOf(List.of()).value())
+                .update();
+        return id;
+    }
+
+    /** Like {@link #scope}, including the prefix {@code nist} and nothing else, with its real hash. */
+    public static UUID readableScope(JdbcClient jdbc, TenantId tenant, UUID contextVersionId) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("insert into comply.assessment_scope_version (tenant_id, scope_version_id, context_version_id, "
+                + "supersedes, content_hash, created_at) values (:t, :id, :c, null, :h, now())")
+                .param("t", tenant.value()).param("id", id).param("c", contextVersionId)
+                .param("h", io.github.mjh5153.comply.scan.domain.AssessmentScopeVersion
+                        .hashOf(List.of("nist"), List.of(), List.of()).value())
+                .update();
+        jdbc.sql("insert into comply.scope_regulation (tenant_id, scope_version_id, prefix, included) "
+                + "values (:t, :id, 'nist', true)").param("t", tenant.value()).param("id", id).update();
         return id;
     }
 

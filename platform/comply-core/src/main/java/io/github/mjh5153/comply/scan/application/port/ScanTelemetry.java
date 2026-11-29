@@ -49,4 +49,11 @@ public interface ScanTelemetry {
     /** Event outbox.drain: how many rows one drain published. */
     default void drained(int publishedCount) {
     }
+
+    /**
+     * Event scan.failed: the scan id, the failure code (such as DB_UNAVAILABLE or PINNED_VERSION_MISSING) and the
+     * exception's simple class name. Never a message or a cause (OBS-03).
+     */
+    default void scanFailed(UUID scanId, String failureReason, String errorType) {
+    }
 }

@@ -391,6 +391,16 @@ class ArchitectureTest {
                 .check(classes);
     }
 
+    @Test
+    @Tag("NG-10")
+    @Tag("NG-03")
+    void NG10_NG03_scanHasNoPathToIngestionNormalizationOrFetching() {
+        noClasses().that().resideInAnyPackage(ROOT + ".scan..", ROOT + ".rules..", ROOT + ".runtime.worker..")
+                .should().dependOnClassesThat().resideInAnyPackage(ROOT + ".ingestion..", ROOT + ".normalization..",
+                        ROOT + ".adapters.fetch..", ROOT + ".adapters.normalize..", "okhttp3..")
+                .check(classes);
+    }
+
     private static List<String> parameterNames(List<JavaClass> types) {
         return types.stream().map(JavaClass::getName).toList();
     }

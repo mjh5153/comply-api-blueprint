@@ -1,9 +1,12 @@
-# implements: TF-07, TF-08, OBS-03, OBS-29
+# implements: TF-07, TF-08, OBS-03, OBS-29, REL-10, TF-09
 spring:
   application:
     name: comply-scan-worker
   main:
     banner-mode: off
+  lifecycle:
+    # TF-09: below Cloud Run's 30 s termination grace, so an in-flight push finishes or is redelivered.
+    timeout-per-shutdown-phase: 25s
   datasource:
     url: ${COMPLY_DB_URL}
     username: ${COMPLY_DB_USER}
@@ -29,6 +32,10 @@ server:
     accept-count: 20
 
 comply:
+  scan:
+    expiry: PT1H
+    stage-lease: PT5M
+    estimated-completion-seconds: 60
   observability:
     metrics:
       # OBS-29: otlp | prometheus | none. Deployed services set COMPLY_METRICS_EXPORT=otlp.
