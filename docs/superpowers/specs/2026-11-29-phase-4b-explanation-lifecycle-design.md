@@ -1,7 +1,8 @@
 # Phase 4b — Explanation and Data Lifecycle: Design Specification
 
 - Date: 2026-11-29
-- Status: Draft for Gate A. Design approved by the human on 2026-11-29 ("Yes looks right").
+- Status: Approved at Gate A (human, 2026-11-29, "Approve gate A", on 0414e9d). Design approved
+  by the human on 2026-11-29 ("Yes looks right").
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
   (the umbrella spec, §7.2–7.4, §9.5, §11.3). This spec narrows it for slice P4b and does not
   override it. Where the two disagree, the umbrella spec governs and this spec is corrected,
