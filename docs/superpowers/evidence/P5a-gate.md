@@ -184,7 +184,9 @@ Decision 14's list, entry by entry:
 - **Only the worker's terminal moves are measured** (decision 5). The API's lazy expiry and stale-cancel moves are not.
 - **The dashboard's outbox-age tile reads the existing workload metric, not a log metric.** It has data only once a metrics export pipeline exists.
 - **The load figures are local and the model is stubbed.** P5b re-measures on the deployed stack (NFR-01). Task 9 departures from the brief: (1) the `exec:java` goal is dropped from the command line, because with `-am` it also ran in the parent module, which has exec-maven-plugin 3.8.0 and no `mainClass`; the plugin execution `load-harness` is bound to `test-compile` inside the `comply-load` profile instead (same plugin, same version, worker pom only); (2) the profile sets `api.version=1.44` (what the parent gives failsafe) because Testcontainers cannot talk to the local Docker 29 daemon without it; (3) `LoadPushAuthenticator` is a `@TestConfiguration` rather than `@Configuration` so the worker ITs do not see two `@Primary` beans, and the worker is started with `--spring.main.allow-bean-definition-overriding=true` and the class as an explicit source; (4) `anyCompleted()` returns a `Completed(scanId, token)` record; (5) "small" contexts carry one assertion (`hipaa.covered_entity`) because the API refuses a fact no published rule needs (`FACT_NOT_REQUIRED`); (6) servers bind to `127.0.0.1` and the harness uses the JDK `HttpClient`; (7) after each cell the harness waits up to 10 s for the cost summary count to catch up; (8) push errors from the bridge are added to the cell's error count. No threshold, sleep or cell size was changed.
-- **2 unexplained `ADMISSION_LIMIT` refusals at concurrency 10 / large** (in both Task 9's run and this gate's regenerated run). They are designed refusals (Retry-After 30 s, latency clock restarts at the retried 202, zero errors). A possible cause is a lag in releasing the admission slot after `COMPLETED`; it was not investigated. NFR-09 allows refusals; this is flagged so it is not read as explained.
+- **2 `ADMISSION_LIMIT` refusals at concurrency 10 / large** (in both Task 9's run and this gate's regenerated run). Expected behaviour, not a defect. The harness (`LoadHarness.java:142-161`) uses 5 tenants at concurrency 10 and submits 24 tasks round-robin to a FIFO pool. Scans finish out of order, so a later task can start while two earlier scans of the same tenant are still running, and the third is correctly refused by the per-tenant limit of 2 (`JdbcScanRepository.java:39`; the live count of active scans is at :133-143, so there is no slot-release lag). Large scans vary most in latency, which is why it shows at 10/large; at concurrency 25 all 24 tasks start at once with at most 2 per tenant, so there are none. Refusals carry Retry-After 30 s, the latency clock restarts at the retried 202, and there were zero errors. NFR-09 allows refusals. A per-tenant in-flight cap in the harness is a P5b option.
+- **Worker pool usage is not observed.** Only the API logs `db_pool_usage` (`PoolUsageReporter`), so OBS-22 cannot see worker pool saturation. Wiring it into the worker is a P5b item.
+- **The new scheduler job `comply-derived-state-check` will get 401 or 403 in production** (`infra/terraform/modules/comply-stack/main.tf:319-341`). Nothing maps the scheduler identity to the operator tenant and the `DERIVED_STATE_CHECK` role, and there is still no OIDC verifier. This is the same gap as the drain and disposition jobs in section 6.2, so the daily DATA-42/OBS-24 check looks deployed but will not run.
 - **The `images` job has never run on a real runner.** It cannot succeed until three repository variables exist: `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY`. Nothing was pushed or signed in this phase; `CiWorkflowTest` checks the job's text only. The login step departs from the plan's YAML by human ruling (section 4). One aggregate SBOM is attested to all three images, and actions are pinned to major tags, not SHAs.
 - **The `comply-tenant-ref-key` secret is a prerequisite for the scan service account** (decision 15). The secret already exists for the API (P4a); Terraform now also grants the scan service account access and adds `COMPLY_TENANT_REF_KEY` to the worker's `env_from_sm`. The worker will not start without the secret, and the Terraform change is edited, not planned or applied.
 - **The GCP monitoring aggregations are unverified until a `terraform plan` runs.** `ALIGN_PERCENTILE_99` with `REDUCE_MAX` on a DELTA distribution metric, and `denominator_filter` on a log-based metric, were mandated by the plan's brief and could not be checked locally. No `terraform` command was run in this phase.
@@ -211,7 +213,7 @@ Copied from `P4b-gate.md` section 5.
 
 ### 6.3 Deferred minor findings from this phase
 
-All items below are **open; triaged by final review**, grouped by task (from the progress ledger).
+All items below are **open and carried over** unless marked fixed (final review triage, see 6.4), grouped by task (from the progress ledger).
 
 - **Task 1.** Umbrella spec:137 Phase column text still says `P0..P5`. DEC-P2/P3-SPLIT order text ends `< P5` (historical). PROC-09 sits in P5a while launch follows P5b: ruled intended (PROC-09 means no self-declared readiness, met by the README; launch approval itself follows P5b).
 - **Task 2.**
@@ -236,9 +238,22 @@ All items below are **open; triaged by final review**, grouped by task (from the
   - The GCP aggregation warning (above).
 - **Task 6.** Duplicated owner and policy assertions and a possible NPE on null meta (brief-verbatim).
 - **Task 7.** One aggregate SBOM attested to all three images; actions pinned to major tags, not SHAs; the SEC-22 test is substring-only.
-- **Task 8.** No RED run for the rollback scripts; `RunbookTest` does not verify cited event names; the schema snapshot ignores column ordinal.
-- **Task 9.** The 2 unexplained `ADMISSION_LIMIT` refusals; the "refusals > 20" check runs after a sleep; stderr diagnostics; `scans >= 20` is not tied to 24.
-- **Task 10.** The README legend says `Implemented` rows "passed its phase gate" but the test checks only register status; the `phase:P0` row's evidence says "P1 gate record" (the file is `P0-discovery.md`).
+- **Task 8.** Runbook citations (`RunbookTest` does not verify cited event or tile names): **fixed in the final review wave** (operations.md OBS-20, OBS-23 and replay text corrected; extending the test is carried over). Open: no RED run for the rollback scripts; `RunbookTest` does not verify cited event names; the schema snapshot ignores column ordinal.
+- **Task 9.** The 2 `ADMISSION_LIMIT` refusals' explanation: **fixed in the final review wave** (section 6.1). Open: the "refusals > 20" check runs after a sleep; stderr diagnostics; `scans >= 20` is not tied to 24.
+- **Task 10.** **Fixed in the final review wave:** the README legend and the `phase:P0` evidence text (was: the README legend says `Implemented` rows "passed its phase gate" but the test checks only register status; the `phase:P0` row's evidence says "P1 gate record" (the file is `P0-discovery.md`)).
+
+### 6.4 Final review
+
+The final whole-branch review (`5f94cf1..33e0820`, no Critical findings) found 3 Important and 5 Minor items and triaged the 35 deferred minors in 6.3: 3 fixed, 32 carried over. Fixed in the final review wave (documentation only): the admission-refusal explanation (6.1), the runbook citations (OBS-20 worker pool tile, OBS-23 worker retry, DLQ tenant id), the derived-state job's production auth gap (6.1), and the README legend and P0 evidence text.
+
+Carried over as the review triaged them:
+
+- Minor 4: `PushController.java:96-97` starts the span twice (harmless).
+- Minor 5: a drained outbox row from before V11 has a null traceparent, so `TracingCommandPublisher` stamps the drain thread's current span on it (low impact).
+- Minor 6: `ComplyMeterTagGuard.java:15` approves a `pool` tag key that no meter uses.
+- Minor 8: `PoolUsageReporter` swallows exceptions without logging.
+- The remaining 32 deferred minors in 6.3 (Tasks 1 to 9 other than the three fixed items): no behaviour risk, covered end to end or needing a `terraform plan`.
+- P5b recommendations: a per-tenant in-flight cap in the load harness, `db_pool_usage` from the worker, and a `RunbookTest` check that every cited `jsonPayload.event` exists in main code.
 
 ## 7. DEC-CRED
 

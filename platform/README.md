@@ -14,7 +14,7 @@ Each capability is labelled with how it is known, and cites the requirement rows
 `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` it rests on (`phase:Pn` means every row of
 that phase). `ReadmeTruthLabelsTest` checks every label against those rows in each build.
 
-- **Implemented**: every cited row is implemented and passed its phase gate.
+- **Implemented**: every cited row is marked IMPLEMENTED in the register. The test enforces that and nothing more.
 - **Measured (locally)**: implemented, and backed by the local load report. Measured on one machine with the model
   stubbed; not a production figure, and not a commitment.
 - **Planned**: at least one cited row is not built yet.
@@ -22,7 +22,7 @@ that phase). `ReadmeTruthLabelsTest` checks every label against those rows in ea
 
 | Capability | Label | Register rows | Evidence |
 |---|---|---|---|
-| Discovery and platform foundation: reactor, tenancy, outbox, audit, CI checks | Implemented | phase:P0, phase:P1, phase:P1+ | P1 gate record |
+| Discovery and platform foundation: reactor, tenancy, outbox, audit, CI checks | Implemented | phase:P0, phase:P1, phase:P1+ | P0-discovery.md, P1-gate.md |
 | Source registry, secure fetching, source checks and freshness alerts | Implemented | phase:P2a | P2a gate record |
 | NIST and HIPAA normalization with golden tests | Implemented | phase:P2b | P2b gate record |
 | Validation, review, separation of duties and atomic publication | Implemented | phase:P3a | P3a gate record |

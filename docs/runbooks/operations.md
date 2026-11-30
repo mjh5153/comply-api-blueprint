@@ -21,8 +21,9 @@ metric behind it is `comply_scan_duration_ms`, built from `scan_completed` lines
 **First three checks.**
 1. Is it one slow stage or all of them? Query `jsonPayload.event="scan_completed" AND jsonPayload.outcome="COMPLETED"`
    and sort by `jsonPayload.duration_ms`; compare `retries` and `catalog_age_s` on the slowest lines.
-2. Is the worker starved? Look at the "DB pool usage" tile for the worker's `main` pool and at Cloud Run instance
-   count and CPU for the scan worker.
+2. Is the worker starved? Look at Cloud Run instance count and CPU for the scan worker. Worker connection pools are
+   not watched: only the API logs `db_pool_usage` (`PoolUsageReporter`), so the "DB pool usage" tile has no data for
+   a worker pool.
 3. Is the queue backing up? The "Outbox age" tile (`comply.outbox.oldest_unpublished_age`) and the worker
    subscription's oldest unacked message age show whether commands wait before the worker sees them.
 
@@ -88,8 +89,10 @@ rethrows. The metric is `comply_model_throttled`.
    same minutes.
 2. What is the current quota? Open the Vertex AI quota page for the model's region and compare requests and tokens
    per minute with usage.
-3. Are calls recovering? The worker retries a throttled call with backoff, so scans slow down before they fail. Watch
-   `retries` on `scan_completed` and the explanation status counts.
+3. Are calls recovering? Nothing retries a throttled call. The scan worker makes no model calls, so scans are not
+   slowed by throttling. The model is called only from the API (explanations and AI rule proposals). The gateway logs
+   `model_throttled` and rethrows: an explanation request is recorded as failed and answers `MODEL_UNAVAILABLE`, and a
+   proposal run fails closed. Watch the explanation status counts for `model_unavailable`; the caller must try again.
 
 **Where to look.** Dashboard tile "Model throttling"; the Vertex AI quota page; `comply.explanation.*` meters.
 
@@ -160,7 +163,7 @@ operator subscription holds it for a week. The "dead-lettered scan commands" ale
 
 To list them, pull from the dead-letter operator subscription without acknowledging, for example
 `gcloud pubsub subscriptions pull <dlq-operator-subscription> --limit=20` (the subscription name is the
-`dlq_subscription_id` output of the Pub/Sub module). Each message's data holds the `scanId` and the tenant reference.
+`dlq_subscription_id` output of the Pub/Sub module). Each message's data holds the `scanId` and the raw tenant id (`ScanRequested.tenant()`), which replay needs as `?tenant=`.
 
 Replay with `POST /v1/admin/scans/{scanId}/replay?tenant=<tenantId>` as an operator-tenant caller with the
 `SCAN_OPERATOR` role, not by re-publishing the dead letter. The endpoint writes a fresh outbox row with a new event
