@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.rules.domain.PublishedRule;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Reads the shared published catalog; no tenant data passes through it. */
-@Implements({"SCAN-15", "DATA-12"})
+@Implements({"SCAN-15", "DATA-12", "FR-14"})
 public interface PublishedRulesetReader {
     /** The version pair the current_published pointer names, or empty before the first publication. */
     Optional<PublishedPointer> current();
@@ -31,4 +32,9 @@ public interface PublishedRulesetReader {
     Map<String, String> unitBodies(CatalogVersionId catalog, Collection<String> locators);
 
     boolean catalogExists(CatalogVersionId catalog);
+
+    /** When the catalog version was published, if known (FR-14 catalog age). */
+    default Optional<Instant> catalogPublishedAt(CatalogVersionId catalog) {
+        return Optional.empty();
+    }
 }

@@ -9,7 +9,7 @@ import io.github.mjh5153.comply.inference.domain.AgentRunState;
 import io.github.mjh5153.comply.inference.domain.AgentStage;
 import io.github.mjh5153.comply.inference.domain.Boundary;
 import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.DraftContext;
 import io.github.mjh5153.comply.inference.domain.FailClosed;
 import io.github.mjh5153.comply.inference.domain.FailReason;

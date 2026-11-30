@@ -74,6 +74,12 @@ logAttributes:
   - finding_code
   - deletion_state
   - step
+  # Phase 5a scan_completed event (FR-14, OBS-16): counts, durations and a flag only. Consumer: the operator's
+  # cost and latency log metrics.
+  - retries
+  - catalog_age_s
+  - billable_tokens
+  - over_budget
 
 indexes:
   - name: source_check_by_request

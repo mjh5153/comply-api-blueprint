@@ -13,7 +13,7 @@ import io.github.mjh5153.comply.explanation.domain.GateFinding;
 import io.github.mjh5153.comply.explanation.domain.StoredExplanation;
 import io.github.mjh5153.comply.inference.application.PromptTemplates;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.ModelCallException;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.inference.domain.ModelResponse;

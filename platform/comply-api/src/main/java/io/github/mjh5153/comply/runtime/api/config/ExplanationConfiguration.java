@@ -10,7 +10,7 @@ import io.github.mjh5153.comply.explanation.application.port.ExplanationCodec;
 import io.github.mjh5153.comply.explanation.domain.ExplanationLimits;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
 import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerExplanationTelemetry;
 import io.github.mjh5153.comply.scan.application.ScanReads;
 import io.github.mjh5153.comply.scan.application.port.EvidenceBundleStore;
@@ -102,14 +102,12 @@ public class ExplanationConfiguration {
             ExplanationTelemetry telemetry,
             @Value("${comply.ai.explanations.prompt-version:explanation.v1}") String promptVersion,
             @Value("${comply.ai.vertex.model-id:}") String modelId,
-            @Value("${comply.ai.vertex.timeout:PT30S}") String timeout,
-            @Value("${comply.ai.cost.input-micros-per-1k:300}") long inputMicros,
-            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long outputMicros) {
+            @Value("${comply.ai.vertex.timeout:PT30S}") String timeout, CostModel costModel) {
         if (modelId == null || modelId.isBlank()) {
             throw new IllegalStateException("comply.ai.vertex.model-id must be set when explanations are enabled");
         }
         return new ExplainScan(reads, explanationEvidenceBundles, store, gateway, codec, limits,
-                new CostModel(inputMicros, outputMicros), promptVersion, modelId, Duration.parse(timeout), telemetry,
+                costModel, promptVersion, modelId, Duration.parse(timeout), telemetry,
                 Clock.systemUTC());
     }
 }

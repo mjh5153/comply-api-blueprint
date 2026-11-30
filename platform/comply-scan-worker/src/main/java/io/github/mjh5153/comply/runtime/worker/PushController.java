@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * stage (OBS-11): the message carries no accept time, so this is the worker's handling time for that delivery.
  */
 @RestController
-@Implements({"REL-06", "REL-10", "TF-09", "OBS-11"})
+@Implements({"REL-06", "REL-10", "TF-09", "OBS-11", "FR-14"})
 class PushController {
     static final String PATH = "/internal/pubsub/scan-commands";
 
@@ -71,12 +71,13 @@ class PushController {
         }
         ScanRequested scanRequested = message.get();
         DeliveryOutcome outcome;
+        int attempt = deliveryAttempt(body);
         long startedAt = System.nanoTime();
         try {
             AuthenticatedPrincipal principal = commandAuthenticator
                     .authenticate(ScanCommandAuthenticator.PREFIX + scanRequested.tenant().value())
                     .orElseThrow(() -> new IllegalStateException("scan command principal"));
-            outcome = TenantContext.callAs(principal, () -> execution.handle(scanRequested));
+            outcome = TenantContext.callAs(principal, () -> execution.handle(scanRequested, attempt));
         } catch (RuntimeException e) {
             // handle never throws; this covers only a failure to bind the tenant. Ask for a redelivery.
             LOG.warn("scan delivery failed",
@@ -130,6 +131,16 @@ class PushController {
             return Optional.of(codec.decode(payload));
         } catch (ScanMessageRejected | IllegalArgumentException | java.io.IOException e) {
             return Optional.empty();
+        }
+    }
+
+    /** The Pub/Sub delivery attempt from the envelope root, 1 when absent or below 1 (FR-14 retries). */
+    private int deliveryAttempt(String body) {
+        try {
+            int attempt = mapper.readTree(body).path("deliveryAttempt").asInt(1);
+            return Math.max(attempt, 1);
+        } catch (java.io.IOException e) {
+            return 1;
         }
     }
 

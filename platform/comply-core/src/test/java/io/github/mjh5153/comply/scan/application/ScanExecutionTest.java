@@ -26,9 +26,11 @@ import io.github.mjh5153.comply.scan.domain.FactAssertion;
 import io.github.mjh5153.comply.scan.domain.OperatingContextVersion;
 import io.github.mjh5153.comply.scan.domain.PinnedVersions;
 import io.github.mjh5153.comply.scan.domain.PublishedPointer;
+import io.github.mjh5153.comply.scan.domain.ScanCostPolicy;
 import io.github.mjh5153.comply.scan.domain.Scan;
 import io.github.mjh5153.comply.scan.domain.ScanError;
 import io.github.mjh5153.comply.scan.domain.ScanException;
+import io.github.mjh5153.comply.scan.domain.ScanMeasurement;
 import io.github.mjh5153.comply.scan.domain.ScanOptions;
 import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.scan.domain.ScanResult;
@@ -37,6 +39,7 @@ import io.github.mjh5153.comply.scan.domain.TransientFailure;
 import io.github.mjh5153.comply.scan.domain.VerificationStatus;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.shared.domain.OutboxEvent;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
@@ -55,7 +58,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"FR-11", "SCAN-19", "SCAN-16"})
+@Implements({"FR-11", "SCAN-19", "SCAN-16", "FR-14"})
 class ScanExecutionTest {
     private static final Duration LEASE = Duration.ofMinutes(5);
 
@@ -96,7 +99,8 @@ class ScanExecutionTest {
                 return null;
             });
             execution = new ScanExecution(scans, results, contexts, scopes, reader,
-                    new EvidenceAssembler(reader, store, CLOCK), telemetry, ScanFakes.settings(Set.of()), CLOCK);
+                    new EvidenceAssembler(reader, store, CLOCK), telemetry, ScanFakes.settings(Set.of()),
+                    new ScanCostPolicy(new CostModel(300, 2500, 30), 5000), CLOCK);
         }
 
         private void rule(String locator, Predicate predicate) {
@@ -609,12 +613,79 @@ class ScanExecutionTest {
     }
 
     /** The fake ruleset reader with bodies for the evidence bundle and switches for each failure. */
+
+    @Test
+    @Tag("FR-14")
+    void FR14_aCompletedScanIsMeasuredOnceWithItsDeliveryAttemptAndCatalogAge() {
+        Fixture f = new Fixture();
+        Scan accepted = f.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
+
+        assertThat(asTenantA(() -> f.execution.handle(f.messageFor(accepted), 3)))
+                .isEqualTo(DeliveryOutcome.PROCESSED);
+
+        assertThat(f.telemetry.terminals).hasSize(1);
+        ScanMeasurement m = f.telemetry.terminals.get(0);
+        assertThat(m.scanId()).isEqualTo(accepted.scanId());
+        assertThat(m.outcome()).isEqualTo(ScanState.COMPLETED);
+        assertThat(m.retries()).isEqualTo(2);
+        assertThat(m.acceptToTerminal()).isEqualTo(Duration.between(NOW.minusSeconds(60), CLOCK.instant()));
+        assertThat(m.catalogAge()).contains(Duration.between(f.reader.publishedAt, NOW.minusSeconds(60)));
+        assertThat(m.billableTokens()).isZero();
+    }
+
+    @Test
+    @Tag("FR-14")
+    void FR14_aPermanentFailureACancelAndAnExpiryAreMeasuredButARetryableFailureIsNot() {
+        Fixture permanent = new Fixture();
+        Scan queued = permanent.scanIn(ScanState.QUEUED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        permanent.reader.catalogPresent = false;
+        assertThat(permanent.deliver(permanent.messageFor(queued))).isEqualTo(DeliveryOutcome.PERMANENT);
+        assertThat(permanent.telemetry.terminals).extracting(ScanMeasurement::outcome)
+                .containsExactly(ScanState.FAILED_PERMANENT);
+
+        Fixture cancel = new Fixture();
+        Scan requested = cancel.scanIn(ScanState.CANCEL_REQUESTED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        assertThat(cancel.deliver(cancel.messageFor(requested))).isEqualTo(DeliveryOutcome.CANCELLED);
+        assertThat(cancel.telemetry.terminals).extracting(ScanMeasurement::outcome)
+                .containsExactly(ScanState.CANCELLED);
+
+        Fixture stale = new Fixture();
+        Scan abandoned = stale.scanIn(ScanState.EVALUATING, NOW.minus(Duration.ofHours(2)),
+                NOW.minus(LEASE).minusSeconds(1));
+        assertThat(stale.deliver(stale.messageFor(abandoned))).isEqualTo(DeliveryOutcome.EXPIRED);
+        assertThat(stale.telemetry.terminals).extracting(ScanMeasurement::outcome)
+                .containsExactly(ScanState.EXPIRED);
+
+        Fixture flaky = new Fixture();
+        Scan hit = flaky.scanIn(ScanState.QUEUED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        flaky.reader.failRules = new TransientFailure("DB_UNAVAILABLE");
+        assertThat(flaky.deliver(flaky.messageFor(hit))).isEqualTo(DeliveryOutcome.TRANSIENT);
+        assertThat(flaky.stored(hit).status()).isEqualTo(ScanState.FAILED_RETRYABLE);
+        assertThat(flaky.telemetry.terminals).isEmpty();
+    }
+
+    @Test
+    @Tag("FR-14")
+    void FR14_aTerminalWriteThatLosesItsCompareAndSetIsNotMeasured() {
+        Fixture race = new Fixture();
+        Scan queued = race.scanIn(ScanState.QUEUED, NOW.minusSeconds(60), NOW.minusSeconds(30));
+        race.reader.catalogPresent = false;
+        race.reader.whileCheckingCatalog = () -> {
+            Scan current = race.rows.rows.get(queued.scanId());
+            race.rows.rows.put(queued.scanId(), current.moveTo(ScanState.CANCEL_REQUESTED, NOW));
+        };
+        assertThat(race.deliver(race.messageFor(queued))).isEqualTo(DeliveryOutcome.CANCELLED);
+        assertThat(race.telemetry.terminals).as("only the winning CANCELLED write is measured")
+                .extracting(ScanMeasurement::outcome).containsExactly(ScanState.CANCELLED);
+    }
+
     private static final class BodyReader implements PublishedRulesetReader {
         final ScanFakes.FakeRulesetReader base;
         final Map<String, String> bodies = new HashMap<>();
         RuntimeException failRules;
         Runnable whileReadingRules;
         boolean catalogPresent = true;
+        Instant publishedAt = NOW.minus(Duration.ofDays(1));
         Runnable whileCheckingCatalog;
         int ruleReads;
 
@@ -637,6 +708,11 @@ class ScanExecutionTest {
                 throw failRules;
             }
             return base.rules(ruleset);
+        }
+
+        @Override
+        public Optional<Instant> catalogPublishedAt(CatalogVersionId catalog) {
+            return Optional.ofNullable(publishedAt);
         }
 
         @Override
@@ -691,6 +767,12 @@ class ScanExecutionTest {
         final List<String> stages = new ArrayList<>();
         final List<UUID> results = new ArrayList<>();
         final List<String> failures = new ArrayList<>();
+        final List<ScanMeasurement> terminals = new ArrayList<>();
+
+        @Override
+        public void terminal(ScanMeasurement m) {
+            terminals.add(m);
+        }
 
         @Override
         public void stage(String stage, Duration took) {

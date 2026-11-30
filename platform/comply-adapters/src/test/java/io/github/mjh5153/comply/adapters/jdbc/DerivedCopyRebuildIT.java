@@ -26,6 +26,7 @@ import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +42,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /** The derived copies rebuild to what they were (AC-12, TEST-14) and the published pointer is checked (INV-13). */
-@Implements({"AC-12", "TEST-14", "INV-13"})
+@Implements({"AC-12", "TEST-14", "INV-13", "FR-14"})
 class DerivedCopyRebuildIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final String PREDICATE = "{\"schemaVersion\":\"predicate/1\",\"root\":"
@@ -99,6 +100,18 @@ class DerivedCopyRebuildIT {
         // Both hashes reproduce from the catalog's units, so a rebuild keeps both rows.
         store.rebuild(catalog.value());
         assertThat(pairs(catalog.value())).isEqualTo(recorded);
+    }
+
+    @Test
+    @Tag("FR-14")
+    void FR14_catalogPublishedAtIsTheCatalogVersionsPublicationTime() {
+        Published published = ScanSeeds.publishedRuleset(DB, List.of(PREDICATE), List.of("nist:ac-1"));
+        JdbcPublishedRulesetReader reader = new JdbcPublishedRulesetReader(worker);
+        OffsetDateTime stored = admin.sql("select published_at from comply.catalog_version where catalog_version_id = :id")
+                .param("id", published.catalogVersionId()).query(OffsetDateTime.class).single();
+        assertThat(reader.catalogPublishedAt(CatalogVersionId.of(published.catalogVersionId())))
+                .contains(stored.toInstant());
+        assertThat(reader.catalogPublishedAt(CatalogVersionId.of("catalog_2001_01_01_1"))).isEmpty();
     }
 
     @Test

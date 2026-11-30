@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;

@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -115,7 +115,7 @@ module "secrets" {
     "comply-db-disposer-credential"  = ["api"]
     "comply-db-worker-credential"    = ["scan"]
     "comply-db-ingestion-credential" = ["ingestion"]
-    "comply-tenant-ref-key"          = ["api"]
+    "comply-tenant-ref-key"          = ["api", "scan"]
   }
   depends_on = [module.services]
 }
@@ -201,7 +201,8 @@ module "scan_worker" {
     COMPLY_DB_USER         = "comply_worker"
   }
   env_from_sm = {
-    COMPLY_DB_PASSWORD = module.secrets.ids["comply-db-worker-credential"]
+    COMPLY_DB_PASSWORD    = module.secrets.ids["comply-db-worker-credential"]
+    COMPLY_TENANT_REF_KEY = module.secrets.ids["comply-tenant-ref-key"]
   }
 }
 

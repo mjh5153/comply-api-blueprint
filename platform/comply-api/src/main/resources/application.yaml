@@ -1,4 +1,4 @@
-# implements: DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05
+# implements: DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05, OBS-16
 spring:
   application:
     name: comply-api
@@ -107,6 +107,8 @@ comply:
     cost:
       input-micros-per-1k: 300
       output-micros-per-1k: 2500
+  cost:
+    runtime-micros-per-second: 30
   publisher-db:
     url: ${COMPLY_PUBLISHER_DB_URL:}
     user: ${COMPLY_PUBLISHER_DB_USER:}

@@ -13,7 +13,7 @@ import io.github.mjh5153.comply.inference.domain.AgentStage;
 import io.github.mjh5153.comply.inference.domain.Boundary;
 import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
 import io.github.mjh5153.comply.inference.domain.ChangeImpact;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.DraftContext;
 import io.github.mjh5153.comply.inference.domain.EvidenceUnit;
 import io.github.mjh5153.comply.inference.domain.FailClosed;

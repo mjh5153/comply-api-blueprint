@@ -479,4 +479,14 @@ class InfraPolicyTest {
         assertThat(all.toLowerCase(java.util.Locale.ROOT)).doesNotContain("tenant/", "startswith(\"tenant",
                 "tenant_prefix");
     }
+
+    @Test
+    @Tag("FR-14")
+    void FR14_theScanWorkerReadsTheTenantRefKeyFromSecretManager() throws Exception {
+        String stack = module("comply-stack");
+        assertThat(stack).containsPattern("\"comply-tenant-ref-key\"\\s*=\\s*\\[\"api\", \"scan\"\\]");
+        String worker = block(stack, "module \"scan_worker\"");
+        assertThat(worker).containsPattern(
+                "COMPLY_TENANT_REF_KEY\\s*=\\s*module\\.secrets\\.ids\\[\"comply-tenant-ref-key\"\\]");
+    }
 }

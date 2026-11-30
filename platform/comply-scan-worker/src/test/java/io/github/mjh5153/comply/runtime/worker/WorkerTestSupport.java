@@ -48,6 +48,7 @@ final class WorkerTestSupport {
         registry.add("COMPLY_DB_URL", worker::url);
         registry.add("COMPLY_DB_USER", worker::username);
         registry.add("COMPLY_DB_PASSWORD", worker::password);
+        registry.add("COMPLY_TENANT_REF_KEY", () -> "test-tenant-ref-key-0123456789abcdef0123456789");
     }
 
     /** A published ruleset of two rules whose units exist in a member run, so a bundle can be built from it. */

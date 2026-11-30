@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.inference.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import java.time.Duration;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

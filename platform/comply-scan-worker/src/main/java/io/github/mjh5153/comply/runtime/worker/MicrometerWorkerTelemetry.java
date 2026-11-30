@@ -4,6 +4,7 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.rules.domain.ApplicabilityStatus;
 import io.github.mjh5153.comply.rules.domain.RuleOutcome;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
+import io.github.mjh5153.comply.scan.domain.ScanMeasurement;
 import io.github.mjh5153.comply.scan.domain.ScanResult;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -19,7 +20,7 @@ import java.util.UUID;
  * result counts by status, the rule count and the share of in-scope rules with missing facts (OBS-13). Tags are stage,
  * outcome and status only, never an id (OBS-29). The scan.failed log event stays with the delegate.
  */
-@Implements({"OBS-11", "OBS-13"})
+@Implements({"OBS-11", "OBS-13", "FR-14", "OBS-16"})
 final class MicrometerWorkerTelemetry implements ScanTelemetry {
     /** The working stages and the whole delivery; a stage outside this set (a resumed EXPLAINING) is not timed. */
     private static final Set<String> STAGES = Set.of("evaluating", "retrieving_evidence", "persisting", "end_to_end");
@@ -38,10 +39,6 @@ final class MicrometerWorkerTelemetry implements ScanTelemetry {
         this.missingFactRate = DistributionSummary.builder("comply.scan.missing_fact_rate")
                 .description("Share of a scan's in-scope rules that name at least one missing fact")
                 .register(registry);
-    }
-
-    MicrometerWorkerTelemetry(MeterRegistry registry) {
-        this(registry, new WorkerScanTelemetry());
     }
 
     @Override
@@ -84,6 +81,20 @@ final class MicrometerWorkerTelemetry implements ScanTelemetry {
             }
         }
         missingFactRate.record(inScope == 0 ? 0.0 : (double) missing / inScope);
+    }
+
+    /** Per-scan measurement (FR-14, OBS-16): outcome is the only tag; a tenant is never a tag (OBS-29). */
+    @Override
+    public void terminal(ScanMeasurement m) {
+        String outcome = m.outcome().name();
+        Timer.builder("comply.scan.accept_to_terminal").tag("outcome", outcome)
+                .publishPercentiles(0.5, 0.95, 0.99).register(registry).record(m.acceptToTerminal());
+        DistributionSummary.builder("comply.scan.retries").tag("outcome", outcome).register(registry)
+                .record(m.retries());
+        m.catalogAge().ifPresent(age -> DistributionSummary.builder("comply.scan.catalog_age_seconds")
+                .register(registry).record(age.toSeconds()));
+        DistributionSummary.builder("comply.scan.cost_micros").register(registry).record(m.costMicros());
+        logs.terminal(m);
     }
 
     @Override

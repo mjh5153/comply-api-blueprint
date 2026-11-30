@@ -8,6 +8,7 @@ import io.github.mjh5153.comply.explanation.application.ExplainScan;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.scan.application.ScanReads;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,7 @@ class ExplanationConfigurationTest {
                 .withUserConfiguration(ExplanationConfiguration.class)
                 .withBean(DataSource.class, () -> mock(DataSource.class))
                 .withBean(ScanReads.class, () -> mock(ScanReads.class))
+                .withBean(CostModel.class, () -> new CostModel(300, 2500, 30))
                 .withBean(ModelGateway.class, () -> request -> {
                     throw new IllegalStateException("the model is not called in this test");
                 })

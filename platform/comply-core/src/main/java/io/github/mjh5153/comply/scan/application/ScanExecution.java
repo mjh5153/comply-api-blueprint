@@ -17,8 +17,10 @@ import io.github.mjh5153.comply.scan.domain.AssessmentScopeVersion;
 import io.github.mjh5153.comply.scan.domain.EvidenceBundle;
 import io.github.mjh5153.comply.scan.domain.OperatingContextVersion;
 import io.github.mjh5153.comply.scan.domain.Scan;
+import io.github.mjh5153.comply.scan.domain.ScanCostPolicy;
 import io.github.mjh5153.comply.scan.domain.ScanError;
 import io.github.mjh5153.comply.scan.domain.ScanException;
+import io.github.mjh5153.comply.scan.domain.ScanMeasurement;
 import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.scan.domain.ScanResult;
 import io.github.mjh5153.comply.scan.domain.ScanState;
@@ -39,7 +41,7 @@ import java.util.Set;
  * at the next write rather than overwritten. The stored result is a pure function of the pinned inputs, so a stage
  * entered by resume or takeover recomputes what it needs and reproduces the same result (TEST-03, SCAN-16).
  */
-@Implements({"FR-11", "SCAN-06", "SCAN-15", "SCAN-16", "SCAN-19", "NFR-04", "INV-16", "TEST-07", "TEST-08", "REL-06", "NG-03"})
+@Implements({"FR-11", "SCAN-06", "SCAN-15", "SCAN-16", "SCAN-19", "NFR-04", "INV-16", "TEST-07", "TEST-08", "REL-06", "NG-03", "FR-14"})
 public final class ScanExecution {
     private static final String INTERNAL = "INTERNAL";
     /** Passes over one scan in one delivery: the first, and reruns after a compare-and-set lost to another writer. */
@@ -53,11 +55,12 @@ public final class ScanExecution {
     private final EvidenceAssembler evidence;
     private final ScanTelemetry telemetry;
     private final ScanSettings settings;
+    private final ScanCostPolicy cost;
     private final Clock clock;
 
     public ScanExecution(ScanRepository scans, ScanResultRepository results, ContextRepository contexts,
                          ScopeRepository scopes, PublishedRulesetReader reader, EvidenceAssembler evidence,
-                         ScanTelemetry telemetry, ScanSettings settings, Clock clock) {
+                         ScanTelemetry telemetry, ScanSettings settings, ScanCostPolicy cost, Clock clock) {
         this.scans = Objects.requireNonNull(scans, "scans");
         this.results = Objects.requireNonNull(results, "results");
         this.contexts = Objects.requireNonNull(contexts, "contexts");
@@ -66,11 +69,17 @@ public final class ScanExecution {
         this.evidence = Objects.requireNonNull(evidence, "evidence");
         this.telemetry = Objects.requireNonNull(telemetry, "telemetry");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.cost = Objects.requireNonNull(cost, "cost");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** Never throws: every failure is mapped to the outcome that makes Pub/Sub retry, or stop. */
     public DeliveryOutcome handle(ScanRequested message) {
+        return handle(message, 1);
+    }
+
+    /** As {@link #handle(ScanRequested)}; {@code deliveryAttempt} is the Pub/Sub attempt, from 1 (FR-14 retries). */
+    public DeliveryOutcome handle(ScanRequested message, int deliveryAttempt) {
         Run run = null;
         try {
             Optional<Scan> found = scans.find(message.scanId());
@@ -80,22 +89,22 @@ public final class ScanExecution {
             if (!found.get().fingerprint().equals(message.fingerprint())) {
                 return DeliveryOutcome.POISON;
             }
-            run = new Run(found.get());
+            run = new Run(found.get(), deliveryAttempt);
             return run.execute();
         } catch (RuntimeException e) {
-            return failed(run, message, e);
+            return failed(run, message, deliveryAttempt, e);
         }
     }
 
-    private DeliveryOutcome failed(Run run, ScanRequested message, RuntimeException e) {
+    private DeliveryOutcome failed(Run run, ScanRequested message, int deliveryAttempt, RuntimeException e) {
         if (e instanceof TransientFailure transientFailure) {
-            return retryable(run, message, transientFailure.code(), e);
+            return retryable(run, message, transientFailure.code(), deliveryAttempt, e);
         }
         if (e instanceof ScanException refusal && isPermanent(refusal.error()) && run != null) {
             boolean recorded;
             try {
-                recorded = scans.update(run.scan.failPermanent(refusal.error().code(), clock.instant()),
-                        run.scan.version());
+                recorded = write(run.scan.failPermanent(refusal.error().code(), clock.instant()),
+                        run.scan.version(), deliveryAttempt);
             } catch (RuntimeException writeFailed) {
                 // The failure could not be recorded: let the delivery be retried so it is recorded next time.
                 return DeliveryOutcome.TRANSIENT;
@@ -109,20 +118,41 @@ public final class ScanExecution {
             telemetry.scanFailed(message.scanId(), refusal.error().code(), name(e));
             return DeliveryOutcome.PERMANENT;
         }
-        return retryable(run, message, INTERNAL, e);
+        return retryable(run, message, INTERNAL, deliveryAttempt, e);
     }
 
-    private DeliveryOutcome retryable(Run run, ScanRequested message, String code, RuntimeException e) {
+    private DeliveryOutcome retryable(Run run, ScanRequested message, String code, int deliveryAttempt,
+                                      RuntimeException e) {
         telemetry.scanFailed(message.scanId(), code, name(e));
         if (run != null) {
             try {
                 // Best effort: a lost compare-and-set or a failing write leaves the scan where it was.
-                scans.update(run.scan.failRetryable(code, clock.instant()), run.scan.version());
+                write(run.scan.failRetryable(code, clock.instant()), run.scan.version(), deliveryAttempt);
             } catch (RuntimeException ignored) {
                 // The redelivery observes whatever state the scan is in.
             }
         }
         return DeliveryOutcome.TRANSIENT;
+    }
+
+    /** The only writer of scan status here; measures a terminal move this delivery made (FR-14). */
+    private boolean write(Scan next, long expectedVersion, int deliveryAttempt) {
+        if (!scans.update(next, expectedVersion)) {
+            return false;
+        }
+        if (next.status().terminal()) {
+            measure(next, deliveryAttempt);
+        }
+        return true;
+    }
+
+    private void measure(Scan terminal, int deliveryAttempt) {
+        try {
+            Optional<Instant> published = reader.catalogPublishedAt(terminal.pinned().catalog());
+            telemetry.terminal(ScanMeasurement.of(terminal, clock.instant(), deliveryAttempt, published, 0, cost));
+        } catch (RuntimeException e) {
+            // Measurement never changes the outcome of a delivery.
+        }
     }
 
     private static boolean isPermanent(ScanError error) {
@@ -143,8 +173,11 @@ public final class ScanExecution {
         /** Set by {@link #lost()} when the scan can still run, so a caller that has no outcome to return can tell. */
         private boolean rerun;
 
-        Run(Scan scan) {
+        private final int deliveryAttempt;
+
+        Run(Scan scan, int deliveryAttempt) {
             this.scan = scan;
+            this.deliveryAttempt = deliveryAttempt;
         }
 
         /**
@@ -292,7 +325,7 @@ public final class ScanExecution {
 
         /** One compare-and-set; the run continues from the stored copy only when it won. */
         private boolean advance(Scan next) {
-            if (!scans.update(next, scan.version())) {
+            if (!write(next, scan.version(), deliveryAttempt)) {
                 return false;
             }
             scan = next;
@@ -311,7 +344,7 @@ public final class ScanExecution {
             }
             if (current.get().status() == ScanState.CANCEL_REQUESTED) {
                 Scan cancelled = current.get().moveTo(ScanState.CANCELLED, clock.instant());
-                return scans.update(cancelled, current.get().version())
+                return write(cancelled, current.get().version(), deliveryAttempt)
                         ? DeliveryOutcome.CANCELLED : DeliveryOutcome.DUPLICATE;
             }
             boolean held = current.get().status().working()

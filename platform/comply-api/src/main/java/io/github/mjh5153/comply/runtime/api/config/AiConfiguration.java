@@ -14,7 +14,7 @@ import io.github.mjh5153.comply.adapters.vertex.VertexModelGateway;
 import io.github.mjh5153.comply.inference.application.AgentWorkflow;
 import io.github.mjh5153.comply.inference.application.port.AgentTelemetry;
 import io.github.mjh5153.comply.inference.application.port.ModelGateway;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.RunBudget;
 import io.github.mjh5153.comply.review.application.ProposalReviewService;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerAgentTelemetry;
@@ -29,7 +29,7 @@ import org.springframework.context.annotation.DependsOn;
 
 /** The agent workflow and proposal review. A blank Vertex project fails every run closed with MODEL_ERROR. */
 @Configuration(proxyBeanMethods = false)
-@Implements({"FR-06", "NG-05", "GCP-07", "AGT-25"})
+@Implements({"FR-06", "NG-05", "GCP-07", "AGT-25", "OBS-16"})
 public class AiConfiguration {
     @Bean
     ModelGateway modelGateway(@Value("${comply.ai.vertex.project:}") String project,
@@ -52,12 +52,18 @@ public class AiConfiguration {
     @DependsOn("flywayInitializer")
     AgentWorkflow agentWorkflow(JdbcEvidenceReader evidence, JdbcAgentRecordRepository records,
             JdbcProposalRepository proposals, ModelGateway model, AgentTelemetry telemetry, JdbcFactCatalog facts,
-            @Value("${comply.ai.vertex.model-id:}") String modelId,
-            @Value("${comply.ai.cost.input-micros-per-1k:300}") long inputMicros,
-            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long outputMicros) {
+            @Value("${comply.ai.vertex.model-id:}") String modelId, CostModel costModel) {
         return new AgentWorkflow(evidence, records, proposals, model, new JacksonStageCodec(), telemetry,
-                facts.facts(), modelId.isBlank() ? "unconfigured" : modelId, new CostModel(inputMicros, outputMicros),
+                facts.facts(), modelId.isBlank() ? "unconfigured" : modelId, costModel,
                 RunBudget.DEFAULT, Clock.systemUTC());
+    }
+
+    /** The one cost model (decision 8): token rates and the runtime rate, from configuration (OBS-14, OBS-16). */
+    @Bean
+    CostModel costModel(@Value("${comply.ai.cost.input-micros-per-1k:300}") long inputMicros,
+            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long outputMicros,
+            @Value("${comply.cost.runtime-micros-per-second:30}") long runtimeMicros) {
+        return new CostModel(inputMicros, outputMicros, runtimeMicros);
     }
 
     @Bean

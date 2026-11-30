@@ -1,4 +1,4 @@
-# implements: TF-07, TF-08, OBS-03, OBS-29, REL-10, TF-09
+# implements: TF-07, TF-08, OBS-03, OBS-29, REL-10, TF-09, FR-14, OBS-16
 spring:
   application:
     name: comply-scan-worker
@@ -32,6 +32,14 @@ server:
     accept-count: 20
 
 comply:
+  tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
+  ai:
+    cost:
+      input-micros-per-1k: 300
+      output-micros-per-1k: 2500
+  cost:
+    runtime-micros-per-second: 30
+    scan-budget-micros: ${COMPLY_SCAN_BUDGET_MICROS:5000}
   scan:
     expiry: PT1H
     stage-lease: PT5M

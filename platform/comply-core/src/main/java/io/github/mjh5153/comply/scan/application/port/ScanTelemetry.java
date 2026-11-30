@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.scan.application.port;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.scan.domain.ScanMeasurement;
 import io.github.mjh5153.comply.scan.domain.ScanResult;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.time.Duration;
@@ -11,7 +12,7 @@ import java.util.UUID;
  * adapter overrides what it records. Arguments are codes, counts and ids only (OBS-03); the adapter turns a tenant
  * into its keyed reference before logging.
  */
-@Implements({"OBS-03", "DEC-RELAY"})
+@Implements({"OBS-03", "DEC-RELAY", "FR-14"})
 public interface ScanTelemetry {
     default void request(String outcome, String reason) {
     }
@@ -55,5 +56,9 @@ public interface ScanTelemetry {
      * exception's simple class name. Never a message or a cause (OBS-03).
      */
     default void scanFailed(UUID scanId, String failureReason, String errorType) {
+    }
+
+    /** A scan reached a terminal state through the worker (FR-14). */
+    default void terminal(ScanMeasurement measurement) {
     }
 }

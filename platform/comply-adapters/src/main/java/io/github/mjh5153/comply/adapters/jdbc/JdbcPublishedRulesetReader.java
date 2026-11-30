@@ -13,6 +13,8 @@ import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,7 +31,7 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Reads the shared published catalog: the pointer, the ruleset, fact definitions and unit bodies (no tenant data). */
-@Implements({"SCAN-15", "DATA-12", "AGT-14"})
+@Implements({"SCAN-15", "DATA-12", "AGT-14", "FR-14"})
 public final class JdbcPublishedRulesetReader implements PublishedRulesetReader {
     private static final int LOCATOR_CHUNK = 500;
 
@@ -114,5 +116,14 @@ public final class JdbcPublishedRulesetReader implements PublishedRulesetReader 
                 .param("id", catalog.value())
                 .query(Boolean.class)
                 .single();
+    }
+
+    @Override
+    public Optional<Instant> catalogPublishedAt(CatalogVersionId catalog) {
+        return jdbc.sql("select published_at from comply.catalog_version where catalog_version_id = :id")
+                .param("id", catalog.value())
+                .query(OffsetDateTime.class)
+                .optional()
+                .map(OffsetDateTime::toInstant);
     }
 }

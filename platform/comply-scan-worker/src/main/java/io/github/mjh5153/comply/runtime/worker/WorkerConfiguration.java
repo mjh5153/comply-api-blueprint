@@ -7,6 +7,7 @@ import io.github.mjh5153.comply.adapters.jdbc.JdbcFailures;
 import io.github.mjh5153.comply.adapters.jdbc.ScanAdapters;
 import io.github.mjh5153.comply.adapters.json.ScanRequestedV1Codec;
 import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
+import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.runtime.worker.security.DenyAllPushAuthenticator;
 import io.github.mjh5153.comply.runtime.worker.security.PushAuthenticator;
 import io.github.mjh5153.comply.scan.application.EvidenceAssembler;
@@ -20,6 +21,8 @@ import io.github.mjh5153.comply.scan.application.port.ScanRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
 import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
+import io.github.mjh5153.comply.scan.domain.ScanCostPolicy;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,7 +43,7 @@ import org.springframework.context.annotation.Configuration;
  * fetching, ingestion or normalization (NG-10, NG-03).
  */
 @Configuration(proxyBeanMethods = false)
-@Implements({"REL-10", "TEST-08", "SEC-03"})
+@Implements({"REL-10", "TEST-08", "SEC-03", "FR-14", "OBS-16"})
 class WorkerConfiguration {
     @Bean
     ScanSettings scanSettings(@Value("${comply.scan.expiry}") Duration expiry,
@@ -64,8 +67,22 @@ class WorkerConfiguration {
     /** The metered telemetry (OBS-11, OBS-13), with the scan.failed log event kept. */
     @Bean
     @ConditionalOnMissingBean(ScanTelemetry.class)
-    ScanTelemetry scanTelemetry(MeterRegistry registry) {
-        return new MicrometerWorkerTelemetry(registry, new WorkerScanTelemetry());
+    ScanTelemetry scanTelemetry(MeterRegistry registry, TenantRefHasher hasher) {
+        return new MicrometerWorkerTelemetry(registry, new WorkerScanTelemetry(hasher));
+    }
+
+    /** The same keyed tenant reference the API logs (decision 15); the key comes from Secret Manager. */
+    @Bean
+    TenantRefHasher tenantRefHasher(@Value("${comply.tenant-ref-key}") String key) {
+        return TenantRefHasher.fromConfiguredKey(key);
+    }
+
+    @Bean
+    ScanCostPolicy scanCostPolicy(@Value("${comply.ai.cost.input-micros-per-1k:300}") long input,
+            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long output,
+            @Value("${comply.cost.runtime-micros-per-second:30}") long runtime,
+            @Value("${comply.cost.scan-budget-micros:5000}") long budget) {
+        return new ScanCostPolicy(new CostModel(input, output, runtime), budget);
     }
 
     @Bean
@@ -115,9 +132,9 @@ class WorkerConfiguration {
     @Bean
     ScanExecution scanExecution(ScanRepository scans, ScanResultRepository results, ContextRepository contexts,
             ScopeRepository scopes, PublishedRulesetReader reader, EvidenceBundleStore store, ScanTelemetry telemetry,
-            ScanSettings settings) {
+            ScanSettings settings, ScanCostPolicy cost) {
         Clock clock = Clock.systemUTC();
         return new ScanExecution(scans, results, contexts, scopes, reader, new EvidenceAssembler(reader, store, clock),
-                telemetry, settings, clock);
+                telemetry, settings, cost, clock);
     }
 }

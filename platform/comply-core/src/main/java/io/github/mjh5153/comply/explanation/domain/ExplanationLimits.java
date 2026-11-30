@@ -1,7 +1,7 @@
 package io.github.mjh5153.comply.explanation.domain;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;

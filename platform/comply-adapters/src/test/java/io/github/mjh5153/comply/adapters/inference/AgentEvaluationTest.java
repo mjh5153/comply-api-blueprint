@@ -11,7 +11,7 @@ import io.github.mjh5153.comply.inference.application.ToolGateway;
 import io.github.mjh5153.comply.inference.application.port.ProposalRepository;
 import io.github.mjh5153.comply.inference.domain.AgentRunState;
 import io.github.mjh5153.comply.inference.domain.AgentStage;
-import io.github.mjh5153.comply.inference.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.DraftContext;
 import io.github.mjh5153.comply.inference.domain.EvidenceUnit;
 import io.github.mjh5153.comply.inference.domain.FailClosed;
