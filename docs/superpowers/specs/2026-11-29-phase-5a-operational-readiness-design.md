@@ -1,7 +1,7 @@
 # Phase 5a — Operational Readiness (local evidence): Design Specification
 
 - Date: 2026-11-29
-- Status: Draft for Gate A. The human approved the design on 2026-11-29 ("Approve, write spec").
+- Status: Approved at Gate A (human, 2026-11-29, "Approve gate A", on d3b565b). The human approved the design on 2026-11-29 ("Approve, write spec").
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`
   (the umbrella spec, §13, §14, §15). This spec narrows it for slice P5a and does not
   override it. Where the two disagree, the umbrella spec governs and this spec is corrected,
