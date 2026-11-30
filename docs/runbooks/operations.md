@@ -27,7 +27,7 @@ metric behind it is `comply_scan_duration_ms`, built from `scan_completed` lines
    subscription's oldest unacked message age show whether commands wait before the worker sees them.
 
 **Where to look.** Dashboard tile "Scan latency p50 and p95"; the worker's meters `comply.scan.accept_to_terminal`
-(timer, with percentiles) and `comply.scan.retries`; the trace for a slow `trace_id` in Cloud Trace.
+and `comply.scan.retries`; the trace for a slow `trace_id` in Cloud Trace.
 
 **First action.** If one scan dominates, leave it: the scan expiry ends it. If latency is
 broad, raise the worker's maximum instance count within the connection budget (see OBS-22) rather than its pool size.
@@ -43,13 +43,18 @@ broad, raise the worker's maximum instance count within the connection budget (s
 2. One tenant or many? Group the lines by `jsonPayload.tenant_ref`. One reference means a tenant-specific input; many
    means the platform.
 3. What did the worker log just before? Look for `scan.measurement.failed` (measuring a terminal scan failed; the scan
-   itself is unaffected), for database errors and for the `failure_code` on the scan row of the affected `scan_id`.
+   itself is unaffected), for `scan.failed` (fields `scan_id`, `failure_reason`, `error_type`), for database errors, and for the `failure_code`
+on the scan row of the affected `scan_id`.
 
 **Where to look.** Dashboard tile "Scan failure rate"; the worker's `comply.scan.accept_to_terminal{outcome}`; the
 dead-letter alert if commands are also being dead-lettered (see "Dead letters and replay").
 
-**First action.** `EXPIRED` scans were never picked up: check the outbox age and the worker subscription, then replay
-them. `FAILED_PERMANENT` scans are final; fix the cause, then the tenant starts a new scan.
+**First action.** `EXPIRED` and `FAILED_PERMANENT` are terminal, and replay refuses a terminal scan with
+`SCAN_TERMINAL` (409), so neither can be replayed. For `EXPIRED`, find why the command was never processed in time
+(the "Outbox age" tile, the worker subscription, worker availability); once that is fixed the tenant submits a new scan
+with `POST /v1/scans`. For `FAILED_PERMANENT`, fix the cause and the tenant likewise starts a new scan. Replay is only
+for a scan that is still non-terminal, such as `ACCEPTED` or `QUEUED` with a lost command (see "Dead letters and
+replay").
 
 ### OBS-22 pool saturation
 
@@ -175,16 +180,18 @@ outbox holds exactly the original and the replay row, and the replay is audited 
 
 The scheduler job `comply-derived-state-check` runs daily and calls `POST /internal/derived-state/check` as the
 operator tenant with the `DERIVED_STATE_CHECK` role. A caller without the role gets 403 `NOT_OPERATOR`; no token gets
-401; a failure of the check itself is 500 `DERIVED_STATE_CHECK_FAILED`, logged as `derived_state_check.failed` with the
-exception's simple class name only. The check writes nothing.
+401; a failure of the check itself is 500 `DERIVED_STATE_CHECK_FAILED`, logged as the event `derived_state_check_failed`
+with `error_type` (the exception's simple class name only). The check writes nothing.
 
 The 200 body reports `pointer.status` (`AGREE` or `DRIFT`, with a `reason` on drift), `catalogAgeSeconds` per source
 (seconds since that source's last successful check, null when it never succeeded) and `checkedAt`. Each run logs
-`derived_state_checked` with `copy`, `status`, `drift_reason_code` and `sources`, and sets the gauge
-`comply.derived_state.drift{copy="published_pointer"}` to 1 on drift and 0 otherwise. The "Catalog age" tile plots the
+`derived_state_checked` with `drift` (true or false), `sources` (the number of sources checked), `reason` (only on
+drift) and `stalest_age_seconds` (only when some source has succeeded), and sets the gauge
+`comply.derived_state.drift{copy="published_pointer"}` (`copy` is the gauge's tag, not a log field) to 1 on drift and 0
+otherwise. The "Catalog age" tile plots the
 stalest source.
 
-On `DRIFT`: read `reason` and `drift_reason_code` first; the P4b reconciler states which of the published pointer and
+On `DRIFT`: read `reason` first; the P4b reconciler states which of the published pointer and
 the publication ledger disagrees and why. Do not edit `current_published` by hand without the publication record that
 justifies the change: the pointer moves forward one version at a time through the publisher role, and the ledger is the
 authority. If the reason is not clear, stop and escalate rather than repair.
