@@ -10,14 +10,14 @@ Written by `LoadHarness`; checked in every build by `LoadReportTest`. Latency is
 
 | concurrency | size | scans | p50 ms | p95 ms | errors | refusals | mean cost micros |
 |---|---|---|---|---|---|---|---|
-| 1 | small | 24 | 97 | 301 | 0 | 0 | 5 |
-| 10 | small | 24 | 243 | 309 | 0 | 0 | 17 |
-| 25 | small | 24 | 342 | 533 | 0 | 0 | 22 |
-| 1 | normal | 24 | 88 | 214 | 0 | 0 | 4 |
-| 10 | normal | 24 | 190 | 384 | 0 | 0 | 13 |
-| 25 | normal | 24 | 206 | 335 | 0 | 0 | 18 |
-| 1 | large | 24 | 849 | 1693 | 0 | 0 | 21 |
-| 10 | large | 24 | 1983 | 3461 | 0 | 2 | 60 |
-| 25 | large | 24 | 3687 | 5107 | 0 | 0 | 108 |
+| 1 | small | 24 | 91 | 115 | 0 | 0 | 4 |
+| 10 | small | 24 | 214 | 462 | 0 | 0 | 15 |
+| 25 | small | 24 | 213 | 465 | 0 | 0 | 21 |
+| 1 | normal | 24 | 87 | 212 | 0 | 0 | 3 |
+| 10 | normal | 24 | 190 | 222 | 0 | 0 | 12 |
+| 25 | normal | 24 | 225 | 352 | 0 | 0 | 21 |
+| 1 | large | 24 | 840 | 1697 | 0 | 0 | 19 |
+| 10 | large | 24 | 2233 | 3612 | 0 | 2 | 69 |
+| 25 | large | 24 | 2804 | 4427 | 0 | 0 | 97 |
 
-Cached result retrieval: 200 GETs, p95 26 ms
+Cached result retrieval: 200 GETs, p95 20 ms

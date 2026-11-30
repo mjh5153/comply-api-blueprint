@@ -1045,21 +1045,21 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | FR-11 | P4a | Evaluate applicability deterministically and preserve matched facts, missing facts, evidence, and rule traces. | 6.4, 11.5 | T | IMPLEMENTED |
 | FR-12 | P1+ | Isolate tenants in every persistence, storage, authorization, logging, quota, and cache path. | 10.1 | T | IMPLEMENTED |
 | FR-13 | P3a | Expose status, result, cancellation, and administrative publication APIs. | 9.2, 11.1 | T | IMPLEMENTED |
-| FR-14 | P5a | Measure latency, failures, retries, freshness, model usage, and estimated cost per scan. | 14 | T | PLANNED |
+| FR-14 | P5a | Measure latency, failures, retries, freshness, model usage, and estimated cost per scan. | 14 | T | IMPLEMENTED |
 
 ### A.4 Non-functional targets (source header + §3)
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
 | NFR-01 | P5b | API availability target: 99.9% after production readiness. | 14 | C | PLANNED |
-| NFR-02 | P5a | Normal scan p50 below 10 seconds and p95 below 30 seconds. | 14 | T | PLANNED |
-| NFR-03 | P5a | Cached identical completed scan retrieval below 1 second p95. | 14 | T | PLANNED |
+| NFR-02 | P5a | Normal scan p50 below 10 seconds and p95 below 30 seconds. | 14 | T | IMPLEMENTED |
+| NFR-03 | P5a | Cached identical completed scan retrieval below 1 second p95. | 14 | T | IMPLEMENTED |
 | NFR-04 | P4a | At-least-once delivery with idempotent handlers. | 11.4, 13 | T | IMPLEMENTED |
 | NFR-05 | P4a | No accepted scan is lost after the API returns `202 Accepted`. | 11.2, 11.3 | T | IMPLEMENTED |
 | NFR-06 | P4a | Historical results remain reproducible from pinned versions. | 6.5 | T | IMPLEMENTED |
 | NFR-07 | P4a | No sensitive company content in shared regulatory retrieval indexes. | 7.1 | T | IMPLEMENTED |
 | NFR-08 | P1+ | Bounded CPU, memory, HTTP concurrency, model tokens, and database connections. | 13 | T | IMPLEMENTED |
-| NFR-09 | P5a | approximately 10,000 scans/month, 25 concurrent scans, daily source checks | 14 | T | PLANNED |
+| NFR-09 | P5a | approximately 10,000 scans/month, 25 concurrent scans, daily source checks | 14 | T | IMPLEMENTED |
 
 ### A.5 Explicit non-goals (source §3)
 
@@ -1122,7 +1122,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-39 | P1+ | Never infer legal effect from fetch time. | 6.1 | T | IMPLEMENTED |
 | DATA-40 | P2b | Reprocessing is keyed by immutable input hash plus parser/schema/engine version; | 6.5 | T | IMPLEMENTED |
 | DATA-41 | P1+ | Partition and index for observed access paths | 10.1 | T | IMPLEMENTED |
-| DATA-42 | P5a | Verify derived state against its authoritative inputs and expose freshness, | 7.3 | T | PLANNED |
+| DATA-42 | P5a | Verify derived state against its authoritative inputs and expose freshness, | 7.3 | T | IMPLEMENTED |
 | DATA-43 | P5b | Define recovery objectives, failure assumptions, and restore/replay tests | 13 | T | PLANNED |
 | DATA-44 | P1 | Record a deliberate non-collection decision for analyst location | 7.5 | P | IMPLEMENTED |
 
@@ -1172,7 +1172,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | GCP-09 | P1 | Immutable deployable images | 15.1 | C | IMPLEMENTED |
 | GCP-10 | P1 | Reproducible projects, IAM, services, queues, jobs, alerts | 15.1 | C | IMPLEMENTED |
 | GCP-11 | P1 | Avoid long-lived service-account keys | 15.1 | C | IMPLEMENTED |
-| GCP-12 | P5a | Correlated metrics, logs, and traces | 14 | T | PLANNED |
+| GCP-12 | P5a | Correlated metrics, logs, and traces | 14 | T | IMPLEMENTED |
 | GCP-13 | P1 | Do not enable Cloud SQL Enterprise Plus managed pooling for the MVP solely for pooling. | 13 | A:ADR-011 | IMPLEMENTED |
 
 ### A.9 Regulatory ingestion (source §8)
@@ -1329,7 +1329,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | SEC-19 | P1 | Add secret scanning and dependency scanning to CI. | 15.3 | C | IMPLEMENTED |
 | SEC-20 | P1 | Use Workload Identity Federation for GitHub Actions. | 15.1 | C | IMPLEMENTED |
 | SEC-21 | P1 | Use separate least-privilege service accounts for API, ingestion, scan, deployment, and publication. | 15.1 | C | IMPLEMENTED |
-| SEC-22 | P5a | Produce an SBOM and sign/tag immutable container images. | 12, 15.3 | C | PLANNED |
+| SEC-22 | P5a | Produce an SBOM and sign/tag immutable container images. | 12, 15.3 | C | IMPLEMENTED |
 
 ### A.15 Reliability and concurrency (source §13)
 
@@ -1347,7 +1347,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | REL-10 | P4a | Start with one scan per worker request and bounded internal parallelism. | 11.5 | T | IMPLEMENTED |
 | REL-11 | P4a | Enforce default tenant active-scan limit 2 and global active-scan limit 25 through database admission control. | 11.3 | T | IMPLEMENTED |
 | REL-12 | — | Use weighted fairness only when measurements show starvation | 13 | — | DEFERRED(no measured starvation) |
-| REL-13 | P5a | Benchmark rather than treating these as guarantees. | 14 | T | PLANNED |
+| REL-13 | P5a | Benchmark rather than treating these as guarantees. | 14 | T | IMPLEMENTED |
 
 ### A.16 Observability and auditability (source §14 + prompt observability)
 
@@ -1368,15 +1368,15 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | OBS-13 | P4a | rule counts, result distributions, missing-fact rate, drift; | 14 | T | IMPLEMENTED |
 | OBS-14 | P3b | Vertex tokens, latency, structured-output failures, and cost; | 14 | T | IMPLEMENTED |
 | OBS-15 | P1 | database pool saturation, CPU, memory, restarts; | 14 | C | IMPLEMENTED |
-| OBS-16 | P5a | estimated cost per scan. | 14 | T | PLANNED |
+| OBS-16 | P5a | estimated cost per scan. | 14 | T | IMPLEMENTED |
 | OBS-17 | P2a | enabled Tier-1 source exceeds freshness policy; | 14 | C | IMPLEMENTED |
 | OBS-18 | P2a | ingestion fails twice consecutively; | 14 | C | IMPLEMENTED |
 | OBS-19 | P4a | DLQ receives a message; | 14 | C | IMPLEMENTED |
-| OBS-20 | P5a | p95 normal scan exceeds 30 seconds for 15 minutes; | 14 | C | PLANNED |
-| OBS-21 | P5a | completion failure exceeds 1% excluding invalid input; | 14 | C | PLANNED |
-| OBS-22 | P5a | database pool exceeds 80%; | 14 | C | PLANNED |
-| OBS-23 | P5a | model throttling persists five minutes; | 14 | C | PLANNED |
-| OBS-24 | P5a | estimated scan cost exceeds budget. | 14 | C | PLANNED |
+| OBS-20 | P5a | p95 normal scan exceeds 30 seconds for 15 minutes; | 14 | C | IMPLEMENTED |
+| OBS-21 | P5a | completion failure exceeds 1% excluding invalid input; | 14 | C | IMPLEMENTED |
+| OBS-22 | P5a | database pool exceeds 80%; | 14 | C | IMPLEMENTED |
+| OBS-23 | P5a | model throttling persists five minutes; | 14 | C | IMPLEMENTED |
+| OBS-24 | P5a | estimated scan cost exceeds budget. | 14 | C | IMPLEMENTED |
 | OBS-25 | P1+ | Audit events must be append-only for source changes, rule proposals, validation, approval, publication, scan acceptance, cancellation, and result publication. | 7.2, 12 | T | IMPLEMENTED |
 | OBS-26 | P3b | For agent stages also record agent type/version, input/output artifact hashes, | 14 | T | IMPLEMENTED |
 | OBS-27 | P3b | Log every agent trust boundary without logging secrets | 14 | T | IMPLEMENTED |
@@ -1396,7 +1396,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | TEST-07 | P4a | Idempotency tests for repeated Scheduler, Pub/Sub, publication, and scan requests. | 13, 15.2 | T | IMPLEMENTED |
 | TEST-08 | P4a | Failure-injection tests for timeouts, 429/5xx, database interruption, duplicate messages, and model invalid JSON. | 15.2 | T | IMPLEMENTED |
 | TEST-09 | P4a | One full vertical-slice E2E test | 15.2 | T | IMPLEMENTED |
-| TEST-10 | P5a | Load tests at 1, 10, and 25 concurrent scans with small, normal, and large contexts. | 15.2 | T | PLANNED |
+| TEST-10 | P5a | Load tests at 1, 10, and 25 concurrent scans with small, normal, and large contexts. | 15.2 | T | IMPLEMENTED |
 | TEST-11 | P1 | ArchUnit/Maven tests proving core has no Spring, JPA, GCP, Vertex, HTTP-client, or adapter dependency. | 5.3 | T | IMPLEMENTED |
 | TEST-12 | P4a | Schema/event compatibility tests plus mixed-version producer/consumer rollout tests. | 11.6 | T | IMPLEMENTED |
 | TEST-13 | P4b | Lifecycle tests for supersession, policy-driven retention eligibility, legal hold, tenant deletion propagation, cache/index eviction, minimal tombstones, and backup-expiry reporting. | 7.4 | T | IMPLEMENTED |
@@ -1448,7 +1448,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 |---|---|---|---|---|---|
 | AC-01 | P2a | NIST and HIPAA source checks are allow-listed, conditional, rate-limited, and idempotent. | 8 | T | IMPLEMENTED |
 | AC-02 | P2a | changed raw artifacts and manifests are immutable and content-addressed. | 8.2 | T | IMPLEMENTED |
-| AC-03 | P5a | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | PLANNED |
+| AC-03 | P5a | every persisted data class and field has a named purpose/consumer, ownership, | 7.1 | T | IMPLEMENTED |
 | AC-04 | P2b | both deterministic normalizers pass golden tests and preserve citations. | 8.4 | T | IMPLEMENTED |
 | AC-05 | P3b | no AI proposal can become published without a recorded human approval. | 9.4 | T | IMPLEMENTED |
 | AC-06 | P3a | publication creates immutable catalog/ruleset versions atomically. | 9.3 | T | IMPLEMENTED |
@@ -1462,8 +1462,8 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-14 | P5b | event/schema compatibility, mixed-version rollout, restore/replay, and | 11.6, 13 | T | PLANNED |
 | AC-15 | P4a | cross-tenant access, SSRF, XXE, oversized-content, and duplicate-delivery tests pass. | 12 | T | IMPLEMENTED |
 | AC-16 | P5b | the E2E test and 25-concurrent-scan load test meet the agreed envelope. | 14 | T | PLANNED |
-| AC-17 | P5a | dashboards, alerts, runbooks, migration rollback, DLQ replay, and cost measurements exist. | 14, 15.5 | C | PLANNED |
-| AC-18 | P5a | README truthfully distinguishes implemented, measured, planned, and excluded capabilities. | 15.6 | P | PLANNED |
+| AC-17 | P5a | dashboards, alerts, runbooks, migration rollback, DLQ replay, and cost measurements exist. | 14, 15.5 | C | IMPLEMENTED |
+| AC-18 | P5a | README truthfully distinguishes implemented, measured, planned, and excluded capabilities. | 15.6 | P | IMPLEMENTED |
 
 ### A.21 Required invariants (prompt)
 
@@ -1509,7 +1509,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | PROC-06 | P1+ | If a dependency or GCP feature is not verified, check official documentation and cite it in the ADR. | 16 | P | IMPLEMENTED |
 | PROC-07 | P1+ | Make small reviewable commits only when explicitly asked | 16 | P | IMPLEMENTED |
 | PROC-08 | P0 | Stop after every human-approval gate. Never treat silence as approval. | 15.6 | P | IMPLEMENTED |
-| PROC-09 | P5a | Do not self-declare production readiness. | 15.6 | P | PLANNED |
+| PROC-09 | P5a | Do not self-declare production readiness. | 15.6 | P | IMPLEMENTED |
 | PROC-10 | P1+ | Mark it done only after its specified test failed for the expected reason | 3.5 | P | IMPLEMENTED |
 
 ### A.23 Session decisions and future capabilities
@@ -1544,9 +1544,9 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-EXPLAIN-ONDEMAND | P4b | (session decision) | 6.3 | T | IMPLEMENTED |
 | DEC-THINKING-TOKENS | P4b | (session decision) | 9 | T | IMPLEMENTED |
 | DEC-DISPOSER-ROLE | P4b | (session decision) | 11.4 | T | IMPLEMENTED |
-| DEC-P5-SPLIT | P5a | (session decision) | 15.6, 16 | T | PLANNED |
-| DEC-LOAD-HARNESS | P5a | (session decision) | 14, 15.2 | T | PLANNED |
-| DEC-LOG-METRICS | P5a | (session decision) | 14 | T | PLANNED |
+| DEC-P5-SPLIT | P5a | (session decision) | 15.6, 16 | T | IMPLEMENTED |
+| DEC-LOAD-HARNESS | P5a | (session decision) | 14, 15.2 | T | IMPLEMENTED |
+| DEC-LOG-METRICS | P5a | (session decision) | 14 | T | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
