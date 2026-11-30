@@ -61,4 +61,11 @@ public interface ScanTelemetry {
     /** A scan reached a terminal state through the worker (FR-14). */
     default void terminal(ScanMeasurement measurement) {
     }
+
+    /**
+     * Measuring a terminal scan failed; the scan itself is unaffected. Only the exception's simple class name is
+     * passed, never a message or a cause (OBS-03).
+     */
+    default void measurementFailed(String errorType) {
+    }
 }

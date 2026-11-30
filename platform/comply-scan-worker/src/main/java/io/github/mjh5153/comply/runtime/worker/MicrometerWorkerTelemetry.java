@@ -97,6 +97,13 @@ final class MicrometerWorkerTelemetry implements ScanTelemetry {
         logs.terminal(m);
     }
 
+    /** Counts a measurement that could not be taken; no tags, so no tenant (OBS-29). */
+    @Override
+    public void measurementFailed(String errorType) {
+        registry.counter("comply.scan.measurement_failures").increment();
+        logs.measurementFailed(errorType);
+    }
+
     @Override
     public void scanFailed(UUID scanId, String failureReason, String errorType) {
         logs.scanFailed(scanId, failureReason, errorType);

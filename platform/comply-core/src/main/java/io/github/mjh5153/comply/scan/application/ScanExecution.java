@@ -151,7 +151,12 @@ public final class ScanExecution {
             Optional<Instant> published = reader.catalogPublishedAt(terminal.pinned().catalog());
             telemetry.terminal(ScanMeasurement.of(terminal, clock.instant(), deliveryAttempt, published, 0, cost));
         } catch (RuntimeException e) {
-            // Measurement never changes the outcome of a delivery.
+            // Measurement never changes the outcome of a delivery; it is signalled by class name only (OBS-03).
+            try {
+                telemetry.measurementFailed(name(e));
+            } catch (RuntimeException ignored) {
+                // Signalling is best effort too.
+            }
         }
     }
 

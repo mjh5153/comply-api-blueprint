@@ -45,6 +45,14 @@ final class WorkerScanTelemetry implements ScanTelemetry {
         LOG.info("scan completed", fields.toArray());
     }
 
+    /** Event scan.measurement.failed: the exception's simple class name only (OBS-03). */
+    @Override
+    public void measurementFailed(String errorType) {
+        LOG.warn("scan measurement failed",
+                kv("event", "scan.measurement.failed"),
+                kv("error_type", errorType));
+    }
+
     @Override
     public void scanFailed(UUID scanId, String failureReason, String errorType) {
         LOG.warn("scan failed",

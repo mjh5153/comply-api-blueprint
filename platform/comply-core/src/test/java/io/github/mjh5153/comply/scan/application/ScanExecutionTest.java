@@ -616,6 +616,22 @@ class ScanExecutionTest {
 
     @Test
     @Tag("FR-14")
+    @Tag("OBS-16")
+    void FR14_OBS16_aFailedMeasurementIsSignalledByClassNameAndNeverChangesTheScan() {
+        Fixture f = new Fixture();
+        f.reader.failCatalogAge = new IllegalStateException("secret detail that must not travel");
+        Scan accepted = f.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
+
+        assertThat(asTenantA(() -> f.execution.handle(f.messageFor(accepted), 1)))
+                .isEqualTo(DeliveryOutcome.PROCESSED);
+
+        assertThat(f.stored(accepted).status()).isEqualTo(ScanState.COMPLETED);
+        assertThat(f.telemetry.terminals).isEmpty();
+        assertThat(f.telemetry.measurementFailures).containsExactly("IllegalStateException");
+    }
+
+    @Test
+    @Tag("FR-14")
     void FR14_aCompletedScanIsMeasuredOnceWithItsDeliveryAttemptAndCatalogAge() {
         Fixture f = new Fixture();
         Scan accepted = f.scanIn(ScanState.ACCEPTED, NOW.minusSeconds(60), NOW.minusSeconds(60));
@@ -686,6 +702,7 @@ class ScanExecutionTest {
         Runnable whileReadingRules;
         boolean catalogPresent = true;
         Instant publishedAt = NOW.minus(Duration.ofDays(1));
+        RuntimeException failCatalogAge;
         Runnable whileCheckingCatalog;
         int ruleReads;
 
@@ -712,6 +729,9 @@ class ScanExecutionTest {
 
         @Override
         public Optional<Instant> catalogPublishedAt(CatalogVersionId catalog) {
+            if (failCatalogAge != null) {
+                throw failCatalogAge;
+            }
             return Optional.ofNullable(publishedAt);
         }
 
@@ -768,6 +788,12 @@ class ScanExecutionTest {
         final List<UUID> results = new ArrayList<>();
         final List<String> failures = new ArrayList<>();
         final List<ScanMeasurement> terminals = new ArrayList<>();
+        final List<String> measurementFailures = new ArrayList<>();
+
+        @Override
+        public void measurementFailed(String errorType) {
+            measurementFailures.add(errorType);
+        }
 
         @Override
         public void terminal(ScanMeasurement m) {
