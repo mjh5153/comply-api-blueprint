@@ -4,7 +4,6 @@ Canonical design: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-s
 
 ## Workflow
 - Superpowers, spec-driven: Gate A (spec) → Gate B (plan) → subagent-driven execution → phase gate with human approval (PROC-08). Stop at every gate; silence is not approval.
-- At every gate, surface DEC-CRED: two leaked DB passwords remain in git history and must be rotated before the first deployment.
 - PROC-04: never remove or loosen a test assertion. List every changed assertion in the phase's `docs/superpowers/evidence/<phase>-gate.md`.
 - Requirement IDs: test method names start with the ID(s) without hyphens and carry one `@Tag` per ID; implementing code carries `@Implements` or a first-line `implements:` comment.
 
