@@ -17,6 +17,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ContextResponse'}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "413": {$ref: '#/components/responses/Problem'}
         "422": {$ref: '#/components/responses/Problem'}
@@ -29,6 +30,7 @@ paths:
         "200": {description: The context version, content: {application/json: {schema: {$ref: '#/components/schemas/ContextResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
   /v1/assessment-scopes:
     post:
@@ -43,6 +45,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ScopeResponse'}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "413": {$ref: '#/components/responses/Problem'}
   /v1/assessment-scopes/{scopeVersionId}:
@@ -53,6 +56,7 @@ paths:
         "200": {description: The scope version, content: {application/json: {schema: {$ref: '#/components/schemas/ScopeResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
   /v1/scans:
     post:
@@ -75,6 +79,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/ScanAccepted'}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "409": {$ref: '#/components/responses/Problem'}
         "413": {$ref: '#/components/responses/Problem'}
@@ -92,6 +97,7 @@ paths:
         "200": {description: The scan state, content: {application/json: {schema: {$ref: '#/components/schemas/ScanStatusResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
   /v1/scans/{scanId}/result:
     get:
@@ -101,6 +107,7 @@ paths:
         "200": {description: The stored result, content: {application/json: {schema: {$ref: '#/components/schemas/ScanResultResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "409": {$ref: '#/components/responses/Problem'}
   /v1/scans/{scanId}/explanation:
@@ -113,6 +120,7 @@ paths:
         "201": {description: The explanation was written, content: {application/json: {schema: {$ref: '#/components/schemas/ExplanationResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "409": {$ref: '#/components/responses/Problem'}
         "422": {$ref: '#/components/responses/Problem'}
@@ -128,6 +136,7 @@ paths:
         "200": {description: The latest stored explanation, content: {application/json: {schema: {$ref: '#/components/schemas/ExplanationResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
   /v1/scans/{scanId}/cancel:
     post:
@@ -137,6 +146,7 @@ paths:
         "202": {description: Cancellation is requested or the scan had already finished, content: {application/json: {schema: {$ref: '#/components/schemas/ScanStatusResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
   /v1/admin/scans/{scanId}/replay:
     post:
@@ -183,7 +193,7 @@ components:
       schema: {type: string, format: uuid}
   responses:
     Problem:
-      description: RFC 9457 problem
+      description: RFC 9457 problem. 403 TENANT_NOT_ACTIVE answers every tenant operation once deletion of the tenant was requested.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
   schemas:
     Problem:
@@ -200,7 +210,7 @@ components:
                  RESULT_NOT_READY, SCAN_TERMINAL, NOT_OPERATOR, RELAY_NOT_CONFIGURED, NOT_FOUND,
                  SCAN_NOT_COMPLETED, EXPLANATION_IN_PROGRESS, EXPLANATION_CONCURRENCY_LIMITED,
                  EXPLANATION_RATE_LIMITED, EXPLANATION_TOO_LARGE, EXPLANATION_BUDGET_EXCEEDED,
-                 EXPLANATION_REJECTED, EXPLANATION_NOT_FOUND, MODEL_UNAVAILABLE]
+                 EXPLANATION_REJECTED, EXPLANATION_NOT_FOUND, MODEL_UNAVAILABLE, TENANT_NOT_ACTIVE]
         finding: {type: string}
     ExplanationResponse:
       type: object

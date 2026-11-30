@@ -309,4 +309,24 @@ class ExplanationSchemaIT {
         assertThat(DB.admin().sql("select count(*) from comply.scan where scan_id = :s").param("s", completed)
                 .query(Long.class).single()).isZero();
     }
+
+    @Test
+    @Tag("DATA-15")
+    @Tag("INV-14")
+    void DATA15_INV14_publicHasNoExecuteOnTheLifecycleTriggerFunctions() {
+        List<String> functions = List.of("guard_explanation_update", "guard_usage_growth", "guard_hold_release",
+                "guard_deletion_state", "check_supersedes_exists", "reject_mutation_unless_disposer_delete",
+                "reject_record_change_unless_disposer_delete", "track_scan_admission", "guard_tenant_status");
+        List<String> executable = DB.admin().sql("""
+                select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'comply' and p.proname = any (string_to_array(:names, ','))
+                  and has_function_privilege('public', p.oid, 'EXECUTE') order by p.proname""")
+                .param("names", String.join(",", functions)).query(String.class).list();
+        assertThat(executable).as("trigger functions PUBLIC may execute").isEmpty();
+        assertThat(DB.admin().sql("""
+                select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'comply' and p.proname = any (string_to_array(:names, ','))""")
+                .param("names", String.join(",", functions)).query(Long.class).single())
+                .as("all named functions exist").isEqualTo((long) functions.size());
+    }
 }

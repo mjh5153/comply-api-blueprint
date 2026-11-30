@@ -33,7 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @Import(RecordingCommandPublisher.Config.class)
-@Implements({"REL-06", "SCAN-23", "DEC-RELAY-ROLE"})
+@Implements({"REL-06", "SCAN-23", "DEC-RELAY-ROLE", "DATA-15"})
 class ScanReplayIT {
     static final ObjectMapper JSON = new ObjectMapper();
 
@@ -98,6 +98,30 @@ class ScanReplayIT {
                 select actor_ref, action, target_type, outcome from comply.tenant_audit_event
                 where tenant_id = :t and target_ref = :s and action = 'scan.replay' order by occurred_at, audit_id""")
                 .param("t", tenant.id.value()).param("s", scanId).query().listOfRows();
+    }
+
+    @Test
+    @Tag("DATA-15")
+    @Tag("SCAN-23")
+    void DATA15_SCAN23_replayForATenantWithDeletionRequestedIs403AndCreatesNothing() throws Exception {
+        ScanIntake a = new ScanIntake(http);
+        String scanId = a.accept();
+        assertThat(events(a, scanId)).hasSize(1);
+        long publishedBefore = seen(scanId);
+        long scansBefore = admin.sql("select count(*) from comply.scan where tenant_id = :t")
+                .param("t", a.id.value()).query(Long.class).single();
+        admin.sql("update comply.tenant set status = 'DELETION_REQUESTED' where tenant_id = :t")
+                .param("t", a.id.value()).update();
+
+        ResponseEntity<String> replayed = replay(operator, scanId, a.id.value().toString());
+
+        assertThat(replayed.getStatusCode().value()).as(replayed.getBody()).isEqualTo(403);
+        assertThat(body(replayed).path("code").asText()).isEqualTo("TENANT_NOT_ACTIVE");
+        assertThat(events(a, scanId)).as("no outbox row was written").hasSize(1);
+        assertThat(audits(a, scanId)).as("no replay was audited").isEmpty();
+        assertThat(seen(scanId)).as("nothing was published").isEqualTo(publishedBefore);
+        assertThat(admin.sql("select count(*) from comply.scan where tenant_id = :t")
+                .param("t", a.id.value()).query(Long.class).single()).isEqualTo(scansBefore);
     }
 
     @Test

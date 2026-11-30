@@ -267,6 +267,17 @@ END $$;
 CREATE TRIGGER tenant_status_forward BEFORE UPDATE ON comply.tenant
     FOR EACH ROW EXECUTE FUNCTION comply.guard_tenant_status();
 
+-- Trigger functions run without EXECUTE; no role needs to call them (same rule as V1-V9).
+REVOKE EXECUTE ON FUNCTION comply.guard_explanation_update() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.guard_usage_growth() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.guard_hold_release() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.guard_deletion_state() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.check_supersedes_exists() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.reject_mutation_unless_disposer_delete() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.reject_record_change_unless_disposer_delete() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.track_scan_admission() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION comply.guard_tenant_status() FROM PUBLIC;
+
 -- The disposer reads every tenant row; every other table only under its tenant binding.
 CREATE POLICY disposer_read ON comply.tenant AS PERMISSIVE FOR SELECT TO data_disposer USING (true);
 

@@ -840,7 +840,7 @@ derived data; secret rotation; tenant correction/deletion with legal hold.
 | DEC-SSRF-RISK | 2026-11-07 | Prototype SSRF endpoint stays live on Render; risk documented and owned by the human; platform never reuses that code. | CUR-02 satisfied for the platform only |
 | DEC-IDP | 2026-11-07 | Production auth targets GCP Identity Platform (multi-tenant, tenant claim → `tenantId`). | ADR-004 |
 | DEC-AST | 2026-11-07 | Custom typed JSON predicate AST, Kleene three-valued logic, pure Java in core. CEL and Drools rejected. | ADR-005 |
-| DEC-P4-SPLIT | 2026-11-28 | Phase 4 is delivered as P4a (scan path, 81 rows) then P4b (explanations, disposition, 17 rows); P4 is no longer a valid phase label. | 15.6, 16 |
+| DEC-P4-SPLIT | 2026-11-28 | Phase 4 is delivered as P4a (scan path, 81 rows) then P4b (explanations, disposition, 20 rows); P4 is no longer a valid phase label. | 15.6, 16 |
 | DEC-RELAY-ROLE | 2026-11-28 | A dedicated NOLOGIN outbox_relay role with role-scoped SELECT and UPDATE(published_at) policies on outbox_event drains every tenant's outbox; it can read and write nothing else. | 11.4 |
 | DEC-SCOPE-SEL | 2026-11-28 | scope.includes(L) is TRUE when L is under an included regulation prefix and under no excluded prefix (boundary characters : . / - ( or a prefix ending in one); scope items (entities, systems, datasets, processes, locations) are recorded and pinned but do not change applicability in P4a. | 6.4 |
 | DEC-EXPLAIN-ONDEMAND | 2026-11-29 | Explanations are produced on demand by POST /v1/scans/{scanId}/explanation after a scan is COMPLETED, cached per (scanId, resultHash, evidenceHash, promptVersion, modelId) and stored in scan_explanation; EXPLAINING is not entered by the scan path in this release. | 6.3, 9.5 |
