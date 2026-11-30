@@ -149,8 +149,9 @@ jobs:
           set -euo pipefail
           for module in comply-api comply-scan-worker comply-ingestion; do
             ref="$REGISTRY/$module:${{ github.sha }}"
-            ./platform/mvnw -B -f platform/pom.xml -pl $module -am -DskipTests spring-boot:build-image \
-              -Dspring-boot.build-image.imageName="$ref"
+            ./platform/mvnw -B -f platform/pom.xml -pl $module -am -DskipTests install
+            ./platform/mvnw -B -f platform/pom.xml -pl $module -DskipTests spring-boot:build-image \
+              -Dspring-boot.build-image.classifier=exec -Dspring-boot.build-image.imageName="$ref"
             docker push "$ref"
             image="$REGISTRY/$module"
             digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$ref" | cut -d@ -f2)"
