@@ -276,3 +276,9 @@ Before the final review, Task 11 ran the normal full build without the gate flag
 
 - `ReadmeTruthLabelsTest` focused run (`-pl comply-traceability-check -am test -Dtest=ReadmeTruthLabelsTest`): 2 tests, 0 failures, BUILD SUCCESS, after the 22 register rows and the two README cells changed.
 - Normal full build (`clean verify -Dcomply.phase=P5a`, no gate flag): BUILD SUCCESS on the first run, total time 10:34 min, finished 2026-11-30T14:13:26-05:00, all 8 modules SUCCESS. Failures 0, errors 0, skipped 0 in every module. Surefire and failsafe summaries in reactor order (comply-core, comply-adapters, comply-observability, comply-api, comply-ingestion, comply-scan-worker, comply-traceability-check): 245; 132 and 140; 10; 17 and 103; 5 and 25; 8 and 19; 80 and 1 (`TraceabilityIT`). `LoadReportTest` ran 7 tests, all passing, on the regenerated report. Log: `/private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/t11-full.log`. This build ran on the Task 11 tree before its commit; the gate build is still to run.
+
+## PROC-08: Phase 5a approval
+
+- **Approval.** The human approved Phase 5a on 2026-11-30 with "Yes approve". The record presented was at b49f5b8.
+- **DEC-CRED.** Still open. The human has said they will rotate both leaked database passwords (§7) before the first deployment, and before any P5b work touches a deployed stack.
+- **Not covered.** The approval does not cover the carry-overs in §6, including the scheduler 401/403 gap and the three repository variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY`. They stay open as recorded.
