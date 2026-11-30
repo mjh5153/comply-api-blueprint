@@ -9,13 +9,14 @@ import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 /**
  * The scan path's log events on the API side. Only codes, counts and the tenant's keyed reference are logged; the
  * exception is named by its simple class name and never attached (OBS-03). The four metric calls are forwarded to the
  * metrics telemetry given at construction, so one bean serves both; with none given they do nothing.
  */
-@Implements({"OBS-03", "DEC-RELAY", "SCAN-12"})
+@Implements({"OBS-03", "DEC-RELAY", "SCAN-12", "GCP-12"})
 public final class LoggingScanTelemetry implements ScanTelemetry {
     private static final Logger LOG = LoggerFactory.getLogger(LoggingScanTelemetry.class);
 
@@ -50,6 +51,15 @@ public final class LoggingScanTelemetry implements ScanTelemetry {
     @Override
     public void oldestUnpublished(Duration age) {
         metrics.oldestUnpublished(age);
+    }
+
+    @Override
+    public void accepted(TenantId tenant, UUID scanId) {
+        LOG.info("scan accepted",
+                kv("event", "scan_accepted"),
+                kv("scan_id", scanId.toString()),
+                kv("tenant_ref", hasher.refFor(tenant)),
+                kv("trace_id", String.valueOf(MDC.get("traceId"))));
     }
 
     @Override

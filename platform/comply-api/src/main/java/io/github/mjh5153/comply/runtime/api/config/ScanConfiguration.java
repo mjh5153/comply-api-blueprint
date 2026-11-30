@@ -26,7 +26,13 @@ import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.ScopeService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerScanTelemetry;
+import io.github.mjh5153.comply.observability.Traceparents;
+import io.github.mjh5153.comply.runtime.api.observability.TracingCommandPublisher;
+import io.github.mjh5153.comply.shared.application.port.TraceparentSource;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
+import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -42,7 +48,7 @@ import org.springframework.core.env.Environment;
 
 /** Wires the scan path services and settings from comply.scan.*, comply.context.* and comply.relay.*. */
 @Configuration(proxyBeanMethods = false)
-@Implements({"SCAN-15", "CTX-04", "DOM-02"})
+@Implements({"SCAN-15", "CTX-04", "DOM-02", "GCP-12"})
 public class ScanConfiguration {
     @Bean
     ScanSettings scanSettings(Environment environment,
@@ -88,10 +94,18 @@ public class ScanConfiguration {
     }
 
     @Bean
+    TraceparentSource traceparentSource(ObjectProvider<Tracer> tracer) {
+        return () -> {
+            Tracer t = tracer.getIfAvailable();
+            return t == null ? Optional.empty() : Traceparents.current(t);
+        };
+    }
+
+    @Bean
     OutboxRelay outboxRelay(CommandPublisher publisher, JdbcOutboxRelayRepository outbox, JdbcScanRepository scans,
             ScanMessageCodec codec, ScanTelemetry telemetry, ScanSettings settings,
-            @Value("${comply.pubsub.topic}") String topic) {
-        return new OutboxRelay(publisher, outbox, scans, codec, telemetry, settings, topic, Clock.systemUTC());
+            @Value("${comply.pubsub.topic}") String topic, TraceparentSource traceparents) {
+        return new OutboxRelay(new TracingCommandPublisher(publisher, traceparents), outbox, scans, codec, telemetry, settings, topic, Clock.systemUTC());
     }
 
     @Bean

@@ -165,6 +165,11 @@ final class ScanFakes {
                     createdAt));
         }
 
+        void add(TenantId tenant, String payload, Instant createdAt, String traceparent) {
+            pending.add(new Pending(new PendingEvent(tenant, UUID.randomUUID(), "scan.requested", 1, payload,
+                    traceparent), createdAt));
+        }
+
         @Override
         public Optional<PendingEvent> publishOldest(Duration minAge, Instant now, Consumer<PendingEvent> publish) {
             Instant cutoff = now.minus(minAge);

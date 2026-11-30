@@ -431,6 +431,7 @@ classes:
       payload: {purpose: "references the consumer needs (bounded, no content)", missing: reject, unknown: reject, notApplicable: "reject: column is NOT NULL; an event with no references uses an empty JSON object by writer convention, not enforced by the schema", stale: not applicable}
       created_at: {purpose: drain ordering and lag metric, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       published_at: {purpose: drain bookkeeping, missing: store SQL NULL until published, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      traceparent: {purpose: "W3C trace context of the request that wrote the row, sent as a Pub/Sub attribute (GCP-12)", missing: store SQL NULL when no trace is active, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
 
   - name: source_check
     table: comply.source_check

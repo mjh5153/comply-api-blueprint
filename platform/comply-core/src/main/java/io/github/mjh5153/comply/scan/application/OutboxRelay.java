@@ -25,7 +25,7 @@ import java.util.UUID;
  * fast path left behind, and replays a scan on an operator's request. A failure never reaches an accepting caller:
  * the row stays unpublished and the drain publishes it later (DEC-RELAY, SCAN-14, REL-06).
  */
-@Implements({"DEC-RELAY", "SCAN-14", "DATA-37", "REL-06"})
+@Implements({"DEC-RELAY", "SCAN-14", "DATA-37", "REL-06", "GCP-12"})
 public final class OutboxRelay {
     private final CommandPublisher publisher;
     private final OutboxRelayRepository outbox;
@@ -81,7 +81,8 @@ public final class OutboxRelay {
         for (int i = 0; i < settings.relayBatch(); i++) {
             try {
                 var sent = outbox.publishOldest(settings.drainAge(), clock.instant(), event -> publisher.publish(
-                        topic, event.payloadJson(), attributes(event.eventType(), event.schemaVersion())));
+                        topic, event.payloadJson(), attributes(event.eventType(), event.schemaVersion(),
+                                event.traceparent())));
                 if (sent.isEmpty()) {
                     break;
                 }
@@ -123,5 +124,13 @@ public final class OutboxRelay {
 
     private static Map<String, String> attributes(String eventType, int schemaVersion) {
         return Map.of("eventType", eventType, "schemaVersion", Integer.toString(schemaVersion));
+    }
+
+    private static Map<String, String> attributes(String eventType, int schemaVersion, String traceparent) {
+        if (traceparent == null) {
+            return attributes(eventType, schemaVersion);
+        }
+        return Map.of("eventType", eventType, "schemaVersion", Integer.toString(schemaVersion),
+                "traceparent", traceparent);
     }
 }

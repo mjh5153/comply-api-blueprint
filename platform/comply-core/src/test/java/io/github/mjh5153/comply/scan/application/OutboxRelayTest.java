@@ -26,7 +26,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"DEC-RELAY", "SCAN-14"})
+@Implements({"DEC-RELAY", "SCAN-14", "GCP-12"})
 class OutboxRelayTest {
     private static final String TOPIC = "comply-scan-commands";
     private static final String PAYLOAD = "{\"schemaVersion\":1,\"scanId\":\"x\"}";
@@ -89,6 +89,21 @@ class OutboxRelayTest {
         assertThat(outbox.published).as("the row is marked even when the scan moved on").containsKey(movedEvent.eventId());
         assertThat(scans.rows.get(moved.scanId())).isEqualTo(ahead);
         assertThat(telemetry.published).containsExactly("fast_path:true", "fast_path:false", "fast_path:true");
+    }
+
+    @Test
+    @Tag("GCP-12")
+    void GCP12_theDrainSendsTheStoredTraceparentAndNoneWhenTheRowHasNone() {
+        String traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        outbox.add(TENANT_A, "{\"n\":1}", NOW.minusSeconds(300), traceparent);
+        outbox.add(TENANT_A, "{\"n\":2}", NOW.minusSeconds(200));
+
+        assertThat(relay.drain()).isEqualTo(new DrainReport(2, 0));
+
+        assertThat(publisher.published.get(0).attributes()).isEqualTo(Map.of("eventType", "scan.requested",
+                "schemaVersion", "1", "traceparent", traceparent));
+        assertThat(publisher.published.get(1).attributes())
+                .isEqualTo(Map.of("eventType", "scan.requested", "schemaVersion", "1"));
     }
 
     @Test

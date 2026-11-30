@@ -111,11 +111,20 @@ class JdbcSourceCheckRepositoryIT {
                 .param("s", source.value()).update()).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> asIngestion.sql("delete from comply.source_check where source_id = :s")
                 .param("s", source.value()).update()).isInstanceOf(DataAccessException.class);
-        for (String role : new String[] {"api_rw", "worker_rw", "publisher"}) {
+        for (String role : new String[] {"worker_rw", "publisher"}) {
             JdbcClient other = JdbcClient.create(DB.loginAs(role).dataSource());
             assertThatThrownBy(() -> other.sql("select count(*) from comply.source_check").query(Long.class).single())
                     .as(role).isInstanceOf(DataAccessException.class).rootCause()
                     .hasMessageContaining("permission denied for table source_check");
         }
+        // V11 (GCP-12) grants api_rw read access to three columns only, for the source-freshness gauge.
+        JdbcClient api = JdbcClient.create(DB.loginAs("api_rw").dataSource());
+        assertThatThrownBy(() -> api.sql("select attempts from comply.source_check").query(Long.class).list())
+                .isInstanceOf(DataAccessException.class).rootCause()
+                .hasMessageContaining("permission denied for table source_check");
+        assertThatThrownBy(() -> api.sql("select * from comply.source_check").query().listOfRows())
+                .isInstanceOf(DataAccessException.class);
+        assertThat(api.sql("select source_id, outcome, finished_at from comply.source_check").query().listOfRows())
+                .isNotNull();
     }
 }

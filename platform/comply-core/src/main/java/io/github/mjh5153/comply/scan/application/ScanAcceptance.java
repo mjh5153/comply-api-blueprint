@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * ARCH-19, SCAN-13).
  */
 @Implements({"FR-09", "NFR-05", "ARCH-19", "SCAN-01", "SCAN-09", "SCAN-10", "SCAN-12", "SCAN-13", "REL-11", "AC-07",
-        "AC-08", "ING-22", "DATA-37", "DEC-RELAY"})
+        "AC-08", "ING-22", "DATA-37", "DEC-RELAY", "GCP-12"})
 public final class ScanAcceptance {
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9._:-]{8,128}$");
 
@@ -115,6 +115,7 @@ public final class ScanAcceptance {
         if (kind == Kind.ACCEPTED) {
             telemetry.request("accepted", "none");
             telemetry.admitted(outcome.tenantActive(), outcome.globalActive());
+            telemetry.accepted(tenant, outcome.scan().scanId());
             relay.fastPath(event, outcome.scan());
         } else {
             telemetry.request("deduplicated", "none");

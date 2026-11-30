@@ -12,7 +12,7 @@ import java.util.UUID;
  * adapter overrides what it records. Arguments are codes, counts and ids only (OBS-03); the adapter turns a tenant
  * into its keyed reference before logging.
  */
-@Implements({"OBS-03", "DEC-RELAY", "FR-14"})
+@Implements({"OBS-03", "DEC-RELAY", "FR-14", "GCP-12"})
 public interface ScanTelemetry {
     default void request(String outcome, String reason) {
     }
@@ -37,6 +37,10 @@ public interface ScanTelemetry {
 
     /** Event scan.admission.refused: the tenant is logged only as its keyed reference. */
     default void admissionRefused(TenantId tenant, int tenantActive, int globalActive) {
+    }
+
+    /** A new scan was accepted (not deduplicated); the log event that opens the scan's trace (GCP-12). */
+    default void accepted(TenantId tenant, UUID scanId) {
     }
 
     /** Event outbox.fast_path.failed: the event id and the exception's simple class name. */

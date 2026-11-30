@@ -6,6 +6,7 @@ import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
@@ -45,6 +46,32 @@ final class ScanIntake {
             return ContextScopeApiIT.tree(response).path("scanId").asText();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Accepts a scan with extra request headers (such as a traceparent) and returns its id; the response must be 202.
+     * It uses a plain JDK client: the Boot test client is itself traced and would overwrite a traceparent header.
+     */
+    String accept(Map<String, String> extraHeaders) {
+        java.net.http.HttpRequest.Builder request = java.net.http.HttpRequest.newBuilder(
+                        java.net.URI.create(http.getRootUri() + "/v1/scans"))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", "key-" + UUID.randomUUID())
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                        "{\"contextVersionId\":\"" + contextId + "\",\"scopeVersionId\":\"" + scopeId + "\"}"));
+        extraHeaders.forEach(request::header);
+        try {
+            java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newHttpClient()
+                    .send(request.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
+            return ContextScopeApiIT.JSON.readTree(response.body()).path("scanId").asText();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
         }
     }
 

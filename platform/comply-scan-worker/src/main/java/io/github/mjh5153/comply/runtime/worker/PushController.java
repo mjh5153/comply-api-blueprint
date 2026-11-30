@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.identity.ScanCommandAuthenticator;
+import io.github.mjh5153.comply.observability.Traceparents;
 import io.github.mjh5153.comply.runtime.worker.security.PushAuthenticator;
 import io.github.mjh5153.comply.scan.application.DeliveryOutcome;
 import io.github.mjh5153.comply.scan.application.ScanExecution;
@@ -16,8 +17,12 @@ import io.github.mjh5153.comply.scan.domain.ScanRequested;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
 import java.nio.charset.StandardCharsets;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
  * stage (OBS-11): the message carries no accept time, so this is the worker's handling time for that delivery.
  */
 @RestController
-@Implements({"REL-06", "REL-10", "TF-09", "OBS-11", "FR-14"})
+@Implements({"REL-06", "REL-10", "TF-09", "OBS-11", "FR-14", "GCP-12"})
 class PushController {
     static final String PATH = "/internal/pubsub/scan-commands";
 
@@ -47,16 +52,24 @@ class PushController {
     private final ScanExecution execution;
     private final ScanTelemetry telemetry;
     private final ObjectMapper mapper;
+    private final Tracer tracer;
+    private final Propagator propagator;
+
+    /** A decoded push: the command, the valid traceparent attribute if any, and the delivery attempt. */
+    private record Decoded(ScanRequested message, String traceparent, int deliveryAttempt) {
+    }
 
     PushController(PushAuthenticator pushAuthenticator, ScanMessageCodec codec,
             ScanCommandAuthenticator commandAuthenticator, ScanExecution execution, ScanTelemetry telemetry,
-            ObjectMapper mapper) {
+            ObjectMapper mapper, Tracer tracer, Propagator propagator) {
         this.pushAuthenticator = pushAuthenticator;
         this.codec = codec;
         this.commandAuthenticator = commandAuthenticator;
         this.execution = execution;
         this.telemetry = telemetry;
         this.mapper = mapper;
+        this.tracer = tracer;
+        this.propagator = propagator;
     }
 
     @PostMapping(PATH)
@@ -65,19 +78,28 @@ class PushController {
         if (!pushAuthenticator.accept(authorization)) {
             return ResponseEntity.status(403).build();
         }
-        Optional<ScanRequested> message = decode(body);
-        if (message.isEmpty()) {
+        Optional<Decoded> decodedMessage = decode(body);
+        if (decodedMessage.isEmpty()) {
             return respond(DeliveryOutcome.POISON, null);
         }
-        ScanRequested scanRequested = message.get();
+        Decoded decoded = decodedMessage.get();
+        ScanRequested scanRequested = decoded.message();
         DeliveryOutcome outcome;
-        int attempt = deliveryAttempt(body);
         long startedAt = System.nanoTime();
         try {
             AuthenticatedPrincipal principal = commandAuthenticator
                     .authenticate(ScanCommandAuthenticator.PREFIX + scanRequested.tenant().value())
                     .orElseThrow(() -> new IllegalStateException("scan command principal"));
-            outcome = TenantContext.callAs(principal, () -> execution.handle(scanRequested, attempt));
+            Span span = decoded.traceparent() == null
+                    ? tracer.nextSpan().name("scan.deliver")
+                    : propagator.extract(Map.of("traceparent", decoded.traceparent()), Map::get)
+                            .name("scan.deliver").start();
+            try (Tracer.SpanInScope scope = tracer.withSpan(span.start())) {
+                outcome = TenantContext.callAs(principal,
+                        () -> execution.handle(scanRequested, decoded.deliveryAttempt()));
+            } finally {
+                span.end();
+            }
         } catch (RuntimeException e) {
             // handle never throws; this covers only a failure to bind the tenant. Ask for a redelivery.
             LOG.warn("scan delivery failed",
@@ -108,7 +130,7 @@ class PushController {
     }
 
     /** The scan.requested inside the push envelope, or empty for anything that can never become one (poison). */
-    private Optional<ScanRequested> decode(String body) {
+    private Optional<Decoded> decode(String body) {
         if (body == null || body.isBlank()) {
             return Optional.empty();
         }
@@ -128,20 +150,17 @@ class PushController {
                 return Optional.empty();
             }
             String payload = new String(Base64.getDecoder().decode(data.textValue()), StandardCharsets.UTF_8);
-            return Optional.of(codec.decode(payload));
+            String traceparent = text(attributes, "traceparent");
+            return Optional.of(new Decoded(codec.decode(payload),
+                    Traceparents.valid(traceparent) ? traceparent : null, deliveryAttempt(envelope)));
         } catch (ScanMessageRejected | IllegalArgumentException | java.io.IOException e) {
             return Optional.empty();
         }
     }
 
     /** The Pub/Sub delivery attempt from the envelope root, 1 when absent or below 1 (FR-14 retries). */
-    private int deliveryAttempt(String body) {
-        try {
-            int attempt = mapper.readTree(body).path("deliveryAttempt").asInt(1);
-            return Math.max(attempt, 1);
-        } catch (java.io.IOException e) {
-            return 1;
-        }
+    private static int deliveryAttempt(JsonNode envelope) {
+        return Math.max(envelope.path("deliveryAttempt").asInt(1), 1);
     }
 
     private static String text(JsonNode node, String member) {

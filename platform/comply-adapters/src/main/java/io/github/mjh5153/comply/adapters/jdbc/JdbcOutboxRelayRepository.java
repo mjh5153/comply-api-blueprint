@@ -23,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * (the outbox_relay role: select, and update of published_at): it locks one row with skip locked, publishes it and
  * marks it in one transaction, so a row is marked only when its publish returned (DEC-RELAY, DEC-RELAY-ROLE, SCAN-14).
  */
-@Implements({"DEC-RELAY", "DEC-RELAY-ROLE", "SCAN-14", "DATA-37"})
+@Implements({"DEC-RELAY", "DEC-RELAY-ROLE", "SCAN-14", "DATA-37", "GCP-12"})
 public final class JdbcOutboxRelayRepository implements OutboxRelayRepository {
     private final TenantScopedJdbc scoped;
     private final DataSource dataSource;
@@ -63,14 +63,16 @@ public final class JdbcOutboxRelayRepository implements OutboxRelayRepository {
         Relay pool = requireRelay();
         return pool.transactions().execute(status -> {
             Optional<PendingEvent> row = pool.jdbc().sql("""
-                    select tenant_id, event_id, event_type, schema_version, payload::text as payload
+                    select tenant_id, event_id, event_type, schema_version, payload::text as payload,
+                           traceparent
                       from comply.outbox_event
                      where published_at is null and created_at < :cutoff
                      order by created_at, event_id limit 1 for update skip locked""")
                     .param("cutoff", now.minus(minAge).atOffset(ZoneOffset.UTC))
                     .query((rs, n) -> new PendingEvent(TenantId.of(rs.getObject("tenant_id", UUID.class).toString()),
                             rs.getObject("event_id", UUID.class), rs.getString("event_type"),
-                            rs.getInt("schema_version"), rs.getString("payload")))
+                            rs.getInt("schema_version"), rs.getString("payload"),
+                            rs.getString("traceparent")))
                     .optional();
             if (row.isEmpty()) {
                 return Optional.<PendingEvent>empty();

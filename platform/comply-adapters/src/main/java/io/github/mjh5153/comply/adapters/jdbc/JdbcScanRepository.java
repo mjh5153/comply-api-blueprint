@@ -8,6 +8,7 @@ import io.github.mjh5153.comply.scan.application.port.ScanRepository;
 import io.github.mjh5153.comply.scan.domain.PinnedVersions;
 import io.github.mjh5153.comply.scan.domain.Scan;
 import io.github.mjh5153.comply.scan.domain.ScanState;
+import io.github.mjh5153.comply.shared.application.port.TraceparentSource;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.OutboxEvent;
@@ -20,6 +21,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -30,7 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * (decision 8), so the tenant and global limits hold under concurrency (REL-11, SCAN-12). The scan, its idempotency
  * key and its outbox row commit together or not at all (SCAN-13, ARCH-19).
  */
-@Implements({"SCAN-12", "SCAN-13", "SCAN-15", "REL-11", "ING-22", "SEC-03", "SEC-08"})
+@Implements({"SCAN-12", "SCAN-13", "SCAN-15", "REL-11", "ING-22", "SEC-03", "SEC-08", "GCP-12"})
 public final class JdbcScanRepository implements ScanRepository {
     /** Serializes every admission decision across tenants; the counter itself is kept by a trigger. */
     private static final long ADMISSION_LOCK = 7400401L;
@@ -46,10 +48,17 @@ public final class JdbcScanRepository implements ScanRepository {
     private final DataSource dataSource;
     private final JdbcClient jdbc;
 
+    private final TraceparentSource traceparents;
+
     public JdbcScanRepository(TenantScopedJdbc scoped, DataSource dataSource) {
+        this(scoped, dataSource, TraceparentSource.none());
+    }
+
+    public JdbcScanRepository(TenantScopedJdbc scoped, DataSource dataSource, TraceparentSource traceparents) {
         this.scoped = scoped;
         this.dataSource = dataSource;
         this.jdbc = JdbcClient.create(dataSource);
+        this.traceparents = Objects.requireNonNull(traceparents, "traceparents");
     }
 
     @Override
@@ -233,14 +242,16 @@ public final class JdbcScanRepository implements ScanRepository {
 
     private void insertEvent(OutboxEvent event) {
         jdbc.sql("""
-                insert into comply.outbox_event (tenant_id, event_id, event_type, schema_version, payload, created_at)
-                values (:tenant, :event, :type, :version, cast(:payload as jsonb), :created)""")
+                insert into comply.outbox_event (tenant_id, event_id, event_type, schema_version, payload, created_at,
+                    traceparent)
+                values (:tenant, :event, :type, :version, cast(:payload as jsonb), :created, :traceparent)""")
                 .param("tenant", event.tenantId().value())
                 .param("event", event.eventId())
                 .param("type", event.eventType())
                 .param("version", event.schemaVersion())
                 .param("payload", event.payloadJson())
                 .param("created", offset(event.createdAt()))
+                .param("traceparent", traceparents.current().orElse(null), Types.VARCHAR)
                 .update();
     }
 

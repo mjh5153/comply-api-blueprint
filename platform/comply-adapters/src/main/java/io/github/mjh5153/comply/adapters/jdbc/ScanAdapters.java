@@ -3,9 +3,11 @@ package io.github.mjh5153.comply.adapters.jdbc;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.explanation.application.port.ExplanationCodec;
 import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
+import io.github.mjh5153.comply.shared.application.port.TraceparentSource;
 import java.time.Clock;
 import java.util.Optional;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,7 +20,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
  * one DataSource share one tenant transaction.
  */
 @Configuration(proxyBeanMethods = false)
-@Implements({"ARCH-02", "DOM-02", "SCAN-15"})
+@Implements({"ARCH-02", "DOM-02", "SCAN-15", "GCP-12"})
 public class ScanAdapters {
     public static JdbcContextRepository contextRepository(DataSource dataSource) {
         return new JdbcContextRepository(scoped(dataSource), dataSource);
@@ -34,6 +36,11 @@ public class ScanAdapters {
 
     public static JdbcScanRepository scanRepository(DataSource dataSource) {
         return new JdbcScanRepository(scoped(dataSource), dataSource);
+    }
+
+    /** The repository stamps each outbox row with the current traceparent, if any (GCP-12). */
+    public static JdbcScanRepository scanRepository(DataSource dataSource, TraceparentSource traceparents) {
+        return new JdbcScanRepository(scoped(dataSource), dataSource, traceparents);
     }
 
     public static JdbcScanResultRepository scanResultRepository(DataSource dataSource) {
@@ -92,8 +99,8 @@ public class ScanAdapters {
     }
 
     @Bean
-    JdbcScanRepository jdbcScanRepository(DataSource dataSource) {
-        return scanRepository(dataSource);
+    JdbcScanRepository jdbcScanRepository(DataSource dataSource, ObjectProvider<TraceparentSource> traceparents) {
+        return scanRepository(dataSource, traceparents.getIfAvailable(TraceparentSource::none));
     }
 
     @Bean
