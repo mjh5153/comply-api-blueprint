@@ -1,4 +1,4 @@
-# implements: DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-16, DATA-17, DATA-27, DATA-30, DATA-32, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
+# implements: AC-03, DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-16, DATA-17, DATA-27, DATA-30, DATA-32, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
 # Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
 # with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
 version: 1

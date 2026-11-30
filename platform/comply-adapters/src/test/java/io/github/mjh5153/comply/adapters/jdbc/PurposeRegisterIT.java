@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
@@ -221,6 +222,32 @@ class PurposeRegisterIT {
             boolean hasTenant = columns.contains(table + ".tenant_id");
             assertThat(c.get("scope")).as(table).isEqualTo(hasTenant ? "TENANT" : "SHARED_CATALOG");
         });
+    }
+
+    @Test
+    @Tag("AC-03")
+    void AC03_everyTableHasOneClassWithAPurposeConsumerOwnerAndRetentionPolicyAndNoClassNamesAMissingTable() {
+        Set<String> databaseTables = new TreeSet<>(DB.admin().sql("""
+                select table_name from information_schema.tables
+                where table_schema = 'comply' and table_type = 'BASE TABLE' and table_name <> 'flyway_schema_history'""")
+                .query(String.class).list());
+        Map<String, Integer> classesPerTable = new TreeMap<>();
+        for (Map<String, Object> c : classes()) {
+            String name = (String) c.get("name");
+            String table = ((String) c.get("table")).replace("comply.", "");
+            classesPerTable.merge(table, 1, Integer::sum);
+            assertThat(c.get("owner")).as("owner of " + name).isInstanceOf(String.class);
+            assertThat((String) c.get("owner")).as("owner of " + name).isNotBlank();
+            assertThat(c.get("dispositionPolicyId")).as("retention policy of " + name).isInstanceOf(String.class);
+            assertThat((String) c.get("dispositionPolicyId")).as("retention policy of " + name).isNotBlank();
+            assertThat((List<String>) c.get("consumers")).as("consumers of " + name).isNotEmpty();
+            Map<String, Map<String, String>> columns = (Map<String, Map<String, String>>) c.get("columns");
+            assertThat(columns).as("columns of " + name).isNotEmpty();
+            columns.forEach((column, meta) -> assertThat(meta.get("purpose")).as(table + "." + column + " purpose")
+                    .isNotBlank());
+        }
+        assertThat(classesPerTable.keySet()).as("tables with a class").isEqualTo(databaseTables);
+        assertThat(classesPerTable).as("one class per table").allSatisfy((table, n) -> assertThat(n).isEqualTo(1));
     }
 
     /** Untagged helper, called from the DATA-01..03 test. */
