@@ -100,3 +100,60 @@ jobs:
           name: sbom
           path: platform/target/bom.*
           if-no-files-found: error
+
+  images:
+    # implements: SEC-22
+    # Builds the three service images on main only, tags them with the commit, signs them keylessly by digest and
+    # attaches the CycloneDX SBOM as an attestation. Needs the repository variables COMPLY_WIF_PROVIDER,
+    # COMPLY_DEPLOY_SA and COMPLY_REGISTRY.
+    needs: platform
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Authenticate to Google Cloud (workload identity federation)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.COMPLY_WIF_PROVIDER }}
+          service_account: ${{ vars.COMPLY_DEPLOY_SA }}
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          REGISTRY: ${{ vars.COMPLY_REGISTRY }}
+        run: echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${REGISTRY%%/*}"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: SBOM (CycloneDX)
+        run: ./platform/mvnw -B -f platform/pom.xml org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
+
+      - name: Build, push, sign and attest
+        env:
+          REGISTRY: ${{ vars.COMPLY_REGISTRY }}
+        run: |
+          set -euo pipefail
+          for module in comply-api comply-scan-worker comply-ingestion; do
+            ref="$REGISTRY/$module:${{ github.sha }}"
+            ./platform/mvnw -B -f platform/pom.xml -pl $module -am -DskipTests spring-boot:build-image \
+              -Dspring-boot.build-image.imageName="$ref"
+            docker push "$ref"
+            image="$REGISTRY/$module"
+            digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$ref" | cut -d@ -f2)"
+            cosign sign --yes "${image}@${digest}"
+            cosign attest --yes --type cyclonedx --predicate platform/target/bom.json "${image}@${digest}"
+          done

@@ -102,4 +102,29 @@ class CiWorkflowTest {
                 "init -backend=false -input=false",
                 "env/$env validate");
     }
+
+    @Test
+    @Tag("SEC-22")
+    void SEC22_imagesAreBuiltOnMainOnlyTaggedByCommitSignedKeylesslyAndCarryTheSbom() throws Exception {
+        String workflow = Files.readString(RepoPaths.repoRoot().resolve(CI));
+        String images = job(workflow, "images");
+
+        assertThat(images).isNotEmpty().contains(
+                "needs: platform",
+                "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
+                "id-token: write",
+                "contents: read",
+                "google-github-actions/auth@v2",
+                "workload_identity_provider: ${{ vars.COMPLY_WIF_PROVIDER }}",
+                "service_account: ${{ vars.COMPLY_DEPLOY_SA }}",
+                "sigstore/cosign-installer@v3",
+                "cosign sign --yes",
+                "cosign attest --yes --type cyclonedx --predicate platform/target/bom.json");
+        assertThat(images).contains("for module in comply-api comply-scan-worker comply-ingestion; do");
+        // Images are tagged by the commit only, and signed by digest, never by a moving tag.
+        assertThat(images).contains(":${{ github.sha }}").doesNotContain(":latest");
+        assertThat(images).containsPattern("cosign sign --yes \"\\$\\{?\\w+\\}?@\\$\\{?\\w+\\}?\"");
+        // No long-lived key: no secrets are read by this job.
+        assertThat(images).doesNotContain("secrets.");
+    }
 }
