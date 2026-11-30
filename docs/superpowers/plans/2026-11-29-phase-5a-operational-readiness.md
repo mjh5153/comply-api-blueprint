@@ -142,6 +142,8 @@ The two token properties keep their existing names and defaults (`application.ya
 
 ## Spec corrections and decisions for Gate B
 
+**Gate B: approved 2026-11-29.** Human decisions 1, 2, 13, 15 and 17 approved as written; the `ArchitectureTest` item of 14 is pre-approved for `DerivedStateController` only; execution is subagent-driven.
+
 Items marked **human** need an explicit ruling. The others are recorded for approval with the plan.
 
 1. **human — Load harness shape (corrects §1.2, §4 and §5.4).** A JUnit suite tagged `LOAD` cannot exist: rule 5 rejects an unknown tag, and rule 6 fails any `T` row whose mapped test does not run in the gate build. So:
@@ -172,7 +174,7 @@ Items marked **human** need an explicit ruling. The others are recorded for appr
     - `purpose-register.yaml` `logAttributes`: adds the new event fields;
     - `infra/terraform/modules/comply-stack/main.tf` accessor list for `comply-tenant-ref-key`: `["api"]` becomes `["api", "scan"]`, and any `InfraPolicyTest` assertion that pins it;
     - `ScanExecutionTest` and the other two construction sites of `ScanExecution` change their constructor call (no assertion changes).
-    - Possibly `ArchitectureTest`, if an allow-list names controllers or core packages explicitly: **human** ruling at the point it arises; the implementer stops and reports instead of editing it.
+    - Possibly `ArchitectureTest`, if an allow-list names controllers or core packages explicitly. **Gate B ruling (2026-11-29): pre-approved.** The implementer may add only `DerivedStateController` to the existing allow-list, and lists the change under PROC-04. Any other `ArchitectureTest` change still stops for a human ruling.
 15. **human — Worker tenant-ref key.** `scan_completed` needs `tenant_ref`, and the worker has no hasher. The worker reads `comply.tenant-ref-key: ${COMPLY_TENANT_REF_KEY}`; Terraform grants the scan service account access to the existing `comply-tenant-ref-key` secret and adds it to the worker's `env_from_sm`. This is an infrastructure change.
 16. **Count correction.** The umbrella has 23 `P5` rows, not 24, and P5a has 19 non-decision rows, not 20. With the three decision rows, P5a has 22 rows and P5b 4. The gate count is 22.
 17. **human — A new Terraform module for the operations alerts (corrects §4 and §5.3).** The seven log metrics, the five OBS-20..OBS-24 policies and the dashboard go into a new module `infra/terraform/modules/operations-monitoring`, called from `comply-stack`, instead of the existing `monitoring` module. The existing alert-count assertions (`InfraPolicyTest:249`, 8 in `monitoring`; `:431`, 3 in `comply-stack`) stay unchanged, so PROC-04 has nothing to list for them. Each policy's documentation links to its section of `docs/runbooks/operations.md` through `var.runbook_url`. Nothing is planned or applied.
