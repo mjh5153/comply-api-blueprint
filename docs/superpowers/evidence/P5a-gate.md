@@ -282,3 +282,9 @@ Before the final review, Task 11 ran the normal full build without the gate flag
 - **Approval.** The human approved Phase 5a on 2026-11-30 with "Yes approve". The record presented was at b49f5b8.
 - **DEC-CRED.** Still open. The human has said they will rotate both leaked database passwords (§7) before the first deployment, and before any P5b work touches a deployed stack.
 - **Not covered.** The approval does not cover the carry-overs in §6, including the scheduler 401/403 gap and the three repository variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY`. They stay open as recorded.
+
+## DEC-CRED closure (2026-11-30)
+
+- **Ruling.** The human confirmed that both values (`.github/copilot-instructions.md:524`, SHA-256 prefix `42dd643193d2`, length 13; `Readme.md:213`, prefix `4da337632304`, length 13) were used only for local work and are not live credentials. DEC-CRED is closed: no rotation is required.
+- **Where they appear.** A history scan by hash found them only in those two markdown files. Commit 49a79e6 (2026-11-21) replaced both with placeholders on this branch. `origin/main` still shows both values until this branch merges; the human accepts that.
+- **Unchanged.** Neither value was added to any allowlist or ignore file.
