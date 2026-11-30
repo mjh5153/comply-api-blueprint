@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -303,6 +303,33 @@ resource "google_cloud_scheduler_job" "disposition_run" {
   http_target {
     http_method = "POST"
     uri         = "${module.api.uri}/internal/disposition/run"
+
+    oidc_token {
+      service_account_email = module.iam.emails["scheduler"]
+      audience              = module.api.uri
+    }
+  }
+
+  depends_on = [module.services]
+}
+
+# implements: DATA-42
+# The derived-state check: once a day the scheduler asks the API whether current_published still agrees with the
+# publication record and how old each catalog source's last success is. Same OIDC identity as the retention run.
+resource "google_cloud_scheduler_job" "derived_state_check" {
+  project   = var.project_id
+  region    = var.region
+  name      = "comply-derived-state-check"
+  schedule  = "47 3 * * *"
+  time_zone = "Etc/UTC"
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${module.api.uri}/internal/derived-state/check"
 
     oidc_token {
       service_account_email = module.iam.emails["scheduler"]

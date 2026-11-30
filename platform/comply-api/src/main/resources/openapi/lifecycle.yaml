@@ -1,4 +1,4 @@
-# implements: INV-14, DATA-15, DATA-26, DATA-14, DEC-DISPOSER-ROLE
+# implements: INV-14, DATA-15, DATA-26, DATA-14, DEC-DISPOSER-ROLE, DATA-42
 openapi: 3.1.0
 info:
   title: Comply legal holds, tenant deletion and retention
@@ -64,6 +64,14 @@ paths:
         "403": {$ref: '#/components/responses/Problem'}
         "500": {$ref: '#/components/responses/Problem'}
         "503": {$ref: '#/components/responses/Problem'}
+  /internal/derived-state/check:
+    post:
+      operationId: checkDerivedState
+      responses:
+        "200": {description: The published pointer and catalog age per source; nothing is written, content: {application/json: {schema: {$ref: '#/components/schemas/DerivedStateReport'}}}}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "500": {$ref: '#/components/responses/Problem'}
 components:
   parameters:
     tenantId:
@@ -91,7 +99,23 @@ components:
         code:
           enum: [NOT_OPERATOR, INVALID_REQUEST, TENANT_NOT_FOUND, HOLD_NOT_FOUND, DELETION_NOT_FOUND, LEGAL_HOLD,
                  OPERATOR_TENANT_NOT_DELETABLE,
-                 TENANT_NOT_ACTIVE, DISPOSER_NOT_CONFIGURED, RETENTION_FAILED]
+                 TENANT_NOT_ACTIVE, DISPOSER_NOT_CONFIGURED, RETENTION_FAILED, DERIVED_STATE_CHECK_FAILED]
+    DerivedStateReport:
+      type: object
+      additionalProperties: false
+      required: [pointer, catalogAgeSeconds, checkedAt]
+      properties:
+        pointer:
+          type: object
+          additionalProperties: false
+          required: [status, reason]
+          properties:
+            status: {type: string, enum: [AGREE, DRIFT]}
+            reason: {type: [string, "null"]}
+        catalogAgeSeconds:
+          type: object
+          additionalProperties: {type: [integer, "null"], minimum: 0}
+        checkedAt: {type: string, format: date-time}
     PlaceHoldRequest:
       type: object
       additionalProperties: false

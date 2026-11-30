@@ -5,6 +5,10 @@ import io.github.mjh5153.comply.adapters.jdbc.JdbcContextRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcOutboxRelayRepository;
 import io.github.mjh5153.comply.adapters.fetch.PubSubRestPublisher;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcPublishedRulesetReader;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcPublicationLedger;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcSourceFreshness;
+import io.github.mjh5153.comply.scan.application.DerivedStateCheck;
+import io.github.mjh5153.comply.scan.application.PublishedPointerReconciler;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScanAudit;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScanRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcScanResultRepository;
@@ -48,7 +52,7 @@ import org.springframework.core.env.Environment;
 
 /** Wires the scan path services and settings from comply.scan.*, comply.context.* and comply.relay.*. */
 @Configuration(proxyBeanMethods = false)
-@Implements({"SCAN-15", "CTX-04", "DOM-02", "GCP-12"})
+@Implements({"SCAN-15", "CTX-04", "DOM-02", "GCP-12", "DATA-42"})
 public class ScanConfiguration {
     @Bean
     ScanSettings scanSettings(Environment environment,
@@ -129,6 +133,12 @@ public class ScanConfiguration {
     @Bean
     ScanReads scanReads(JdbcScanRepository scans, JdbcScanResultRepository results, ScanSettings settings) {
         return new ScanReads(scans, results, settings, Clock.systemUTC());
+    }
+
+    @Bean
+    DerivedStateCheck derivedStateCheck(DataSource dataSource) {
+        return new DerivedStateCheck(new PublishedPointerReconciler(new JdbcPublicationLedger(dataSource)),
+                new JdbcSourceFreshness(dataSource), Clock.systemUTC());
     }
 
     @Bean

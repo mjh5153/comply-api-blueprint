@@ -33,6 +33,8 @@ public final class LifecycleProblems {
                 return "The disposer database is not configured";
             case RETENTION_FAILED:
                 return "The retention run did not complete for every tenant";
+            case DERIVED_STATE_CHECK_FAILED:
+                return "The derived-state check did not complete";
             case LEGAL_HOLD:
                 return "A legal hold is active";
             case OPERATOR_TENANT_NOT_DELETABLE:

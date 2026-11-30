@@ -13,6 +13,7 @@ public enum LifecycleError {
     TENANT_NOT_FOUND(404),
     HOLD_NOT_FOUND(404),
     DELETION_NOT_FOUND(404),
+    DERIVED_STATE_CHECK_FAILED(500),
     INVALID_REQUEST(400);
 
     private final int status;

@@ -489,4 +489,19 @@ class InfraPolicyTest {
         assertThat(worker).containsPattern(
                 "COMPLY_TENANT_REF_KEY\\s*=\\s*module\\.secrets\\.ids\\[\"comply-tenant-ref-key\"\\]");
     }
+
+    @Test
+    @Tag("DATA-42")
+    void DATA42_theDerivedStateCheckRunsDailyWithoutRetries() throws IOException {
+        String stack = module("comply-stack");
+        String job = block(stack, "resource \"google_cloud_scheduler_job\" \"derived_state_check\"");
+        assertSetting(job, "name", "\"comply-derived-state-check\"");
+        assertSetting(job, "schedule", "\"47 3 * * *\"");
+        assertSetting(job, "time_zone", "\"Etc/UTC\"");
+        assertSetting(job, "http_method", "\"POST\"");
+        assertSetting(job, "uri", "\"${module.api.uri}/internal/derived-state/check\"");
+        assertSetting(job, "service_account_email", "module.iam.emails[\"scheduler\"]");
+        assertSetting(job, "audience", "module.api.uri");
+        assertSetting(block(job, "retry_config {"), "retry_count", "0");
+    }
 }

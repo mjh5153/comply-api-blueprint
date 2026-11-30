@@ -42,7 +42,8 @@ public class RuntimeConfiguration {
             TenantAuthenticator authenticator, ObjectMapper objectMapper) {
         FilterRegistrationBean<BearerAuthenticationFilter> registration =
                 new FilterRegistrationBean<>(new BearerAuthenticationFilter(authenticator, objectMapper));
-        registration.addUrlPatterns("/v1/*", "/internal/outbox/*", "/internal/disposition/*");
+        registration.addUrlPatterns("/v1/*", "/internal/outbox/*", "/internal/disposition/*",
+                "/internal/derived-state/*");
         registration.setOrder(AUTHENTICATION_ORDER);
         return registration;
     }

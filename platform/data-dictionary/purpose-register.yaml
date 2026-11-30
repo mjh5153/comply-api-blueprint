@@ -80,6 +80,11 @@ logAttributes:
   - catalog_age_s
   - billable_tokens
   - over_budget
+  # Phase 5a derived_state_checked and derived_state_check_failed events (DATA-42): a flag, counts and a reason code
+  # only. Consumer: the operator's derived-state log review. (error_type, reason and event are listed above.)
+  - drift
+  - sources
+  - stalest_age_seconds
 
 indexes:
   - name: source_check_by_request
