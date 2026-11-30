@@ -90,6 +90,8 @@ Gate B decisions 1-16 (plan "Spec corrections and decisions for Gate B"). Items 
 - **Publication ledger move** (human, 2026-11-29, Task 8 review). `PublicationLedger` and `PublishedPointerReconciler` moved to `scan.application(.port)`, because `lifecycle` may not depend on `scan`. A new ArchUnit rule, `ARCH01_lifecycleDoesNotDependOnScanExplanationOrInference`, was added (tightening). Commit 4415279.
 - **Explanation inventory name** (human, 2026-11-29, Task 2 review). The inventory entry for the `current_published` table is named `current_published_pointer` (`registeredIn: platform`), because the existing `PurposeRegisterIT` forbids a derived copy named like a system-of-record class. Plan decision 3 and the phase spec were updated. Commit f69c9b4.
 - **Disposer membership check** (human, 2026-11-29, Task 2 review). V10 uses `pg_has_role(current_user, 'data_disposer', 'USAGE') AND NOT rolsuper` instead of `MEMBER`, which would admit superusers and the migrator. Decision 9 wording amended in the plan and phase spec. Commit f69c9b4.
+- **Admin replay on a deleting tenant** (human, 2026-11-29, final review). `POST /v1/admin/scans/{scanId}/replay` is refused with 403 `TENANT_NOT_ACTIVE` when the target tenant requested deletion. `AdminScanController` calls `ActiveTenantCheck.requireActive()` inside `asTenant`. The `/v1/admin/**` interceptor exclusion stays, so holds and lifecycle endpoints remain reachable. Test: `ScanReplayIT#DATA15_SCAN23_replayForATenantWithDeletionRequestedIs403AndCreatesNothing`.
+- **V10 edited in place for REVOKE EXECUTE** (human, 2026-11-29, final review). V10 gained `REVOKE EXECUTE ON FUNCTION ... FROM PUBLIC` for its nine trigger functions (`guard_explanation_update`, `guard_usage_growth`, `guard_hold_release`, `guard_deletion_state`, `check_supersedes_exists`, `reject_mutation_unless_disposer_delete`, `reject_record_change_unless_disposer_delete`, `track_scan_admission`, `guard_tenant_status`). Triggers fire without EXECUTE. V1 already runs `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`, so PUBLIC had no EXECUTE before the edit either; the REVOKEs make V10 follow the V6-V9 convention explicitly. No migration checksum or schema test pins V10's content.
 - **Earlier rulings recorded in the ledger.** Task 5: unknown or cross-tenant scan answers 404 `SCAN_NOT_FOUND` per spec 5.1 (human confirmed). Task 8: no further rulings beyond the move above. No other human ruling is recorded in the ledger.
 
 ## 4. PROC-04: changed assertions
@@ -140,6 +142,12 @@ Rule: never remove or loosen a test assertion. Below is every assertion changed 
 - Fix round 1 added to that test: `retry_count = 0` on the disposition job, the disposer secret absent from the scan and ingestion accessor lists, and exactly two references to the secret name in the stack. Additions.
 - New ArchUnit rule `ARCH01_lifecycleDoesNotDependOnScanExplanationOrInference` (addition, tightening).
 
+### 4.7a Final review fix wave (additions only)
+
+- New test `ScanReplayIT#DATA15_SCAN23_replayForATenantWithDeletionRequestedIs403AndCreatesNothing` (red before the controller change: 202; green after). `DATA-15` added to the class `@Implements`.
+- New test `ExplanationSchemaIT#DATA15_INV14_publicHasNoExecuteOnTheLifecycleTriggerFunctions`. It passed before the V10 edit as well, because of the V1 default privileges, so it guards the property rather than proving the edit.
+- No existing assertion was removed or loosened.
+
 ### 4.7 Additions to base-phase fixtures (no assertion involved)
 
 `AgentFakes.ScriptedModel` gained `int thinking = 0` (default keeps every existing test unchanged); `ScanIntake.acceptAnother()` was added; `AgentWorkflowTest` and `VertexModelGatewayTest` gained a test each plus `DEC-THINKING-TOKENS` in their `@Implements`.
@@ -183,7 +191,7 @@ Items 1 and 2 are the only changes that alter an existing, base-phase rule or an
 
 - **DATA-25 checks the ingestion copies by inventory only** (decision 3). The ingestion runtime has no registry yet, so `normalization_run` and `normalized_unit` (`registeredIn: ingestion`) are checked against the purpose register and not against a runtime registry.
 - **The reconciler reports and never writes** (decision 12). `PublishedPointerReconciler` returns `Optional<Drift>`. The reconciler and the bundle rebuild are library calls with no runtime trigger (see gate notes).
-- **The `comply_disposer` login is created by hand.** The operator creates the login, adds it to `data_disposer`, and stores its password as the value of the Secret Manager secret `comply-db-disposer-credential` (Terraform creates the container only). Until then the disposition run answers 503 (unconfigured).
+- **The `comply_disposer` login is created by hand.** The operator creates the login, adds it to `data_disposer`, and stores its password as the value of the Secret Manager secret `comply-db-disposer-credential` (Terraform creates the container only). The disposition run answers 503 only when `COMPLY_DISPOSER_DB_URL` is unset, which is the local and test case. Once the Terraform stack change is applied, the URL and username are set. If the secret `comply-db-disposer-credential` has no version, the `env_from_sm` reference prevents the new API revision from starting. If the secret has a version but the `comply_disposer` login is missing, the run fails with 500 `RETENTION_FAILED`. The operator must create the login and the secret version before the first apply that includes this change.
 
 ### 5.2 P4a carry-overs that remain open
 
@@ -201,40 +209,49 @@ Copied from `P4a-gate.md` section 5, with the thinking-token budget marked close
 ### 5.3 Gate notes (need a human decision or awareness)
 
 1. **`IngestionJobIT` TF06 flake.** `IngestionJobIT.TF06_aJobThatCannotReachItsDatabaseExitsNonZeroInsteadOfCompleting` failed once during the Task 4 fix-round build, under load (the control run exited 1 instead of 0 after 110 s). It passed 25/25 alone, and passed in the Task 4 controller build and in every later task build. Cause not established; see section 7 for the gate build.
-2. **The operator tenant can request its own deletion.** Nothing prevents `POST` of a deletion request for the operator tenant; the spec is silent. A human decision is needed on whether to refuse it.
+2. **The operator tenant can request its own deletion. OPEN for the human.** Nothing prevents `POST` of a deletion request for the operator tenant; the spec is silent. A human decision is needed on whether to refuse it.
 3. **V10 was edited in place before any deploy** (Task 7, for the column-level `SELECT (tenant_id)` grant on `tenant_audit_event`). V10 is branch-only and was never deployed, but any local dev database that already applied V10 sees a checksum change and needs a Flyway clean.
 4. **The disposition failure metric was dropped** (Task 6 fix round 1). The global constraints table has no approved failure metric and `scope` is not an approved tag key. A failed retention run shows only in the log (`error_type`, the simple class name) and as `500 RETENTION_FAILED`. No alert can be built on a metric until a human approves one.
-5. **`scan.yaml` does not yet document the 403 `TENANT_NOT_ACTIVE` response** (Task 7 ledger minor). The behaviour is implemented and tested.
-6. **The reconciler and the rebuild are library calls with no runtime trigger.** `PublishedPointerReconciler` and `EvidenceBundle` rebuild have no endpoint or scheduled job; the runbook says so. Drift is detected only when something calls them.
+5. **The reconciler and the rebuild are library calls with no runtime trigger.** `PublishedPointerReconciler` and `EvidenceBundle` rebuild have no endpoint or scheduled job; the runbook says so. Drift is detected only when something calls them.
 
 ### 5.4 Deferred minors (from the ledger)
 
-Open, pending the final whole-branch review. Copied verbatim from `progress.md`.
+The final whole-branch review gave a verdict on each item. Items marked fixed or resolved are closed; the rest are deferred with the review's reason.
 
-- **Task 1.** DEC-P4-SPLIT decision-log row (umbrella ~line 843) still says "17 rows" for P4b; phase map now says 20.
+- **Task 1.** DEC-P4-SPLIT decision-log row "17 rows" for P4b: **fixed** (now "20 rows").
 - **Task 2.**
-  - superuser DELETE path of reject_record_change_unless_disposer_delete not directly tested.
-  - new V10 functions skip REVOKE EXECUTE FROM PUBLIC convention (V9:54,241).
-  - (plan-mandated) guard_deletion_state allows rewriting set timestamps; legal_hold and tenant_deletion lack TRUNCATE guards.
-  - check_supersedes_exists takes no row lock (accept under decision 2 at gate).
-  - key-immutability loop omits tenant_id/explanation_id/scan_id; no cross-tenant tenant.status UPDATE test.
-  - (gate note) disposer can delete any row of shared inference_run/agent_tool_invocation (no RLS), as specified.
+  - superuser DELETE path of reject_record_change_unless_disposer_delete not directly tested: deferred (final review: covered by the USAGE and not-superuser ruling; add an IT later).
+  - new V10 functions skip REVOKE EXECUTE FROM PUBLIC convention (V9:54,241): **fixed** (V10 edited in place).
+  - (plan-mandated) guard_deletion_state allows rewriting set timestamps; legal_hold and tenant_deletion lack TRUNCATE guards: deferred (final review: plan-mandated, and no runtime role has TRUNCATE).
+  - check_supersedes_exists takes no row lock: deferred (final review: decision 2).
+  - key-immutability loop omits tenant_id/explanation_id/scan_id; no cross-tenant tenant.status UPDATE test: deferred (final review: tests deferred).
+  - (gate note) disposer can delete any row of shared inference_run/agent_tool_invocation (no RLS), as specified: deferred (final review: valid as specified, since these rows carry no tenant).
 - **Task 3.**
-  - billableOutputTokens addExact overflow escapes as ArithmeticException, not INVALID_RESPONSE (constructor could reject sum > int max).
-  - telemetry.modelCall and boundary billable arguments not asserted.
-  - AgentWorkflowTest hard-codes CostModel(300, 2500) instead of reusing fixture.
+  - billableOutputTokens addExact overflow escapes as ArithmeticException, not INVALID_RESPONSE: deferred (final review: the provider's per-field counts are bounded and the exception stops the call safely).
+  - telemetry.modelCall and boundary billable arguments not asserted: deferred (final review: telemetry args deferred).
+  - AgentWorkflowTest hard-codes CostModel(300, 2500) instead of reusing fixture: deferred (final review: CostModel hard-code deferred).
 - **Task 4.**
-  - namesAMissingFact sentence split is dead weight; fact substring match loose (plan-mandated).
-  - gate tests cover only some STATUS and AUTHORITY phrases; authority match not whitespace-tolerant.
-  - limits tests one-sided at boundaries; cost test does not prove in-flight reservation.
-  - codec tests lack length/count limit cases; no negative ArchUnit tests for INV10 and lifecycle rules.
-  - GateResult nested as ExplanationGate.GateResult (Task 5 must use that name); lifecycle rule tagged ARCH-01.
+  - namesAMissingFact sentence split is dead weight; fact substring match loose (plan-mandated): deferred (final review: test-coverage minors deferred).
+  - gate tests cover only some STATUS and AUTHORITY phrases; authority match not whitespace-tolerant: deferred (final review: test-coverage minors deferred).
+  - limits tests one-sided at boundaries; cost test does not prove in-flight reservation: deferred (final review: test-coverage minors deferred).
+  - codec tests lack length/count limit cases; no negative ArchUnit tests for INV10 and lifecycle rules: deferred (final review: test-coverage minors deferred).
+  - GateResult nested as ExplanationGate.GateResult; lifecycle rule tagged ARCH-01: invalid (final review: the GateResult nesting and ARCH-01 tag items are invalid).
 - **Task 5.**
-  - model call outliving its lease gives 500 (usage over-charged only).
-  - CostModel defaults duplicated in ExplanationConfiguration and AiConfiguration (no shared bean).
-- **Task 6.** no single-flight guard (pool size 1, overlapping runs fail); reverse hold race IT; non-operator DATA_DISPOSER 403 case; previous-month usage seed; Tombstone.java not created; @Implements DATA-15/26 on early Task 7 types; InfraPolicyTest connection budget lacks disposer pool until later task; RETENTION_FAILED 500 must be in Task 7 OpenAPI.
-- **Task 7.** (fix in final wave) scan.yaml lacks TENANT_NOT_ACTIVE 403; held deletion tenant counted BLOCKED_BY_HOLD twice; tombstone disposed_at uses DB now(); COMPLETE tenants relisted each run; CACHES purge after hold check (plan-mandated, no-op today); race IT uses hand-written placer not LegalHolds.place; API IT gaps (503 on admin, admin open when deletion-requested, other tenant unaffected); no TenantDeletionService unit test; report() GET takes row lock.
-- **Task 8.** no JDBC-level test of audit-disagrees reason; INV13 IT depends on shared DB publish state; ScanSeeds writes no catalog.publish audit row.
+  - model call outliving its lease gives 500 (usage over-charged only): deferred (final review: lease-overrun 500 deferred).
+  - CostModel defaults duplicated in ExplanationConfiguration and AiConfiguration: deferred (final review: CostModel duplication deferred).
+- **Task 6.**
+  - no single-flight guard (pool size 1, overlapping runs fail): deferred (final review: covered by `retry_count 0` and the daily schedule).
+  - Tombstone.java not created: invalid (final review).
+  - reverse hold race IT; non-operator DATA_DISPOSER 403 case; previous-month usage seed; @Implements DATA-15/26 on early Task 7 types: deferred (final review).
+  - InfraPolicyTest connection budget lacks disposer pool until later task: **resolved** (resolved in Task 8).
+  - RETENTION_FAILED 500 must be in Task 7 OpenAPI: **resolved** (`lifecycle.yaml:65`).
+- **Task 7.**
+  - scan.yaml lacks TENANT_NOT_ACTIVE 403: **fixed** (403 on every tenant operation, `TENANT_NOT_ACTIVE` in the Problem code enum, response description extended).
+  - held deletion tenant counted BLOCKED_BY_HOLD twice: deferred (final review: the double count is telemetry only; a later fix should drop the add at `RetentionRun.java:147` and tighten the test to `isEqualTo(1)`).
+  - tombstone disposed_at uses DB now(); COMPLETE tenants relisted each run; CACHES purge after hold check (plan-mandated, no-op today); race IT uses hand-written placer not LegalHolds.place; no TenantDeletionService unit test: deferred (final review).
+  - report() GET takes row lock: deferred (final review: the `report()` row lock is deferred).
+  - API IT gaps (503 on admin, admin open when deletion-requested, other tenant unaffected): deferred (final review: API IT gaps deferred; admin replay while deletion is requested is now covered by `ScanReplayIT`).
+- **Task 8.** no JDBC-level test of audit-disagrees reason; INV13 IT depends on shared DB publish state; ScanSeeds writes no catalog.publish audit row: deferred (final review: deferred).
 
 ## 6. DEC-CRED
 
@@ -246,6 +263,19 @@ Two leaked database passwords remain in git history and **must be rotated before
 No value is printed, used or reproduced here, and neither was added to any allowlist or ignore file. Rotation is the human's action; this phase did nothing about it. Silence is not approval of the rotation either: it remains open until the human confirms it.
 
 ## 7. Gate build
+
+Two gate builds were run. The first (Task 9) is kept for the record; the second ran after the final-review fix wave and is the one that stands.
+
+### 7.1 After the final-review fix wave
+
+- Tree: HEAD c046c52 ("Document TENANT_NOT_ACTIVE on scan operations, refuse admin replay for a deleting tenant and revoke public execute on lifecycle triggers") plus this file and the runbook edit, built before the second commit. The user's uncommitted `.terraform.lock.hcl` files and `.claude/settings.json` were present and unread by the build.
+- Command (from the worktree root): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P4b -Dcomply.gate=true`
+- Result: **BUILD SUCCESS** on the first run, total time 09:23 min, finished 2026-11-29T19:16:25-05:00. No rerun was needed, and `IngestionJobIT` TF06 did not flake. Log: `/private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/p4b-fix-gate-build.log`.
+- Unit tests (surefire): comply-core 233, comply-adapters 132, comply-observability 8, comply-api 12, comply-ingestion 5, comply-scan-worker 0 (none), comply-traceability-check 72; total 462 (unchanged).
+- Integration tests (failsafe): comply-adapters 135 (+1), comply-api 97 (+1), comply-ingestion 25, comply-scan-worker 15, comply-traceability-check 1; total 273 (+2).
+- Failures 0, errors 0, skipped 0 in every module.
+
+### 7.2 Task 9 build (superseded)
 
 - Tree: HEAD 4415279 plus the Task 9 files (this file and the register edit), built before the Task 9 commit. The user's two uncommitted `.terraform.lock.hcl` files and `.claude/settings.json` were present and are not read by the build.
 - Command (from the worktree root): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P4b -Dcomply.gate=true`

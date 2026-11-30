@@ -88,6 +88,11 @@ as for `comply_relay`:
 2. As the migration owner, create the login `comply_disposer` with that value, and grant it membership of `data_disposer`.
 3. Deploy a new API revision so the secret reference resolves.
 
+Do steps 1 and 2 before the first apply that includes this change. Once the stack change is applied, the URL and
+username are set and the API revision references the secret. If the secret has no version, the new revision does not
+start. If the secret has a version but the `comply_disposer` login does not exist, the run fails with 500
+`RETENTION_FAILED`.
+
 ### DISPOSER_NOT_CONFIGURED
 
 The settings are `COMPLY_DISPOSER_DB_URL`, `COMPLY_DISPOSER_DB_USERNAME` and `COMPLY_DISPOSER_DB_PASSWORD`. When they are
@@ -172,7 +177,8 @@ commits after a hold that committed earlier.
 
 Each action writes an audit event (`legal_hold.placed`, `legal_hold.released`, `tenant.deletion_requested`,
 `tenant.purged`, `tenant.deletion_completed`). A request moves the tenant to `DELETION_REQUESTED`, after which new scans
-are refused with 403 `TENANT_NOT_ACTIVE`.
+are refused with 403 `TENANT_NOT_ACTIVE`. The operator replay of a scan is refused the same way when the tenant it
+names has requested deletion.
 
 ### The step report
 
