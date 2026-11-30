@@ -126,5 +126,25 @@ class JdbcSourceCheckRepositoryIT {
                 .isInstanceOf(DataAccessException.class);
         assertThat(api.sql("select source_id, outcome, finished_at from comply.source_check").query().listOfRows())
                 .isNotNull();
+        // The grant is pinned exactly: every column of the table is checked, so a later column or a table-level
+        // grant to api_rw fails here.
+        java.util.List<String> columns = DB.admin().sql("""
+                select column_name from information_schema.columns
+                where table_schema = 'comply' and table_name = 'source_check'""").query(String.class).list();
+        java.util.List<String> readable = columns.stream().filter(c -> DB.admin()
+                .sql("select has_column_privilege('api_rw', 'comply.source_check', :c, 'SELECT')")
+                .param("c", c).query(Boolean.class).single()).toList();
+        assertThat(readable).containsExactlyInAnyOrder("source_id", "outcome", "finished_at");
+        for (String privilege : new String[] {"INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"}) {
+            assertThat(DB.admin().sql("select has_table_privilege('api_rw', 'comply.source_check', :p)")
+                    .param("p", privilege).query(Boolean.class).single()).as(privilege).isFalse();
+        }
+        for (String c : columns) {
+            for (String privilege : new String[] {"INSERT", "UPDATE"}) {
+                assertThat(DB.admin().sql("select has_column_privilege('api_rw', 'comply.source_check', :c, :p)")
+                        .param("c", c).param("p", privilege).query(Boolean.class).single())
+                        .as(privilege + " " + c).isFalse();
+            }
+        }
     }
 }
