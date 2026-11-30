@@ -270,7 +270,7 @@ Gate command (from the worktree root):
 
 `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P5a -Dcomply.gate=true`
 
-Result: pending (run after the final review)
+Result: **BUILD SUCCESS** on the first run, on 1862cdb (after the final-review fix wave). Total time 10:00 min, finished 2026-11-30T14:31:23-05:00, all 8 modules SUCCESS. 785 tests run: failures 0, errors 0, skipped 0. Surefire and failsafe summaries in reactor order (comply-core, comply-adapters, comply-observability, comply-api, comply-ingestion, comply-scan-worker, comply-traceability-check): 245; 132 and 140; 10; 17 and 103; 5 and 25; 8 and 19; 80 and 1 (`TraceabilityIT` in gate mode, covering the 22 P5a rows). The `prod profile refuses to start` stack trace in the log is the expected refusal asserted by `ApiSecurityIT` SEC01.
 
 Before the final review, Task 11 ran the normal full build without the gate flag, and the focused `ReadmeTruthLabelsTest` run:
 
