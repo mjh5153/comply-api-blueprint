@@ -1,11 +1,19 @@
 package io.github.mjh5153.comply.runtime.api.observability;
 
+import com.zaxxer.hikari.HikariDataSource;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.jdbc.DisposerPool;
+import io.github.mjh5153.comply.adapters.jdbc.PoolUsage;
+import io.github.mjh5153.comply.adapters.jdbc.PublisherPool;
+import io.github.mjh5153.comply.adapters.jdbc.RelayPool;
 import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.runtime.api.config.RuntimeConfiguration;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationFilter;
+import java.sql.SQLException;
+import java.util.List;
+import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +22,7 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 import org.springframework.web.servlet.HandlerMapping;
 
 @Configuration(proxyBeanMethods = false)
-@Implements({"FR-12", "OBS-01"})
+@Implements({"FR-12", "OBS-01", "OBS-22"})
 public class ObservabilityConfiguration {
 
     /**
@@ -32,6 +40,28 @@ public class ObservabilityConfiguration {
                 new FilterRegistrationBean<>(new RequestLoggingFilter(hasher));
         registration.setOrder(RuntimeConfiguration.REQUEST_LOGGING_ORDER);
         return registration;
+    }
+
+    /** One db_pool_usage event per configured pool every 60 s; the pools are never exposed (OBS-22). */
+    @Bean
+    PoolUsageReporter poolUsageReporter(DataSource dataSource, PublisherPool publisher, RelayPool relay,
+            DisposerPool disposer) {
+        return new PoolUsageReporter(List.of(
+                () -> PoolUsage.of("main", unwrapped(dataSource)),
+                () -> publisher.usage("publisher"),
+                () -> relay.usage("relay"),
+                () -> disposer.usage("disposer")));
+    }
+
+    private static DataSource unwrapped(DataSource dataSource) {
+        if (dataSource instanceof HikariDataSource) {
+            return dataSource;
+        }
+        try {
+            return dataSource.unwrap(HikariDataSource.class);
+        } catch (SQLException | RuntimeException e) {
+            return dataSource;
+        }
     }
 
     /**

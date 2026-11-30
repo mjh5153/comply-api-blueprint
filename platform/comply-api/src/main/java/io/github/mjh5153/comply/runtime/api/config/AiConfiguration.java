@@ -9,6 +9,7 @@ import io.github.mjh5153.comply.adapters.jdbc.JdbcFactCatalog;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcProposalDecisionRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcProposalRepository;
 import io.github.mjh5153.comply.adapters.vertex.AdcBearer;
+import io.github.mjh5153.comply.adapters.vertex.ThrottleLoggingModelGateway;
 import io.github.mjh5153.comply.adapters.vertex.UnconfiguredModelGateway;
 import io.github.mjh5153.comply.adapters.vertex.VertexModelGateway;
 import io.github.mjh5153.comply.inference.application.AgentWorkflow;
@@ -29,17 +30,17 @@ import org.springframework.context.annotation.DependsOn;
 
 /** The agent workflow and proposal review. A blank Vertex project fails every run closed with MODEL_ERROR. */
 @Configuration(proxyBeanMethods = false)
-@Implements({"FR-06", "NG-05", "GCP-07", "AGT-25", "OBS-16"})
+@Implements({"FR-06", "NG-05", "GCP-07", "AGT-25", "OBS-16", "OBS-23"})
 public class AiConfiguration {
     @Bean
     ModelGateway modelGateway(@Value("${comply.ai.vertex.project:}") String project,
             @Value("${comply.ai.vertex.location:}") String location,
             @Value("${comply.ai.vertex.timeout:PT30S}") Duration timeout) {
         if (project.isBlank() || location.isBlank()) {
-            return new UnconfiguredModelGateway();
+            return new ThrottleLoggingModelGateway(new UnconfiguredModelGateway());
         }
-        return new VertexModelGateway(VertexHttpTransport.forLocation(location, timeout), new AdcBearer(), project,
-                location);
+        return new ThrottleLoggingModelGateway(new VertexModelGateway(VertexHttpTransport.forLocation(location, timeout),
+                new AdcBearer(), project, location));
     }
 
     @Bean

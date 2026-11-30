@@ -504,4 +504,78 @@ class InfraPolicyTest {
         assertSetting(job, "audience", "module.api.uri");
         assertSetting(block(job, "retry_config {"), "retry_count", "0");
     }
+
+    @Test
+    @Tag("DEC-LOG-METRICS")
+    @Tag("OBS-20")
+    @Tag("OBS-21")
+    @Tag("OBS-22")
+    @Tag("OBS-23")
+    @Tag("OBS-24")
+    @Tag("AC-17")
+    void DECLOGMETRICS_OBS20_OBS21_OBS22_OBS23_OBS24_AC17_alertsAreBuiltOnLogMetrics() throws IOException {
+        String ops = module("operations-monitoring");
+        String stack = module("comply-stack");
+
+        String wiring = block(stack, "module \"operations_monitoring\"");
+        assertSetting(wiring, "source", "\"../operations-monitoring\"");
+        assertSetting(wiring, "notification_channels", "var.notification_channels");
+
+        // Log-based metrics: the only metrics pipeline (DEC-LOG-METRICS).
+        String duration = block(ops, "resource \"google_logging_metric\" \"scan_duration\"");
+        assertSetting(duration, "filter",
+                "\"resource.type=\\\"cloud_run_revision\\\" AND jsonPayload.event=\\\"scan_completed\\\" AND jsonPayload.outcome=\\\"COMPLETED\\\"\"");
+        assertSetting(duration, "value_extractor", "\"EXTRACT(jsonPayload.duration_ms)\"");
+        String scans = block(ops, "resource \"google_logging_metric\" \"scans_terminal\"");
+        assertSetting(scans, "filter",
+                "\"resource.type=\\\"cloud_run_revision\\\" AND jsonPayload.event=\\\"scan_completed\\\"\"");
+        assertThat(scans).contains("outcome = \"EXTRACT(jsonPayload.outcome)\"");
+        String pool = block(ops, "resource \"google_logging_metric\" \"db_pool_usage\"");
+        assertSetting(pool, "value_extractor", "\"EXTRACT(jsonPayload.usage_pct)\"");
+        assertThat(pool).contains("pool = \"EXTRACT(jsonPayload.pool)\"");
+        assertSetting(block(ops, "resource \"google_logging_metric\" \"model_throttled\""), "filter",
+                "\"resource.type=\\\"cloud_run_revision\\\" AND jsonPayload.event=\\\"model_throttled\\\"\"");
+        assertSetting(block(ops, "resource \"google_logging_metric\" \"scans_over_budget\""), "filter",
+                "\"resource.type=\\\"cloud_run_revision\\\" AND jsonPayload.event=\\\"scan_completed\\\" AND jsonPayload.over_budget=true\"");
+
+        // OBS-20: p95 accept-to-COMPLETED above 30 s for 15 minutes.
+        String latency = block(ops, "resource \"google_monitoring_alert_policy\" \"scan_latency_p95\"");
+        assertSetting(latency, "threshold_value", "30000");
+        assertSetting(latency, "duration", "\"900s\"");
+        assertSetting(latency, "per_series_aligner", "\"ALIGN_PERCENTILE_95\"");
+        // OBS-21: failed (FAILED_PERMANENT or EXPIRED) over all terminal scans above 1 % over 15 minutes.
+        String failures = block(ops, "resource \"google_monitoring_alert_policy\" \"scan_failure_rate\"");
+        assertThat(failures).contains("metric.label.outcome = one_of(\\\"FAILED_PERMANENT\\\", \\\"EXPIRED\\\")");
+        assertThat(failures).contains("denominator_filter");
+        assertSetting(failures, "threshold_value", "0.01");
+        assertSetting(failures, "alignment_period", "\"900s\"");
+        // OBS-22: any pool above 80 % for 5 minutes.
+        String pools = block(ops, "resource \"google_monitoring_alert_policy\" \"db_pool_usage\"");
+        assertSetting(pools, "threshold_value", "80");
+        assertSetting(pools, "duration", "\"300s\"");
+        // OBS-23: throttling in every minute for 5 minutes.
+        String throttled = block(ops, "resource \"google_monitoring_alert_policy\" \"model_throttled\"");
+        assertSetting(throttled, "threshold_value", "0");
+        assertSetting(throttled, "duration", "\"300s\"");
+        assertSetting(throttled, "alignment_period", "\"60s\"");
+        // OBS-24: any over-budget scan in an hour.
+        String budget = block(ops, "resource \"google_monitoring_alert_policy\" \"scan_over_budget\"");
+        assertSetting(budget, "threshold_value", "0");
+        assertSetting(budget, "alignment_period", "\"3600s\"");
+
+        // AC-17: every policy links the runbook.
+        Matcher policies = Pattern.compile("resource \"google_monitoring_alert_policy\" \"(\\w+)\"").matcher(ops);
+        int count = 0;
+        while (policies.find()) {
+            count++;
+            String policy = block(ops, policies.group());
+            assertThat(block(policy, "documentation {")).as(policies.group(1)).contains("${var.runbook_url}#");
+        }
+        assertThat(count).isEqualTo(5);
+
+        // One dashboard with the seven tiles of section 5.3.
+        String dashboard = block(ops, "resource \"google_monitoring_dashboard\" \"operations\"");
+        assertThat(dashboard).contains("\"Scan latency p50 and p95\"", "\"Scan failure rate\"", "\"DB pool usage\"",
+                "\"Model throttling\"", "\"Cost per scan\"", "\"Catalog age\"", "\"Outbox age\"");
+    }
 }

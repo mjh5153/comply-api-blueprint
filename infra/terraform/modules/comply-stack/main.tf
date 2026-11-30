@@ -421,3 +421,10 @@ module "monitoring" {
   notification_channels = var.notification_channels
   depends_on            = [module.services]
 }
+
+module "operations_monitoring" {
+  source                = "../operations-monitoring"
+  project_id            = var.project_id
+  notification_channels = var.notification_channels
+  depends_on            = [module.services]
+}

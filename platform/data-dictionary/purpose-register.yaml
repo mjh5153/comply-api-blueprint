@@ -85,6 +85,13 @@ logAttributes:
   - drift
   - sources
   - stalest_age_seconds
+  # Phase 5a db_pool_usage and model_throttled events (OBS-22, OBS-23): a pool name, counts, a whole percentage and
+  # an enum name only. Consumer: the operator's log-based pool and throttling alerts.
+  - pool
+  - active
+  - max
+  - usage_pct
+  - model_kind
 
 indexes:
   - name: source_check_by_request

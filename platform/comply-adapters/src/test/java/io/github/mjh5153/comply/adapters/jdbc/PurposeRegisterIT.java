@@ -243,7 +243,7 @@ class PurposeRegisterIT {
                 "output_hash", "input_tokens", "output_tokens", "rule_count", "active_tenant", "active_global",
                 "published_count", "event_id", "thinking_tokens", "cost_micros", "policy_id", "record_count",
                 "finding_code", "deletion_state", "step", "retries", "catalog_age_s", "billable_tokens", "over_budget",
-                "drift", "sources", "stalest_age_seconds"));
+                "drift", "sources", "stalest_age_seconds", "pool", "active", "max", "usage_pct", "model_kind"));
         Arrays.stream(CorrelationKey.values()).map(CorrelationKey::key).forEach(allowed::add);
         assertThat((List<String>) register.get("logAttributes")).isSubsetOf(allowed);
     }

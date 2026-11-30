@@ -42,6 +42,11 @@ public final class RelayPool implements AutoCloseable {
         return Optional.ofNullable(dataSource);
     }
 
+    /** In-use connections, without exposing the pool itself (OBS-22). Empty when the pool is not configured. */
+    public Optional<PoolUsage> usage(String name) {
+        return dataSource == null ? Optional.empty() : PoolUsage.of(name, dataSource);
+    }
+
     @Override
     public void close() {
         if (dataSource != null) {
