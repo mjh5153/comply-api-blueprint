@@ -87,4 +87,46 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- implements: DEC-LOAD-HARNESS -->
+        <profile>
+            <id>comply-load</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <!-- Bound to test-compile in this module only: a bare exec:java on the command line also runs
+                                 in the parent pom of the reactor (-am), which has no main class and fails. -->
+                            <execution>
+                                <id>load-harness</id>
+                                <phase>test-compile</phase>
+                                <goals>
+                                    <goal>java</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <mainClass>io.github.mjh5153.comply.runtime.worker.load.LoadHarness</mainClass>
+                            <classpathScope>test</classpathScope>
+                            <cleanupDaemonThreads>false</cleanupDaemonThreads>
+                            <systemProperties>
+                                <!-- Same Docker API version the parent gives failsafe, so Testcontainers talks to a current daemon. -->
+                                <systemProperty>
+                                    <key>api.version</key>
+                                    <value>1.44</value>
+                                </systemProperty>
+                            </systemProperties>
+                            <arguments>
+                                <argument>${maven.multiModuleProjectDirectory}/../docs/superpowers/evidence/P5a-load.md</argument>
+                            </arguments>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
