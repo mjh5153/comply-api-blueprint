@@ -35,6 +35,8 @@ public final class LifecycleProblems {
                 return "The retention run did not complete for every tenant";
             case LEGAL_HOLD:
                 return "A legal hold is active";
+            case OPERATOR_TENANT_NOT_DELETABLE:
+                return "The operator tenant cannot be deleted";
             case TENANT_NOT_ACTIVE:
                 return "The tenant is not active";
             case TENANT_NOT_FOUND:

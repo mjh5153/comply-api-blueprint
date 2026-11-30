@@ -9,11 +9,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Requests a tenant's deletion and reports its steps (DATA-15). The request is refused under an active legal hold
- * (INV-14); a repeat returns the existing deletion. The purge itself runs in the retention run.
+ * (INV-14) and for the operator tenant (human ruling 2026-11-29); a repeat returns the existing deletion. The
+ * purge itself runs in the retention run.
  */
 @Implements({"DATA-15", "INV-14"})
 public final class TenantDeletionService {
@@ -22,14 +24,31 @@ public final class TenantDeletionService {
 
     private final DisposalStore store;
     private final Clock clock;
+    private final Optional<UUID> operatorTenant;
 
-    public TenantDeletionService(DisposalStore store, Clock clock) {
+    /** {@code operatorTenantId} is the configured operator tenant; blank or malformed means none is configured. */
+    public TenantDeletionService(DisposalStore store, Clock clock, String operatorTenantId) {
         this.store = Objects.requireNonNull(store, "store");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.operatorTenant = parse(operatorTenantId);
+    }
+
+    private static Optional<UUID> parse(String value) {
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(UUID.fromString(value.trim()));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     public Requested request(String tenantId, String actorRef) {
         UUID tenant = LegalHolds.tenant(tenantId);
+        if (operatorTenant.isPresent() && operatorTenant.get().equals(tenant)) {
+            throw new LifecycleException(LifecycleError.OPERATOR_TENANT_NOT_DELETABLE);
+        }
         return store.withTenantLock(tenant, t -> {
             if (t.activeHold().isPresent()) {
                 throw new LifecycleException(LifecycleError.LEGAL_HOLD);

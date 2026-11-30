@@ -67,7 +67,9 @@ class TenantDeletionIT {
     final DispositionPolicies policies = DispositionPolicies.of(Map.of(), "P35D");
     final DerivedCopyRegistry registry = new DerivedCopyRegistry();
     final List<String> purgedCopies = new ArrayList<>();
-    final TenantDeletionService deletions = new TenantDeletionService(store, Clock.fixed(NOW, ZoneOffset.UTC));
+    final TenantId operator = new TenantId(UUID.randomUUID());
+    final TenantDeletionService deletions = new TenantDeletionService(store, Clock.fixed(NOW, ZoneOffset.UTC),
+            operator.value().toString());
     final LegalHolds holds = new LegalHolds(store, Clock.fixed(NOW, ZoneOffset.UTC));
     final List<String> failures = new ArrayList<>();
     final DispositionTelemetry telemetry = new DispositionTelemetry() {
@@ -287,6 +289,22 @@ class TenantDeletionIT {
         sharedAfter.keySet().removeIf(k -> !k.startsWith("shared."));
         assertThat(sharedAfter).isEqualTo(sharedBefore);
         assertThat(status(kept)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @Tag("DATA-15")
+    void DATA15_deletionOfTheOperatorTenantIsRefused() {
+        DB.seedTenant(operator, "ACTIVE");
+        long auditBefore = count("tenant_audit_event", operator);
+
+        assertThatThrownBy(() -> deletions.request(operator.value().toString(), "op-1"))
+                .isInstanceOf(LifecycleException.class)
+                .extracting(e -> ((LifecycleException) e).error())
+                .isEqualTo(LifecycleError.OPERATOR_TENANT_NOT_DELETABLE);
+
+        assertThat(status(operator)).isEqualTo("ACTIVE");
+        assertThat(count("tenant_deletion", operator)).isZero();
+        assertThat(count("tenant_audit_event", operator)).isEqualTo(auditBefore);
     }
 
     @Test

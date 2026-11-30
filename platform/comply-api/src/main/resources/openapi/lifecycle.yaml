@@ -78,7 +78,7 @@ components:
       schema: {type: string}
   responses:
     Problem:
-      description: RFC 9457 problem. 403 is NOT_OPERATOR on the admin and run endpoints. 409 is LEGAL_HOLD. 503 is DISPOSER_NOT_CONFIGURED. 500 is RETENTION_FAILED.
+      description: RFC 9457 problem. 403 is NOT_OPERATOR on the admin and run endpoints. 409 is LEGAL_HOLD, or OPERATOR_TENANT_NOT_DELETABLE when deletion of the operator tenant is requested. 503 is DISPOSER_NOT_CONFIGURED. 500 is RETENTION_FAILED.
       content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
   schemas:
     Problem:
@@ -90,6 +90,7 @@ components:
         status: {type: integer}
         code:
           enum: [NOT_OPERATOR, INVALID_REQUEST, TENANT_NOT_FOUND, HOLD_NOT_FOUND, DELETION_NOT_FOUND, LEGAL_HOLD,
+                 OPERATOR_TENANT_NOT_DELETABLE,
                  TENANT_NOT_ACTIVE, DISPOSER_NOT_CONFIGURED, RETENTION_FAILED]
     PlaceHoldRequest:
       type: object

@@ -167,8 +167,10 @@ tenant id is 400 `INVALID_REQUEST`; an unknown tenant is 404 `TENANT_NOT_FOUND`.
 |---|---|
 | `POST /v1/admin/tenants/{tenantId}/holds`, body `{"reasonCode":"<code>"}` | `201` with `{"holdId","tenantId","reasonCode","placedAt"}` and a `Location` header. |
 | `POST /v1/admin/tenants/{tenantId}/holds/{holdId}/release` | `200` with the hold and `releasedAt`. A repeat returns the same body. An unknown hold is 404 `HOLD_NOT_FOUND`. |
-| `POST /v1/admin/tenants/{tenantId}/deletion` | `202` with the report on the first request, `200` on a repeat, and 409 `LEGAL_HOLD` while a hold is active. |
+| `POST /v1/admin/tenants/{tenantId}/deletion` | `202` with the report on the first request, `200` on a repeat, 409 `LEGAL_HOLD` while a hold is active, and 409 `OPERATOR_TENANT_NOT_DELETABLE` when the target is the operator tenant. |
 | `GET /v1/admin/tenants/{tenantId}/deletion` | `200` with the report, or 404 `DELETION_NOT_FOUND`. |
+
+Deleting the operator tenant is refused (resolved by human ruling 2026-11-29: refused with 409 `OPERATOR_TENANT_NOT_DELETABLE`). Nothing is written and the tenant stays `ACTIVE`.
 
 Placing a hold, requesting a deletion and disposing a tenant all lock the tenant row first, with `SELECT ... FOR NO KEY
 UPDATE`. That mode blocks the other lockers but not the inserts of the tenant's own child rows, so a running scan is not

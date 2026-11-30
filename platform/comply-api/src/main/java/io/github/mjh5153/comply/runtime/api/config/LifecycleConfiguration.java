@@ -29,7 +29,7 @@ import org.springframework.core.env.Environment;
  * property key and never a value.
  */
 @Configuration(proxyBeanMethods = false)
-@Implements({"DEC-DISPOSER-ROLE", "DATA-14", "DATA-27"})
+@Implements({"DEC-DISPOSER-ROLE", "DATA-14", "DATA-15", "DATA-27"})
 public class LifecycleConfiguration {
     private static final String POLICY = "comply.disposition.policy.";
     private static final String BACKUP = "comply.disposition.backup-retention";
@@ -98,8 +98,9 @@ public class LifecycleConfiguration {
     }
 
     @Bean
-    TenantDeletionService tenantDeletionService(JdbcDisposalStore store) {
-        return new TenantDeletionService(store, Clock.systemUTC());
+    TenantDeletionService tenantDeletionService(JdbcDisposalStore store,
+            @Value("${comply.operator-tenant-id:}") String operatorTenantId) {
+        return new TenantDeletionService(store, Clock.systemUTC(), operatorTenantId);
     }
 
 }

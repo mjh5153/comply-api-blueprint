@@ -92,6 +92,7 @@ Gate B decisions 1-16 (plan "Spec corrections and decisions for Gate B"). Items 
 - **Disposer membership check** (human, 2026-11-29, Task 2 review). V10 uses `pg_has_role(current_user, 'data_disposer', 'USAGE') AND NOT rolsuper` instead of `MEMBER`, which would admit superusers and the migrator. Decision 9 wording amended in the plan and phase spec. Commit f69c9b4.
 - **Admin replay on a deleting tenant** (human, 2026-11-29, final review). `POST /v1/admin/scans/{scanId}/replay` is refused with 403 `TENANT_NOT_ACTIVE` when the target tenant requested deletion. `AdminScanController` calls `ActiveTenantCheck.requireActive()` inside `asTenant`. The `/v1/admin/**` interceptor exclusion stays, so holds and lifecycle endpoints remain reachable. Test: `ScanReplayIT#DATA15_SCAN23_replayForATenantWithDeletionRequestedIs403AndCreatesNothing`.
 - **V10 edited in place for REVOKE EXECUTE** (human, 2026-11-29, final review). V10 gained `REVOKE EXECUTE ON FUNCTION ... FROM PUBLIC` for its nine trigger functions (`guard_explanation_update`, `guard_usage_growth`, `guard_hold_release`, `guard_deletion_state`, `check_supersedes_exists`, `reject_mutation_unless_disposer_delete`, `reject_record_change_unless_disposer_delete`, `track_scan_admission`, `guard_tenant_status`). Triggers fire without EXECUTE. V1 already runs `ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`, so PUBLIC had no EXECUTE before the edit either; the REVOKEs make V10 follow the V6-V9 convention explicitly. No migration checksum or schema test pins V10's content.
+- **Operator self-deletion** (human, 2026-11-29). A deletion request whose target is the operator tenant (`comply.operator-tenant-id`) is refused with 409 `OPERATOR_TENANT_NOT_DELETABLE`, before the tenant lock, so no deletion state or audit event is written and the tenant stays `ACTIVE`. 409 follows the existing refused-lifecycle-request convention (`LEGAL_HOLD` is 409). The check is in `TenantDeletionService.request` (core), so every caller is covered; `LifecycleError`, `LifecycleProblems` and `openapi/lifecycle.yaml` carry the new code. An unset or malformed operator tenant configures none. Test: `TenantDeletionIT#DATA15_deletionOfTheOperatorTenantIsRefused`.
 - **Earlier rulings recorded in the ledger.** Task 5: unknown or cross-tenant scan answers 404 `SCAN_NOT_FOUND` per spec 5.1 (human confirmed). Task 8: no further rulings beyond the move above. No other human ruling is recorded in the ledger.
 
 ## 4. PROC-04: changed assertions
@@ -147,6 +148,11 @@ Rule: never remove or loosen a test assertion. Below is every assertion changed 
 - New test `ScanReplayIT#DATA15_SCAN23_replayForATenantWithDeletionRequestedIs403AndCreatesNothing` (red before the controller change: 202; green after). `DATA-15` added to the class `@Implements`.
 - New test `ExplanationSchemaIT#DATA15_INV14_publicHasNoExecuteOnTheLifecycleTriggerFunctions`. It passed before the V10 edit as well, because of the V1 default privileges, so it guards the property rather than proving the edit.
 - No existing assertion was removed or loosened.
+
+### 4.7b Operator self-deletion ruling (additions only)
+
+- New test `TenantDeletionIT#DATA15_deletionOfTheOperatorTenantIsRefused`: refused with `OPERATOR_TENANT_NOT_DELETABLE`, tenant status stays `ACTIVE`, no `tenant_deletion` row, no new audit event (red before the check, green after). Addition.
+- The `TenantDeletionIT` fixture builds `TenantDeletionService` with the operator tenant id as a third constructor argument; no assertion changed. No existing assertion was removed or loosened.
 
 ### 4.7 Additions to base-phase fixtures (no assertion involved)
 
@@ -209,7 +215,7 @@ Copied from `P4a-gate.md` section 5, with the thinking-token budget marked close
 ### 5.3 Gate notes (need a human decision or awareness)
 
 1. **`IngestionJobIT` TF06 flake.** `IngestionJobIT.TF06_aJobThatCannotReachItsDatabaseExitsNonZeroInsteadOfCompleting` failed once during the Task 4 fix-round build, under load (the control run exited 1 instead of 0 after 110 s). It passed 25/25 alone, and passed in the Task 4 controller build and in every later task build. Cause not established; see section 7 for the gate build.
-2. **The operator tenant can request its own deletion. OPEN for the human.** Nothing prevents `POST` of a deletion request for the operator tenant; the spec is silent. A human decision is needed on whether to refuse it.
+2. **The operator tenant can request its own deletion. Resolved by human ruling 2026-11-29: refused with 409 `OPERATOR_TENANT_NOT_DELETABLE`.** See section 3.
 3. **V10 was edited in place before any deploy** (Task 7, for the column-level `SELECT (tenant_id)` grant on `tenant_audit_event`). V10 is branch-only and was never deployed, but any local dev database that already applied V10 sees a checksum change and needs a Flyway clean.
 4. **The disposition failure metric was dropped** (Task 6 fix round 1). The global constraints table has no approved failure metric and `scope` is not an approved tag key. A failed retention run shows only in the log (`error_type`, the simple class name) and as `500 RETENTION_FAILED`. No alert can be built on a metric until a human approves one.
 5. **The reconciler and the rebuild are library calls with no runtime trigger.** `PublishedPointerReconciler` and `EvidenceBundle` rebuild have no endpoint or scheduled job; the runbook says so. Drift is detected only when something calls them.
@@ -264,9 +270,17 @@ No value is printed, used or reproduced here, and neither was added to any allow
 
 ## 7. Gate build
 
-Two gate builds were run. The first (Task 9) is kept for the record; the second ran after the final-review fix wave and is the one that stands.
+Three gate builds were run. The Task 9 and final-review-wave builds are kept for the record; the build in 7.0, after the operator self-deletion ruling, is the one that stands.
 
-### 7.1 After the final-review fix wave
+### 7.0 After the operator self-deletion ruling (stands)
+
+- Tree: HEAD abd89af plus the self-deletion change, built before its commit. The user's uncommitted `.terraform.lock.hcl` files and `.claude/settings.json` were present and unread by the build.
+- Command (from the worktree root): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P4b -Dcomply.gate=true`
+- Result: **BUILD SUCCESS** on the first run, total time 08:55 min, finished 2026-11-29T19:32:16-05:00. No rerun was needed, and `IngestionJobIT` TF06 did not flake. Log: `/private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/p4b-selfdelete-gate-build.log`.
+- Unit tests (surefire): total 462 (unchanged). Integration tests (failsafe): comply-adapters 136 (+1), comply-api 97, comply-ingestion 25, comply-scan-worker 15, comply-traceability-check 1; total 274 (+1).
+- Failures 0, errors 0, skipped 0 in every module.
+
+### 7.1 After the final-review fix wave (superseded by 7.0)
 
 - Tree: HEAD c046c52 ("Document TENANT_NOT_ACTIVE on scan operations, refuse admin replay for a deleting tenant and revoke public execute on lifecycle triggers") plus this file and the runbook edit, built before the second commit. The user's uncommitted `.terraform.lock.hcl` files and `.claude/settings.json` were present and unread by the build.
 - Command (from the worktree root): `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=P4b -Dcomply.gate=true`
