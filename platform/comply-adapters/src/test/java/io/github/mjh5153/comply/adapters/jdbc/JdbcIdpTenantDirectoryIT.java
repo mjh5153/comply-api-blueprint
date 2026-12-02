@@ -83,23 +83,33 @@ class JdbcIdpTenantDirectoryIT {
     void DECIDP_oneIdentityPlatformTenantMapsToExactlyOneExistingComplyTenant() {
         String idp = idpTenant();
         TenantId tenant = mapped(idp);
+        TenantId spare = new TenantId(UUID.randomUUID());
+        DB.seedTenant(spare, "ACTIVE");
         JdbcClient admin = DB.admin();
 
         assertThatThrownBy(() -> admin.sql(
                 "insert into comply.idp_tenant (idp_tenant_id, comply_tenant_id) values (:i, :t)")
-                .param("i", idp).param("t", UUID.randomUUID()).update()).as("same IdP tenant twice")
-                .isInstanceOf(DataAccessException.class);
+                .param("i", idp).param("t", spare.value()).update()).as("same IdP tenant twice")
+                .isInstanceOf(DataAccessException.class)
+                .rootCause().isInstanceOf(SQLException.class)
+                .satisfies(e -> assertThat(((SQLException) e).getSQLState()).isEqualTo("23505"));
         assertThatThrownBy(() -> admin.sql(
                 "insert into comply.idp_tenant (idp_tenant_id, comply_tenant_id) values (:i, :t)")
                 .param("i", idpTenant()).param("t", tenant.value()).update()).as("same Comply tenant twice")
-                .isInstanceOf(DataAccessException.class);
+                .isInstanceOf(DataAccessException.class)
+                .rootCause().isInstanceOf(SQLException.class)
+                .satisfies(e -> assertThat(((SQLException) e).getSQLState()).isEqualTo("23505"));
         assertThatThrownBy(() -> admin.sql(
                 "insert into comply.idp_tenant (idp_tenant_id, comply_tenant_id) values (:i, :t)")
                 .param("i", idpTenant()).param("t", UUID.randomUUID()).update()).as("unknown Comply tenant")
-                .isInstanceOf(DataAccessException.class);
+                .isInstanceOf(DataAccessException.class)
+                .rootCause().isInstanceOf(SQLException.class)
+                .satisfies(e -> assertThat(((SQLException) e).getSQLState()).isEqualTo("23503"));
         assertThatThrownBy(() -> admin.sql(
                 "insert into comply.idp_tenant (idp_tenant_id, comply_tenant_id) values ('', :t)")
-                .param("t", UUID.randomUUID()).update()).as("empty IdP tenant")
-                .isInstanceOf(DataAccessException.class);
+                .param("t", spare.value()).update()).as("empty IdP tenant")
+                .isInstanceOf(DataAccessException.class)
+                .rootCause().isInstanceOf(SQLException.class)
+                .satisfies(e -> assertThat(((SQLException) e).getSQLState()).isEqualTo("23514"));
     }
 }
