@@ -108,4 +108,4 @@ existing one.
 
 ## 9. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-02 ("Approve"), on f14a4ec. The register values (§7.1) stay provisional and the anonymous sign-in guard (§7.2) stays unbuilt: neither was answered separately.
