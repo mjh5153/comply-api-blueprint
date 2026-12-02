@@ -1,7 +1,8 @@
 # Phase 5a carry-over — Service Identity for the Scheduler and Pub/Sub Push: Design Specification
 
 - Date: 2026-12-01
-- Status: Draft for Gate A. The human approved the design in conversation on 2026-12-01 ("Yes").
+- Status: Approved at Gate A (human, 2026-12-01, "Approve gate A", on 0a2dce5). The human approved the design in
+  conversation on 2026-12-01 ("Yes").
 - Governing document: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (the umbrella
   spec, trust boundaries TB5 and TB6). This spec narrows it and does not override it.
 - P5a was approved by the human on 2026-11-30 (PROC-08). This is a carry-over fix inside P5a, not a new phase.
