@@ -2,6 +2,7 @@ package io.github.mjh5153.comply.runtime.worker;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.identity.GoogleOidcVerifier;
 import io.github.mjh5153.comply.adapters.identity.ScanCommandAuthenticator;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcFailures;
 import io.github.mjh5153.comply.adapters.jdbc.ScanAdapters;
@@ -9,6 +10,7 @@ import io.github.mjh5153.comply.adapters.json.ScanRequestedV1Codec;
 import io.github.mjh5153.comply.lifecycle.application.DerivedCopyRegistry;
 import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.runtime.worker.security.DenyAllPushAuthenticator;
+import io.github.mjh5153.comply.runtime.worker.security.GoogleOidcPushAuthenticator;
 import io.github.mjh5153.comply.runtime.worker.security.PushAuthenticator;
 import io.github.mjh5153.comply.scan.application.EvidenceAssembler;
 import io.github.mjh5153.comply.scan.application.ScanExecution;
@@ -43,7 +45,7 @@ import org.springframework.context.annotation.Configuration;
  * fetching, ingestion or normalization (NG-10, NG-03).
  */
 @Configuration(proxyBeanMethods = false)
-@Implements({"REL-10", "TEST-08", "SEC-03", "FR-14", "OBS-16"})
+@Implements({"REL-10", "TEST-08", "SEC-03", "FR-14", "OBS-16", "REL-06", "SEC-01"})
 class WorkerConfiguration {
     @Bean
     ScanSettings scanSettings(@Value("${comply.scan.expiry}") Duration expiry,
@@ -87,8 +89,17 @@ class WorkerConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(PushAuthenticator.class)
-    PushAuthenticator pushAuthenticator() {
-        return new DenyAllPushAuthenticator();
+    PushAuthenticator pushAuthenticator(@Value("${comply.push-auth.audience:}") String audience,
+            @Value("${comply.push-auth.email:}") String email) {
+        return pushAuthenticatorFor(audience, email);
+    }
+
+    /** Both settings set: verify the push identity's Google token. Either unset: refuse every push (SEC-04). */
+    static PushAuthenticator pushAuthenticatorFor(String audience, String email) {
+        if (audience == null || audience.isBlank() || email == null || email.isBlank()) {
+            return new DenyAllPushAuthenticator();
+        }
+        return new GoogleOidcPushAuthenticator(GoogleOidcVerifier.google(audience.strip(), Set.of(email.strip())));
     }
 
     @Bean

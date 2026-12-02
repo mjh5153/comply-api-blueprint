@@ -1,4 +1,4 @@
-# implements: TF-07, TF-08, OBS-03, OBS-29, REL-10, TF-09, FR-14, OBS-16
+# implements: TF-07, TF-08, OBS-03, OBS-29, REL-10, TF-09, FR-14, OBS-16, REL-06, SEC-01
 spring:
   application:
     name: comply-scan-worker
@@ -33,6 +33,11 @@ server:
 
 comply:
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
+  # The Pub/Sub push caller (TB5): the audience its OIDC token carries and the push service account email. Either
+  # unset means every push is refused.
+  push-auth:
+    audience: ${COMPLY_PUSH_AUDIENCE:}
+    email: ${COMPLY_PUSH_EMAIL:}
   ai:
     cost:
       input-micros-per-1k: 300
