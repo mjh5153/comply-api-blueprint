@@ -1,4 +1,4 @@
-# implements: AC-03, DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-16, DATA-17, DATA-27, DATA-30, DATA-32, DATA-41, DATA-44, DEC-REGISTRY, DOM-05, NG-11, SEC-07
+# implements: AC-03, DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, DATA-16, DATA-17, DATA-27, DATA-30, DATA-32, DATA-41, DATA-44, DEC-IDP, DEC-REGISTRY, DOM-05, NG-11, SEC-07
 # Purpose register (spec §7). Every persisted column, log attribute, index and derived copy is declared here
 # with a named consumer before it may exist. Durations are owner-supplied configuration, never stored here.
 version: 1
@@ -272,6 +272,23 @@ classes:
     columns:
       tenant_id: {purpose: tenant identity and RLS key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       status: {purpose: admit or refuse tenant requests, missing: reject, unknown: reject, notApplicable: reject, stale: re-read per request}
+
+  - name: idp_tenant
+    table: comply.idp_tenant
+    consumers: ["tenant sign-in (IdentityPlatformTenantAuthenticator; DEC-IDP, SEC-01)"]
+    owner: platform-team
+    systemOfRecord: true
+    classification: asserted
+    # No tenant_id column (Gate B D1), so PurposeRegisterIT requires SHARED_CATALOG; each row still belongs to one tenant.
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: current state only
+    lineage: written by the operator as the migrator (docs/runbooks/operations.md); maps the verified token's firebase.tenant to comply.tenant
+    # Provisional, as for the tenant class: the row goes when its tenant goes.
+    dispositionPolicyId: POL-TENANT-RESULT
+    columns:
+      idp_tenant_id: {purpose: Identity Platform tenant from the verified token (lookup key), missing: reject, unknown: reject, notApplicable: reject, stale: re-read per request}
+      comply_tenant_id: {purpose: the Comply tenant the token signs in to, missing: reject, unknown: reject, notApplicable: reject, stale: re-read per request}
 
   - name: tenant_audit_event
     table: comply.tenant_audit_event

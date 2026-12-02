@@ -25,11 +25,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SchemaIT {
 
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
+    // idp_tenant (P5b, D1): the pre-sign-in tenant mapping; no tenant data and no RLS by design.
     static final Set<String> SHARED_TABLES = Set.of("catalog_audit_event", "flyway_schema_history", "source_check",
             "normalization_run", "normalized_unit", "catalog_draft", "review_decision", "catalog_version",
             "catalog_version_member", "ruleset_version", "catalog_version_status", "current_published",
             "agent_run", "inference_run", "agent_tool_invocation", "rule_proposal", "fact_definition", "catalog_rule",
-            "scan_admission", "evidence_bundle");
+            "scan_admission", "evidence_bundle", "idp_tenant");
     static final List<String> GROUP_ROLES =
             List.of("api_rw", "worker_rw", "ingestion_rw", "publisher", "migrator", "outbox_relay",
                     "data_disposer");
@@ -80,7 +81,7 @@ class SchemaIT {
                 .sql("select version from comply.flyway_schema_history where success and version is not null order by installed_rank")
                 .query(String.class).list();
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
         assertThatThrownBy(() -> Class.forName("org.hibernate.Session")).isInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName("jakarta.persistence.EntityManager"))
                 .isInstanceOf(ClassNotFoundException.class);

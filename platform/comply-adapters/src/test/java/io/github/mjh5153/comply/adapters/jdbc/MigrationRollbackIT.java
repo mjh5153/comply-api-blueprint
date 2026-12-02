@@ -23,14 +23,14 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * AC-17 rollback rehearsal (decision 12): from V11, each rollback script in turn must leave the schema identical to a
- * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V11.
+ * AC-17 rollback rehearsal (decision 12): from V12, each rollback script in turn must leave the schema identical to a
+ * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V12.
  */
 @Implements({"AC-17"})
 class MigrationRollbackIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final int FIRST_ROLLED_BACK = 6;
-    static final int LATEST = 11;
+    static final int LATEST = 12;
 
     @Test
     @Tag("AC-17")
