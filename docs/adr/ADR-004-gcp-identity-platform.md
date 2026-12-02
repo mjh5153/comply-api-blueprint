@@ -19,6 +19,14 @@ The Identity Platform adapter arrives in Phase 4. It verifies the ID token with 
 ## Consequences
 The exact token field is confirmed against a real Identity Platform tenant when the Phase 4 adapter is built. The official documentation shows the field being read from a decoded token, but it does not describe it as a "claim".
 
+## Note (2026-12-02): how the adapter was built
+
+The adapter arrived before the P5b deployment (spec `docs/superpowers/specs/2026-12-02-phase-5b-tenant-sign-in-design.md`). Two details differ from the Decision text above. They narrow it and do not reverse it.
+- **No Admin SDK.** `IdentityPlatformVerifier` (`comply-adapters`, `adapters.identity`) uses `TokenVerifier` from `google-auth-library-oauth2-http` 1.58.0, which the module already depends on. It checks the RS256 signature against the `securetoken@system.gserviceaccount.com` X.509 certificates, the issuer `https://securetoken.google.com/<projectId>`, the audience `<projectId>`, a present unexpired `exp` with no skew, a non-blank `sub` and a non-blank `firebase.tenant`.
+- **A mapping table.** Identity Platform tenant IDs are strings and `TenantId` is a UUID, so `comply.idp_tenant` maps one to the other. The tenant still comes only from the verified `firebase.tenant` field (DEC-IDP, SEC-01, INV-07).
+
+`RuntimeConfiguration` uses `IdentityPlatformTenantAuthenticator` when `COMPLY_IDP_PROJECT_ID` is set, and `DenyAllTenantAuthenticator` otherwise. The token shape is confirmed against a real tenant on the P5b dev deployment.
+
 ## References
 Google redirects `cloud.google.com/...` to `docs.cloud.google.com/...`.
 - https://cloud.google.com/identity-platform/docs/multi-tenancy-managing-tenants (fetched 2026-11-21). Under "Identity verification", the Node.js sample verifies with `tenantAuth.verifyIdToken(idToken)` and reads `console.log(decodedToken.firebase.tenant);`, with the comment "This should be set to TENANT-ID. Otherwise auth/mismatching-tenant-id error thrown." The Python sample reads `decoded_token['firebase']['tenant']`. The Java sample uses `token.getTenantId()`.

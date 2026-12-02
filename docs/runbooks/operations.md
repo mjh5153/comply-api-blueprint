@@ -199,6 +199,31 @@ the publication ledger disagrees and why. Do not edit `current_published` by han
 justifies the change: the pointer moves forward one version at a time through the publisher role, and the ledger is the
 authority. If the reason is not clear, stop and escalate rather than repair.
 
+## Mapping a tenant to Identity Platform
+
+The API signs in a tenant user only when all three of these hold:
+1. `COMPLY_IDP_PROJECT_ID` is set. Terraform sets it to the project.
+2. The user's ID token comes from an Identity Platform tenant in that project.
+3. That tenant has a row in `comply.idp_tenant`.
+
+Otherwise the call gets 401, and the API logs `tenant_token_refused` with a `reason`: `missing`, `malformed`, `signature`, `issuer`, `audience`, `expired`, `subject`, `tenant`, `unconfigured` or `unmapped`. A failed mapping read logs `idp_tenant_lookup_failed`.
+
+**Provisional:** the Identity Platform steps below follow Google's documentation. The P5b dev deployment confirms them.
+
+1. **Create the Identity Platform tenant** (once per tenant). In the console, go to Identity Platform → Tenants → Add tenant. Or use the REST API: `POST https://identitytoolkit.googleapis.com/v2/projects/<project>/tenants` with `{"displayName": "<name>", "allowPasswordSignup": true}`. The response `name` ends in `/tenants/<idp-tenant-id>`.
+2. **Check that the Comply tenant exists.** It must already have a row in `comply.tenant`.
+3. **Add the mapping** as the migrator login (the table owner; the API can only read it):
+   ```sql
+   INSERT INTO comply.idp_tenant (idp_tenant_id, comply_tenant_id) VALUES ('<idp-tenant-id>', '<comply-tenant-uuid>');
+   ```
+   One IdP tenant maps to one Comply tenant, and the reverse.
+4. **Give a user roles** (optional). Set the user's custom attributes to `{"roles": ["SCAN_OPERATOR"]}` (REST: `POST https://identitytoolkit.googleapis.com/v1/projects/<project>/accounts:update` with `localId`, `tenantId` and `customAttributes`). Only these names count: `CATALOG_REVIEWER`, `CATALOG_PUBLISHER`, `SCAN_OPERATOR`, `OUTBOX_RELAY`, `DATA_DISPOSER`, `DERIVED_STATE_CHECK`. Others are dropped. The operator roles also need the operator tenant.
+5. **Check it.** Call `GET /v1/me` with the user's ID token. Expect 200 with the Comply tenant ID.
+
+**To remove a mapping**, run `DELETE FROM comply.idp_tenant WHERE idp_tenant_id = '<idp-tenant-id>';` as the migrator. The mapping is not cached, so that tenant's tokens get 401 from the next request.
+
+Never paste a password, an ID token or an API key into a ticket, a log or a commit. Use placeholders.
+
 ## What P5b still owes
 
 These need a deployed stack, so P5a could only prepare them:

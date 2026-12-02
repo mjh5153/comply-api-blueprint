@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -186,6 +186,8 @@ module "api" {
     # The scheduler's OIDC token (TB6): its audience and identity, checked by the API on the three internal routes.
     COMPLY_SCHEDULER_AUDIENCE = var.scheduler_audience
     COMPLY_SCHEDULER_EMAIL    = module.iam.emails["scheduler"]
+    # Tenant sign-in (DEC-IDP): Identity Platform ID tokens issued for this project.
+    COMPLY_IDP_PROJECT_ID = var.project_id
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.

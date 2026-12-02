@@ -551,6 +551,18 @@ class InfraPolicyTest {
     }
 
     @Test
+    @Tag("DEC-IDP")
+    @Tag("SEC-01")
+    void DECIDP_SEC01_theApiVerifiesTenantTokensForItsOwnProject() throws IOException {
+        String stack = module("comply-stack");
+        String api = block(stack, "module \"api\"");
+        assertSetting(block(api, "env = {"), "COMPLY_IDP_PROJECT_ID", "var.project_id");
+        // Only the API signs in tenants.
+        assertThat(block(stack, "module \"scan_worker\"")).doesNotContain("COMPLY_IDP_PROJECT_ID");
+        assertThat(module("project-services")).contains("\"identitytoolkit.googleapis.com\"");
+    }
+
+    @Test
     @Tag("DEC-LOG-METRICS")
     @Tag("OBS-20")
     @Tag("OBS-21")

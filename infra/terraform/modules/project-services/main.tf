@@ -1,4 +1,4 @@
-# implements: GCP-10, GCP-03
+# implements: GCP-10, GCP-03, DEC-IDP
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -17,6 +17,7 @@ locals {
     "compute.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
+    "identitytoolkit.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "pubsub.googleapis.com",
