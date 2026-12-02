@@ -1,8 +1,8 @@
 # Phase 5b — Dev Deployment and Deployed Acceptance: Design Specification
 
 - Date: 2026-12-02
-- Status: Awaiting Gate A. The human approved the design in conversation on 2026-12-02, section by section ("Yes",
-  "Yes", "Looks right").
+- Status: Approved at Gate A (human, 2026-12-02, "Apprve gate A", on 780875a). The human approved the design in
+  conversation on 2026-12-02, section by section ("Yes", "Yes", "Looks right").
 - Governing documents:
   - `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (the umbrella spec: §13, §14,
     DEC-P5-SPLIT and the P5b rows);
