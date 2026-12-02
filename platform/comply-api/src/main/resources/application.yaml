@@ -1,4 +1,4 @@
-# implements: DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05, OBS-16
+# implements: SEC-01, DEC-DISPOSER-ROLE,DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05, OBS-16
 spring:
   application:
     name: comply-api
@@ -49,6 +49,11 @@ comply:
     max-body-bytes: 65536
   tenant-ref-key: ${COMPLY_TENANT_REF_KEY}
   operator-tenant-id: ${COMPLY_OPERATOR_TENANT_ID:}
+  # The Cloud Scheduler caller (TB6): the audience its OIDC token carries and its service account email. Either unset
+  # means no scheduler call is accepted.
+  scheduler-auth:
+    audience: ${COMPLY_SCHEDULER_AUDIENCE:}
+    email: ${COMPLY_SCHEDULER_EMAIL:}
   publisher-pool-size: 2
   relay-pool-size: 1
   disposer-pool-size: 1
