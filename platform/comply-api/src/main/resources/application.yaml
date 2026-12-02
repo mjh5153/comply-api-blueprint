@@ -1,4 +1,4 @@
-# implements: SEC-01, DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05, OBS-16
+# implements: SEC-01, DEC-DISPOSER-ROLE, DATA-27, ARCH-21, NFR-08, TF-08, OBS-15, TF-05, TF-07, ARCH-22, OBS-01, OBS-29, AGT-29, SCAN-07, FR-06, NG-05, OBS-16, DEC-IDP
 spring:
   application:
     name: comply-api
@@ -54,6 +54,10 @@ comply:
   scheduler-auth:
     audience: ${COMPLY_SCHEDULER_AUDIENCE:}
     email: ${COMPLY_SCHEDULER_EMAIL:}
+  # Tenant sign-in (DEC-IDP): the GCP project whose Identity Platform issues tenant ID tokens. Unset means every
+  # tenant call is refused.
+  identity:
+    project-id: ${COMPLY_IDP_PROJECT_ID:}
   publisher-pool-size: 2
   relay-pool-size: 1
   disposer-pool-size: 1
