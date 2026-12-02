@@ -19,9 +19,9 @@
 **Specs:**
 - This work: `docs/superpowers/specs/2026-12-01-phase-5a-service-identity-design.md`. Gate A was approved on 2026-12-01 and recorded in 1f7dd58.
 - Umbrella spec: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`. It governs (trust boundaries TB5 and TB6).
-- The corrections below amend the service-identity spec where Gate B approves them.
+- The Gate B decisions below (D1–D3, approved) amend the service-identity spec.
 
-**Status:** Awaiting Gate B.
+**Status:** Approved at Gate B (human, 2026-12-01, "Approved", on e4784d8), including decisions D1, D2 and D3.
 
 ## Decisions for Gate B
 
