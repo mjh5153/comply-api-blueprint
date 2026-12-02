@@ -3,6 +3,8 @@
 - Date: 2026-12-02
 - Status: Approved at Gate A (human, 2026-12-02, "Apprve gate A", on 780875a). The human approved the design in
   conversation on 2026-12-02, section by section ("Yes", "Yes", "Looks right").
+- Amendment 1 (2026-12-02, awaiting re-approval): decision 8 (the catalog on dev), gaps 5 to 7, the publisher login,
+  the bootstrap `tenants` step, and the deploy order in §6. Found while writing the plan.
 - Governing documents:
   - `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (the umbrella spec: §13, §14,
     DEC-P5-SPLIT and the P5b rows);
@@ -31,6 +33,12 @@
    then deleted, after the human says yes. The live dev database is never restored over.
 7. **The anonymous sign-in guard is built (option A).** The API refuses any Identity Platform token whose
    `firebase.sign_in_provider` is `anonymous`.
+8. **Dev gets its catalog from one real ingestion run (option A, amendment 1).** A scan needs a published catalog. The
+   `comply-ingestion` job is run once by hand on dev. It downloads the enabled sources and writes a draft, as the
+   deployed system is designed to do. This is a deployment run, not a test, so the rule against live crawling in tests
+   still holds. The ingestion schedule (`0 */8 * * *`) is paused for the P5b window, so the sources are fetched once.
+   Then two operator test users publish the draft through the real API: a reviewer validates and approves it, and a
+   different publisher publishes it.
 
 ## 2. Requirements
 
@@ -53,6 +61,15 @@ No new requirement rows.
 3. **No database logins.** The `cloudsql` module creates no users (see its header note). The instance has no public IP
    (`ipv4_enabled = false`), so the human's machine cannot reach it.
 4. **`COMPLY_OPERATOR_TENANT_ID` is not set anywhere** (deferred from P5a; see `docs/runbooks/review-publish.md:16`).
+5. **The publisher login is not wired** (amendment 1). Publishing needs `COMPLY_PUBLISHER_DB_URL`, `_USER` and
+   `_PASSWORD` on the API (`docs/runbooks/review-publish.md`). Terraform sets none of them, and there is no secret for
+   them.
+6. **Comply tenant rows have no creation path** (amendment 1). The runbook's step 4 requires a row in `comply.tenant`,
+   but no API or script creates one. `comply.tenant` has forced row-level security, so even the table owner must set
+   `app.tenant_id` to insert a row.
+7. **The registry is part of the stack** (amendment 1). The images can only be pushed after the registry exists, and the
+   services can only be created after the images exist. So the first apply is a targeted apply of the foundation
+   modules (§6).
 
 ## 4. Components
 
@@ -61,7 +78,8 @@ No new requirement rows.
 | Anonymous guard | `IdentityPlatformVerifier` (`comply-adapters`) | Refuse a token whose `firebase.sign_in_provider` is `anonymous`, with the new reason `anonymous`. |
 | Scheduler-route IT | `comply-api` tests | A mapped tenant token on each of the three scheduler routes is refused. |
 | Operator tenant variable | `comply-stack`, `env/dev` | A variable `operator_tenant_id` (default `""`) that sets `COMPLY_OPERATOR_TENANT_ID` on the API. |
-| `comply-db-bootstrap` job | `comply-stack` (new Cloud Run job) | Run the database login SQL inside the VPC, with passwords taken from Secret Manager. |
+| `comply-db-bootstrap` job | `comply-stack` (new Cloud Run job) | Run the database login SQL and the tenant rows inside the VPC, with passwords taken from Secret Manager. |
+| Publisher wiring | `comply-stack` | The secret `comply-db-publisher-credential` and the API env `COMPLY_PUBLISHER_DB_URL`, `COMPLY_PUBLISHER_DB_USER = "comply_publisher"` and `COMPLY_PUBLISHER_DB_PASSWORD` (a secret reference). |
 | P5b scripts | `ops/p5b/` | The end-to-end run, load test, identity checks, DLQ replay, restore drill and uptime report. |
 | Docs | `docs/runbooks/operations.md` | A first-deploy section, and corrections found while running the Identity Platform steps. |
 
@@ -95,15 +113,24 @@ The test lives beside the existing P5a route tests and carries SEC-01, SEC-04 an
 
 - **What it is:** a Cloud Run job on the stack's subnetwork, using a pinned `postgres` image by digest. The plan
   confirms that digest.
-- **What it runs:** `psql` with a script chosen by an argument, `pre-v1` or `post-v1`:
-  - `pre-v1` creates `comply_migrator LOGIN CREATEROLE`;
-  - `post-v1` creates the runtime logins and grants them their group roles, as listed in the `cloudsql` header note.
+- **What it runs:** `psql` with a script chosen by an argument:
+  - `pre-v1`, as the Cloud SQL `postgres` user: create `comply_migrator LOGIN CREATEROLE`;
+  - `post-v1`, as `comply_migrator`: create the six runtime logins and grant each its group role:
+    - `comply_api` → `api_rw`;
+    - `comply_worker` → `worker_rw`;
+    - `comply_ingestion` → `ingestion_rw`;
+    - `comply_relay` → `outbox_relay`;
+    - `comply_disposer` → `data_disposer`;
+    - `comply_publisher` → `publisher`.
 
-  It also creates the relay, disposer and publisher logins that the API env and P5a expect. The plan confirms the full
-  list from the migrations and the env.
-- **Identity:** it runs as a new `bootstrap` service account. It connects as the Cloud SQL `postgres` user, whose
-  password lives in a new secret, `comply-db-admin-credential`. Only the `bootstrap` account can read that secret, and
-  it can also read the login secrets.
+    It runs as `comply_migrator` because, in PostgreSQL 16, only a role with ADMIN on a group role may grant it, and
+    the migrator created the group roles;
+  - `tenants`, as `comply_migrator`: insert the `comply.tenant` rows (ACTIVE) and, when given, the `comply.idp_tenant`
+    rows, from the env `COMPLY_BOOTSTRAP_TENANTS` set at execution. Each row sets `app.tenant_id` first, because of
+    the forced row-level security.
+- **Identity:** it runs as a new `bootstrap` service account. The `postgres` password lives in a new secret,
+  `comply-db-admin-credential`. Only the `bootstrap` account can read that secret. It can also read the migrator
+  secret and the six login secrets.
 - **Passwords:** they reach the job only as Secret Manager env references. The script passes each one to `psql` as a
   variable (`-v`) and sets it with `ALTER ROLE ... PASSWORD :'pw'`, so no password appears in the script, its arguments
   or its output. `psql` runs with `-q` and with `ECHO` off.
@@ -211,24 +238,29 @@ A refusal to start in step 4 is a real finding. It is recorded, and it is fixed 
 Each step is run with the human, and stops on failure:
 
 1. **State bucket:** the human runs `gcloud` to create a versioned bucket for dev state.
-2. **First apply:** `terraform init` against that bucket, then `terraform plan`, which the human approves, then
-   `terraform apply`. `operator_tenant_id` is empty.
+2. **Foundation apply:** `terraform init` against that bucket, then a plan and apply **targeted** at the foundation:
+   the project services, IAM, registry, secrets, network, Cloud SQL and the bootstrap job. The human approves the plan.
 3. **Secret values:** generate them with `openssl rand` and pipe them straight into `gcloud secrets versions add`. They
    are never printed or written to a file. The `postgres` user's password is set from `comply-db-admin-credential` the
    same way, with `gcloud sql users set-password` reading it from the secret.
-4. **Images:** build the three images locally, push them, and record their digests. The second apply pins the images by
-   digest.
-5. **Bootstrap, `pre-v1`:** run the bootstrap job.
-6. **First API start:** Flyway applies V1 to V12.
-7. **Bootstrap, `post-v1`:** run the bootstrap job again.
-8. **Operator tenant and second apply:** create the operator tenant, then plan, approve and apply with
-   `operator_tenant_id` set.
-9. **Identity Platform:** set it up by the runbook, and create the test tenants and users. The mapping rows and the
-   runbook's `GET /v1/me` check wait until after the upgrade, because `comply.idp_tenant` arrives with V12 and the old
-   build has no tenant sign-in.
-10. **AC-14 upgrade:** steps 4 to 9 deploy the **old** build (f215df3), because AC-14 needs it first. The §5.4 rollout
-    then moves the stack to the new build.
-11. **Checks on the new build:** run §5.1 and §5.2, start the 24-hour window (§5.6), then run §5.3 and §5.5.
+4. **Bootstrap, `pre-v1`:** run the bootstrap job.
+5. **Old images:** build the three images of the **old** build (f215df3) locally from a detached worktree, push them,
+   and record their digests. AC-14 needs the old build first.
+6. **Full apply (old build):** plan, approve and apply with the old digests and an empty `operator_tenant_id`. The API's
+   startup applies V1 to V11. Its readiness probe has no database check, so it is expected to start before the runtime
+   logins exist. If it does not, the apply reports the failed revision, the next two steps run, and the plan is rerun.
+7. **Bootstrap, `post-v1`:** run the bootstrap job.
+8. **Tenants:** run the bootstrap job's `tenants` step for the operator tenant and the 13 load tenants (no mappings yet).
+   Then plan, approve and apply with `operator_tenant_id` set.
+9. **Identity Platform:** set it up by the runbook steps 1 to 3, and create the test tenants and users. The mapping rows
+   and the runbook's `GET /v1/me` check wait until after the upgrade, because `comply.idp_tenant` arrives with V12 and
+   the old build has no tenant sign-in.
+10. **Ingestion:** pause the ingestion schedule, then run the ingestion job once (decision 8). The draft waits for the
+    new build.
+11. **AC-14 upgrade:** the §5.4 rollout moves the stack to the new build. Its startup applies V12.
+12. **Mappings and catalog:** run the `tenants` step with the mappings, check `GET /v1/me`, then validate, approve and
+    publish the draft as the reviewer and publisher test users.
+13. **Checks on the new build:** run §5.1 and §5.2, start the 24-hour window (§5.6), then run §5.3 and §5.5.
 
 ## 7. Safety and cost
 
@@ -281,6 +313,10 @@ and the README follow the result. PROC-08 approval is recorded separately.
   that is a finding for launch.
 - **Dev is smaller than prod:** a latency miss on dev is not a verdict on prod (decision 3).
 - **Short availability window:** 24 hours cannot prove a monthly 99.9% (decision 4).
+- **The published ruleset is empty** (amendment 1). Publication creates an empty ruleset version, and rules enter only
+  through accepted AI proposals, which are off. So dev scans evaluate no rules: they complete with no rule results, the
+  latency excludes rule evaluation, and the explanation scan may have nothing to explain. The evidence states this.
+  Adding rules through the proposal workflow is out of scope.
 - **Open items carried forward:**
   - the `idp_tenant` register values (`SHARED_CATALOG`, `POL-TENANT-RESULT`), which stay provisional;
   - SEC-22 on dev;
