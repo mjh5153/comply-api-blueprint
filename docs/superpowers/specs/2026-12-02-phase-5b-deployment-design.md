@@ -3,7 +3,7 @@
 - Date: 2026-12-02
 - Status: Approved at Gate A (human, 2026-12-02, "Apprve gate A", on 780875a). The human approved the design in
   conversation on 2026-12-02, section by section ("Yes", "Yes", "Looks right").
-- Amendment 1 (2026-12-02, awaiting re-approval): decision 8 (the catalog on dev), gaps 5 to 7, the publisher login,
+- Amendment 1 (2026-12-02, approved by the human, "Approve", on d1935d5): decision 8 (the catalog on dev), gaps 5 to 7, the publisher login,
   the bootstrap `tenants` step, and the deploy order in §6. Found while writing the plan.
 - Governing documents:
   - `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (the umbrella spec: §13, §14,
