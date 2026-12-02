@@ -1,16 +1,11 @@
 # implements: GCP-05, GCP-13, REL-09, TF-08
-# TRACK (deploy-time gap, ADR-003): a deploy-time step is required, in this order.
-#   This module creates no database users and no role memberships. google_sql_user can create a LOGIN user but
-#   cannot GRANT role membership, and nothing else in this repository does it. Out of band, with passwords taken
-#   from Secret Manager (never from Terraform state):
-#   1. Before Flyway V1: the comply_migrator login exists with CREATEROLE, so V1 can create the NOLOGIN group roles
-#      (api_rw, worker_rw, ingestion_rw, publisher, migrator):
-#        CREATE ROLE comply_migrator LOGIN CREATEROLE;   (distinct from every runtime login)
-#   2. After Flyway V1 has created those group roles (the grants fail before then):
-#        CREATE ROLE comply_api LOGIN;       GRANT api_rw       TO comply_api;
-#        CREATE ROLE comply_worker LOGIN;    GRANT worker_rw    TO comply_worker;
-#        CREATE ROLE comply_ingestion LOGIN; GRANT ingestion_rw TO comply_ingestion;
-#   No provider or SQL execution mechanism is invented here.
+# Deploy-time logins (ADR-003): this module creates no database users and no role memberships, because
+# google_sql_user cannot GRANT role membership. The comply-db-bootstrap Cloud Run job (modules/comply-stack,
+# db-bootstrap.sh) does it from inside the VPC, with passwords taken from Secret Manager (never from Terraform state):
+#   pre-v1  (before Flyway V1): comply_migrator LOGIN CREATEROLE, and CREATE on the database;
+#   post-v1 (after V1 created the group roles): comply_api, comply_worker, comply_ingestion, comply_relay,
+#           comply_disposer and comply_publisher, each granted its group role by comply_migrator.
+# The order is in docs/runbooks/operations.md, "First deployment".
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }

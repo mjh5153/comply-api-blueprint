@@ -17,6 +17,8 @@ locals {
     scan      = ["roles/logging.logWriter", "roles/monitoring.metricWriter", "roles/cloudtrace.agent"]
     publisher = ["roles/logging.logWriter"]
     deploy    = ["roles/run.developer"]
+    # Runs the comply-db-bootstrap job by hand; its only other grants are secret accessors (modules/comply-stack).
+    bootstrap = ["roles/logging.logWriter"]
     # Holds no project role; its only grants are run.invoker on the ingestion job (modules/scheduler) and on the API
     # service, for the outbox drain (modules/comply-stack).
     scheduler = []

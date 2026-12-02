@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -132,7 +134,7 @@ class InfraPolicyTest {
         String job = block(stack, "resource \"google_cloud_scheduler_job\" \"disposition_run\"");
 
         assertThat(block(block(stack, "module \"secrets\""), "accessors = {"))
-                .containsPattern("(?m)^\\s*\"comply-db-disposer-credential\"\\s*=\\s*\\[\"api\"\\]\\s*$");
+                .containsPattern("(?m)^\\s*\"comply-db-disposer-credential\"\\s*=\\s*\\[\"api\", \"bootstrap\"\\]\\s*$");
         assertSetting(block(api, "env = {"), "COMPLY_DISPOSER_DB_URL",
                 "\"jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require\"");
         assertSetting(block(api, "env = {"), "COMPLY_DISPOSER_DB_USERNAME", "\"comply_disposer\"");
@@ -148,13 +150,117 @@ class InfraPolicyTest {
         assertSetting(job, "audience", "var.scheduler_audience");
         // The job never retries; the next day's run picks up what is left.
         assertSetting(block(job, "retry_config {"), "retry_count", "0");
-        // The disposer secret has one accessor list (api), and is referenced only there and in the api's env_from_sm.
+        // The disposer secret is read by the api and the bootstrap job, and referenced only in their env_from_sm.
         assertThat(block(block(stack, "module \"secrets\""), "accessors = {"))
                 .doesNotContainPattern("(?m)^\\s*\"comply-db-disposer-credential\"\\s*=\\s*\\[[^\\]]*\"(scan|ingestion)\"");
-        assertThat(stack.split(Pattern.quote("comply-db-disposer-credential"), -1).length - 1).isEqualTo(2);
+        assertThat(stack.split(Pattern.quote("comply-db-disposer-credential"), -1).length - 1).isEqualTo(3);
+        assertSetting(block(block(stack, "module \"bootstrap_job\""), "env_from_sm = {"),
+                "COMPLY_DISPOSER_DB_PASSWORD", "module.secrets.ids[\"comply-db-disposer-credential\"]");
         // Decision 14: one relay and one disposer connection per API instance keep prod at 48 of 50 and dev at 21.
         assertThat(connectionBudget("prod")).isEqualTo(48);
         assertThat(connectionBudget("dev")).isEqualTo(21);
+    }
+
+    @Test
+    @Tag("GCP-08")
+    @Tag("GCP-10")
+    void GCP08_GCP10_theBootstrapJobRunsTheLoginScriptWithSecretReferencesOnly() throws IOException {
+        String stack = module("comply-stack");
+        String job = block(stack, "module \"bootstrap_job\"");
+        String accessors = block(block(stack, "module \"secrets\""), "accessors = {");
+
+        assertSetting(job, "source", "\"../cloudrun-job\"");
+        assertSetting(job, "name", "\"comply-db-bootstrap\"");
+        assertSetting(job, "image", "var.bootstrap_image");
+        assertSetting(job, "service_account_email", "module.iam.emails[\"bootstrap\"]");
+        assertSetting(job, "command",
+                "[\"/bin/sh\", \"-c\", file(\"${path.module}/db-bootstrap.sh\"), \"db-bootstrap\"]");
+        assertSetting(block(job, "env = {"), "COMPLY_DB_HOST", "module.cloudsql.private_ip");
+        assertSetting(block(job, "env = {"), "PGSSLMODE", "\"require\"");
+        assertThat(block(job, "env = {")).doesNotContain("PASSWORD");
+        Map<String, String> secrets = new LinkedHashMap<>();
+        secrets.put("COMPLY_DB_ADMIN_PASSWORD", "comply-db-admin-credential");
+        secrets.put("COMPLY_MIGRATOR_PASSWORD", "comply-db-migrator-credential");
+        secrets.put("COMPLY_API_DB_PASSWORD", "comply-db-api-credential");
+        secrets.put("COMPLY_WORKER_DB_PASSWORD", "comply-db-worker-credential");
+        secrets.put("COMPLY_INGESTION_DB_PASSWORD", "comply-db-ingestion-credential");
+        secrets.put("COMPLY_RELAY_DB_PASSWORD", "comply-db-relay-credential");
+        secrets.put("COMPLY_DISPOSER_DB_PASSWORD", "comply-db-disposer-credential");
+        secrets.put("COMPLY_PUBLISHER_DB_PASSWORD", "comply-db-publisher-credential");
+        String fromSm = block(job, "env_from_sm = {");
+        for (Map.Entry<String, String> s : secrets.entrySet()) {
+            assertSetting(fromSm, s.getKey(), "module.secrets.ids[\"" + s.getValue() + "\"]");
+        }
+        assertThat(fromSm.lines().filter(l -> l.contains("="))).hasSize(secrets.size());
+
+        // Only the bootstrap account reads the admin secret, and only the bootstrap job references it.
+        assertSetting(accessors, "\"comply-db-admin-credential\"", "[\"bootstrap\"]");
+        assertThat(stack.split(Pattern.quote("comply-db-admin-credential"), -1).length - 1).isEqualTo(2);
+        assertThat(block(stack, "module \"api\"")).doesNotContain("comply-db-admin-credential");
+        assertSetting(module("iam"), "bootstrap", "[\"roles/logging.logWriter\"]");
+
+        // The job module passes command and args through, empty by default.
+        String jobModule = module("cloudrun-job");
+        assertSetting(block(jobModule, "variable \"command\""), "default", "[]");
+        assertSetting(block(jobModule, "variable \"args\""), "default", "[]");
+        assertSetting(jobModule, "command", "var.command");
+        assertSetting(jobModule, "args", "var.args");
+
+        // The script reads passwords from the environment only, and stops on the first error.
+        String script = Files.readString(TF.resolve("modules/comply-stack/db-bootstrap.sh"));
+        assertThat(script).contains("\\getenv", "ON_ERROR_STOP=1", "VERBOSITY=terse", "set -eu")
+                .doesNotContainPattern("(?i)PASSWORD\\s+'")
+                .doesNotContainPattern("(?i)PGPASSWORD=[^\\\\$]");
+        for (String name : List.of("dev", "prod")) {
+            assertSetting(block(env(name), "module \"stack\""), "bootstrap_image", "var.bootstrap_image");
+        }
+    }
+
+    @Test
+    @Tag("SEC-01")
+    @Tag("DEC-IDP")
+    void SEC01_DECIDP_onlyTheApiLetsTenantTokensPastCloudRunIamAndNothingIsPublic() throws IOException {
+        String run = module("cloudrun-service");
+        String stack = module("comply-stack");
+
+        assertSetting(block(run, "variable \"invoker_iam_disabled\""), "default", "false");
+        assertSetting(block(run, "resource \"google_cloud_run_v2_service\" \"this\""), "invoker_iam_disabled",
+                "var.invoker_iam_disabled");
+        assertSetting(block(stack, "module \"api\""), "invoker_iam_disabled", "true");
+        assertThat(block(stack, "module \"scan_worker\"")).doesNotContain("invoker_iam_disabled");
+        assertThat(stack.split("invoker_iam_disabled", -1).length - 1).as("set once, on the api").isEqualTo(1);
+        assertThat(allTerraform()).doesNotContain("\"allUsers\"", "\"allAuthenticatedUsers\"");
+    }
+
+    @Test
+    @Tag("SEC-01")
+    void SEC01_theOperatorTenantAndThePublisherLoginAreWiredToTheApi() throws IOException {
+        String stack = module("comply-stack");
+        String api = block(stack, "module \"api\"");
+        String jdbc = "\"jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require\"";
+
+        assertSetting(block(stack, "variable \"operator_tenant_id\""), "default", "\"\"");
+        assertSetting(block(api, "env = {"), "COMPLY_OPERATOR_TENANT_ID", "var.operator_tenant_id");
+        assertSetting(block(api, "env = {"), "COMPLY_PUBLISHER_DB_URL", jdbc);
+        assertSetting(block(api, "env = {"), "COMPLY_PUBLISHER_DB_USER", "\"comply_publisher\"");
+        assertSetting(block(api, "env_from_sm = {"), "COMPLY_PUBLISHER_DB_PASSWORD",
+                "module.secrets.ids[\"comply-db-publisher-credential\"]");
+        assertThat(block(api, "env = {")).doesNotContain("COMPLY_PUBLISHER_DB_PASSWORD");
+        assertSetting(block(block(stack, "module \"secrets\""), "accessors = {"),
+                "\"comply-db-publisher-credential\"", "[\"api\", \"bootstrap\"]");
+        assertThat(block(stack, "module \"scan_worker\"")).doesNotContain("PUBLISHER", "OPERATOR_TENANT");
+
+        assertSetting(block(stack, "output \"api_uri\""), "value", "module.api.uri");
+        assertSetting(block(stack, "output \"dlq_subscription_id\""), "value", "module.pubsub.dlq_subscription_id");
+        assertSetting(block(stack, "output \"bootstrap_job_name\""), "value", "module.bootstrap_job.name");
+        for (String name : List.of("dev", "prod")) {
+            String env = env(name);
+            assertSetting(block(env, "module \"stack\""), "operator_tenant_id", "var.operator_tenant_id");
+            assertSetting(block(env, "variable \"operator_tenant_id\""), "default", "\"\"");
+            assertSetting(block(env, "output \"api_uri\""), "value", "module.stack.api_uri");
+            assertSetting(block(env, "output \"dlq_subscription_id\""), "value", "module.stack.dlq_subscription_id");
+            assertSetting(block(env, "output \"bootstrap_job_name\""), "value", "module.stack.bootstrap_job_name");
+        }
     }
 
     @Test

@@ -36,6 +36,15 @@ variable "ingestion_image" {
   type = string
 }
 
+variable "bootstrap_image" {
+  type = string
+}
+
+variable "operator_tenant_id" {
+  type    = string
+  default = ""
+}
+
 variable "notification_channels" {
   type    = list(string)
   default = []
@@ -54,6 +63,8 @@ module "stack" {
   api_image                 = var.api_image
   scan_worker_image         = var.scan_worker_image
   ingestion_image           = var.ingestion_image
+  bootstrap_image           = var.bootstrap_image
+  operator_tenant_id        = var.operator_tenant_id
   sql_tier                  = "db-custom-2-7680"
   sql_availability_type     = "REGIONAL"
   sql_deletion_protection   = true
@@ -61,4 +72,16 @@ module "stack" {
   api_max_instances         = 3
   scan_worker_max_instances = 2
   notification_channels     = var.notification_channels
+}
+
+output "api_uri" {
+  value = module.stack.api_uri
+}
+
+output "dlq_subscription_id" {
+  value = module.stack.dlq_subscription_id
+}
+
+output "bootstrap_job_name" {
+  value = module.stack.bootstrap_job_name
 }

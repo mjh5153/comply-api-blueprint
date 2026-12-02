@@ -36,6 +36,15 @@ variable "ingestion_image" {
   type = string
 }
 
+variable "bootstrap_image" {
+  type = string
+}
+
+variable "operator_tenant_id" {
+  type    = string
+  default = ""
+}
+
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -49,10 +58,24 @@ module "stack" {
   api_image                 = var.api_image
   scan_worker_image         = var.scan_worker_image
   ingestion_image           = var.ingestion_image
+  bootstrap_image           = var.bootstrap_image
+  operator_tenant_id        = var.operator_tenant_id
   sql_tier                  = "db-custom-1-3840"
   sql_availability_type     = "ZONAL"
   sql_deletion_protection   = false
   max_connections           = 50
   api_max_instances         = 1
   scan_worker_max_instances = 1
+}
+
+output "api_uri" {
+  value = module.stack.api_uri
+}
+
+output "dlq_subscription_id" {
+  value = module.stack.dlq_subscription_id
+}
+
+output "bootstrap_job_name" {
+  value = module.stack.bootstrap_job_name
 }

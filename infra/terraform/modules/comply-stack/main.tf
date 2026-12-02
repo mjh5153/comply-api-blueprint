@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP, GCP-08
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -27,6 +27,17 @@ variable "scan_worker_image" {
 
 variable "ingestion_image" {
   type = string
+}
+
+variable "bootstrap_image" {
+  type        = string
+  description = "postgres:16-alpine pinned by digest, for the comply-db-bootstrap job"
+}
+
+variable "operator_tenant_id" {
+  type        = string
+  default     = ""
+  description = "The operator's Comply tenant ID; empty until its row exists (P5b deploy step 8)"
 }
 
 variable "sql_tier" {
@@ -123,12 +134,14 @@ module "secrets" {
   project_id             = var.project_id
   service_account_emails = module.iam.emails
   accessors = {
-    "comply-db-api-credential"       = ["api"]
-    "comply-db-migrator-credential"  = ["api"]
-    "comply-db-relay-credential"     = ["api"]
-    "comply-db-disposer-credential"  = ["api"]
-    "comply-db-worker-credential"    = ["scan"]
-    "comply-db-ingestion-credential" = ["ingestion"]
+    "comply-db-admin-credential"     = ["bootstrap"]
+    "comply-db-api-credential"       = ["api", "bootstrap"]
+    "comply-db-migrator-credential"  = ["api", "bootstrap"]
+    "comply-db-relay-credential"     = ["api", "bootstrap"]
+    "comply-db-disposer-credential"  = ["api", "bootstrap"]
+    "comply-db-publisher-credential" = ["api", "bootstrap"]
+    "comply-db-worker-credential"    = ["scan", "bootstrap"]
+    "comply-db-ingestion-credential" = ["ingestion", "bootstrap"]
     "comply-tenant-ref-key"          = ["api", "scan"]
   }
   depends_on = [module.services]
@@ -154,9 +167,10 @@ module "cloudsql" {
   depends_on                  = [module.network]
 }
 
-# Ingress and invoker IAM (TRACK, Task 12): the API uses INGRESS_TRAFFIC_ALL and binds no invoker role to allUsers.
-# The only invoker grant is the scheduler identity's, for the outbox drain (google_cloud_run_v2_service_iam_member
-# below); other callers need roles/run.invoker granted at deploy time. The app authenticates tenants itself.
+# Ingress and invoker IAM (P5b, D2): the API uses INGRESS_TRAFFIC_ALL and turns Cloud Run's invoker check off, because tenant
+# users hold Identity Platform ID tokens, which Cloud Run's invoker check cannot accept. The API authenticates every
+# caller itself (BearerAuthenticationFilter): tenants by Identity Platform, the scheduler by its OIDC audience and
+# email. No role is bound to allUsers or allAuthenticatedUsers. The worker keeps its invoker check.
 # Actuator (health, info, prometheus) listens on the internal management port (COMPLY_MANAGEMENT_PORT, default 8081),
 # which Cloud Run does not route; the startup and liveness probes use /readyz and /livez on the serving port.
 module "api" {
@@ -170,6 +184,7 @@ module "api" {
   max_instances         = var.api_max_instances
   max_concurrency       = 20
   custom_audiences      = [var.scheduler_audience]
+  invoker_iam_disabled  = true
   env = {
     SPRING_PROFILES_ACTIVE = "prod"
     COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
@@ -188,17 +203,23 @@ module "api" {
     COMPLY_SCHEDULER_EMAIL    = module.iam.emails["scheduler"]
     # Tenant sign-in (DEC-IDP): Identity Platform ID tokens issued for this project.
     COMPLY_IDP_PROJECT_ID = var.project_id
+    # The operator tenant (P5a): set at deployment once its row exists; empty means no caller is the operator.
+    COMPLY_OPERATOR_TENANT_ID = var.operator_tenant_id
+    # The publisher's own login (docs/runbooks/review-publish.md); its password is a secret reference below.
+    COMPLY_PUBLISHER_DB_URL  = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
+    COMPLY_PUBLISHER_DB_USER = "comply_publisher"
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
   # TRACK (Task 12): a request-serving runtime holding migrator credentials is a known smell; separating migration
   # into a one-off Cloud Run job is deferred and is not redesigned here.
   env_from_sm = {
-    COMPLY_DB_PASSWORD          = module.secrets.ids["comply-db-api-credential"]
-    COMPLY_MIGRATOR_PASSWORD    = module.secrets.ids["comply-db-migrator-credential"]
-    COMPLY_TENANT_REF_KEY       = module.secrets.ids["comply-tenant-ref-key"]
-    COMPLY_RELAY_DB_PASSWORD    = module.secrets.ids["comply-db-relay-credential"]
-    COMPLY_DISPOSER_DB_PASSWORD = module.secrets.ids["comply-db-disposer-credential"]
+    COMPLY_DB_PASSWORD           = module.secrets.ids["comply-db-api-credential"]
+    COMPLY_MIGRATOR_PASSWORD     = module.secrets.ids["comply-db-migrator-credential"]
+    COMPLY_TENANT_REF_KEY        = module.secrets.ids["comply-tenant-ref-key"]
+    COMPLY_RELAY_DB_PASSWORD     = module.secrets.ids["comply-db-relay-credential"]
+    COMPLY_DISPOSER_DB_PASSWORD  = module.secrets.ids["comply-db-disposer-credential"]
+    COMPLY_PUBLISHER_DB_PASSWORD = module.secrets.ids["comply-db-publisher-credential"]
   }
 }
 
@@ -255,6 +276,34 @@ module "ingestion_job" {
   }
   env_from_sm = {
     COMPLY_DB_PASSWORD = module.secrets.ids["comply-db-ingestion-credential"]
+  }
+}
+
+# The database bootstrap job (P5b): creates the logins and the tenant rows from inside the VPC, one step per execution
+# (gcloud run jobs execute comply-db-bootstrap --args=<step>). It is never scheduled. Passwords reach it only as
+# Secret Manager references, and db-bootstrap.sh never prints one.
+module "bootstrap_job" {
+  source                = "../cloudrun-job"
+  project_id            = var.project_id
+  region                = var.region
+  name                  = "comply-db-bootstrap"
+  image                 = var.bootstrap_image
+  service_account_email = module.iam.emails["bootstrap"]
+  subnetwork_id         = module.network.subnetwork_id
+  command               = ["/bin/sh", "-c", file("${path.module}/db-bootstrap.sh"), "db-bootstrap"]
+  env = {
+    COMPLY_DB_HOST = module.cloudsql.private_ip
+    PGSSLMODE      = "require"
+  }
+  env_from_sm = {
+    COMPLY_DB_ADMIN_PASSWORD     = module.secrets.ids["comply-db-admin-credential"]
+    COMPLY_MIGRATOR_PASSWORD     = module.secrets.ids["comply-db-migrator-credential"]
+    COMPLY_API_DB_PASSWORD       = module.secrets.ids["comply-db-api-credential"]
+    COMPLY_WORKER_DB_PASSWORD    = module.secrets.ids["comply-db-worker-credential"]
+    COMPLY_INGESTION_DB_PASSWORD = module.secrets.ids["comply-db-ingestion-credential"]
+    COMPLY_RELAY_DB_PASSWORD     = module.secrets.ids["comply-db-relay-credential"]
+    COMPLY_DISPOSER_DB_PASSWORD  = module.secrets.ids["comply-db-disposer-credential"]
+    COMPLY_PUBLISHER_DB_PASSWORD = module.secrets.ids["comply-db-publisher-credential"]
   }
 }
 
@@ -452,4 +501,16 @@ module "operations_monitoring" {
   project_id            = var.project_id
   notification_channels = var.notification_channels
   depends_on            = [module.services]
+}
+
+output "api_uri" {
+  value = module.api.uri
+}
+
+output "dlq_subscription_id" {
+  value = module.pubsub.dlq_subscription_id
+}
+
+output "bootstrap_job_name" {
+  value = module.bootstrap_job.name
 }

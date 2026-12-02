@@ -74,12 +74,19 @@ variable "custom_audiences" {
   description = "Extra audiences Cloud Run accepts in an invoker's OIDC token, besides the service URL"
 }
 
+variable "invoker_iam_disabled" {
+  type        = bool
+  default     = false
+  description = "Skip Cloud Run's invoker IAM check; only for a service that authenticates every caller itself"
+}
+
 resource "google_cloud_run_v2_service" "this" {
-  project          = var.project_id
-  name             = var.name
-  location         = var.region
-  ingress          = var.ingress
-  custom_audiences = var.custom_audiences
+  project              = var.project_id
+  name                 = var.name
+  location             = var.region
+  ingress              = var.ingress
+  custom_audiences     = var.custom_audiences
+  invoker_iam_disabled = var.invoker_iam_disabled
 
   template {
     service_account                  = var.service_account_email

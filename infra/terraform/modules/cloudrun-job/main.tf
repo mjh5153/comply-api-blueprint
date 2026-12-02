@@ -1,4 +1,4 @@
-# implements: GCP-02, REL-01, TF-08
+# implements: GCP-02, REL-01, TF-08, GCP-08
 # One task at a time (the connection budget counts one ingestion pool); a failed task is rerun, and a rerun is
 # idempotent for its scheduled date.
 terraform {
@@ -47,6 +47,18 @@ variable "env_from_sm" {
   description = "environment variable name -> Secret Manager secret id"
 }
 
+variable "command" {
+  type        = list(string)
+  default     = []
+  description = "Container entrypoint override; empty keeps the image's own"
+}
+
+variable "args" {
+  type        = list(string)
+  default     = []
+  description = "Container arguments; empty keeps the image's own"
+}
+
 resource "google_cloud_run_v2_job" "this" {
   project  = var.project_id
   name     = var.name
@@ -70,7 +82,9 @@ resource "google_cloud_run_v2_job" "this" {
       }
 
       containers {
-        image = var.image
+        image   = var.image
+        command = var.command
+        args    = var.args
 
         resources {
           limits = {
