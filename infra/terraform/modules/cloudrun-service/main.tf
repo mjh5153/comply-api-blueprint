@@ -1,4 +1,4 @@
-# implements: GCP-01, GCP-09, TF-08, REL-09
+# implements: GCP-01, GCP-09, TF-08, REL-09, SEC-01
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -68,11 +68,18 @@ variable "env_from_sm" {
   description = "environment variable name -> Secret Manager secret id"
 }
 
+variable "custom_audiences" {
+  type        = list(string)
+  default     = []
+  description = "Extra audiences Cloud Run accepts in an invoker's OIDC token, besides the service URL"
+}
+
 resource "google_cloud_run_v2_service" "this" {
-  project  = var.project_id
-  name     = var.name
-  location = var.region
-  ingress  = var.ingress
+  project          = var.project_id
+  name             = var.name
+  location         = var.region
+  ingress          = var.ingress
+  custom_audiences = var.custom_audiences
 
   template {
     service_account                  = var.service_account_email

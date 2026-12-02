@@ -48,6 +48,7 @@ resource "google_pubsub_subscription" "worker" {
 
     oidc_token {
       service_account_email = var.push_service_account_email
+      audience              = var.push_audience
     }
   }
 

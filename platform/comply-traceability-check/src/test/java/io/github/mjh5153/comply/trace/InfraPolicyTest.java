@@ -145,7 +145,7 @@ class InfraPolicyTest {
         assertSetting(job, "time_zone", "\"Etc/UTC\"");
         assertSetting(job, "uri", "\"${module.api.uri}/internal/disposition/run\"");
         assertSetting(job, "service_account_email", "module.iam.emails[\"scheduler\"]");
-        assertSetting(job, "audience", "module.api.uri");
+        assertSetting(job, "audience", "var.scheduler_audience");
         // The job never retries; the next day's run picks up what is left.
         assertSetting(block(job, "retry_config {"), "retry_count", "0");
         // The disposer secret has one accessor list (api), and is referenced only there and in the api's env_from_sm.
@@ -501,8 +501,53 @@ class InfraPolicyTest {
         assertSetting(job, "http_method", "\"POST\"");
         assertSetting(job, "uri", "\"${module.api.uri}/internal/derived-state/check\"");
         assertSetting(job, "service_account_email", "module.iam.emails[\"scheduler\"]");
-        assertSetting(job, "audience", "module.api.uri");
+        assertSetting(job, "audience", "var.scheduler_audience");
         assertSetting(block(job, "retry_config {"), "retry_count", "0");
+    }
+
+    @Test
+    @Tag("SEC-01")
+    @Tag("REL-06")
+    @Tag("SCAN-23")
+    void SEC01_REL06_SCAN23_eachServiceKnowsItsCallersFixedAudienceAndIdentity() throws IOException {
+        String stack = module("comply-stack");
+        assertSetting(block(stack, "variable \"scheduler_audience\""), "default", "\"comply-api-scheduler\"");
+        assertSetting(block(stack, "variable \"push_audience\""), "default", "\"comply-scan-worker-push\"");
+
+        // The API accepts the scheduler's fixed audience and knows the scheduler identity.
+        String api = block(stack, "module \"api\"");
+        assertSetting(api, "custom_audiences", "[var.scheduler_audience]");
+        assertSetting(block(api, "env = {"), "COMPLY_SCHEDULER_AUDIENCE", "var.scheduler_audience");
+        assertSetting(block(api, "env = {"), "COMPLY_SCHEDULER_EMAIL", "module.iam.emails[\"scheduler\"]");
+        for (String job : List.of("outbox_drain", "disposition_run", "derived_state_check")) {
+            String oidc = block(block(stack, "resource \"google_cloud_scheduler_job\" \"" + job + "\""),
+                    "oidc_token {");
+            assertSetting(oidc, "audience", "var.scheduler_audience");
+            assertSetting(oidc, "service_account_email", "module.iam.emails[\"scheduler\"]");
+        }
+
+        // The worker accepts the push audience and knows the push identity.
+        String worker = block(stack, "module \"scan_worker\"");
+        assertSetting(worker, "custom_audiences", "[var.push_audience]");
+        assertSetting(block(worker, "env = {"), "COMPLY_PUSH_AUDIENCE", "var.push_audience");
+        assertSetting(block(worker, "env = {"), "COMPLY_PUSH_EMAIL", "module.iam.emails[\"scan\"]");
+        assertSetting(block(stack, "module \"pubsub\""), "push_audience", "var.push_audience");
+        assertSetting(block(stack, "module \"pubsub\""), "push_service_account_email", "module.iam.emails[\"scan\"]");
+        String push = block(module("pubsub"), "oidc_token {");
+        assertSetting(push, "audience", "var.push_audience");
+        assertSetting(push, "service_account_email", "var.push_service_account_email");
+        assertThat(Files.readString(TF.resolve("modules").resolve("pubsub").resolve("variables.tf")))
+                .contains("variable \"push_audience\"");
+
+        // The shared service module passes the list through.
+        String run = module("cloudrun-service");
+        assertThat(run).contains("variable \"custom_audiences\"");
+        assertSetting(block(run, "resource \"google_cloud_run_v2_service\" \"this\""), "custom_audiences",
+                "var.custom_audiences");
+
+        // A service's own URL inside its own env would be a Terraform cycle (D1).
+        assertThat(api).doesNotContain("module.api.uri");
+        assertThat(worker).doesNotContain("module.scan_worker.uri");
     }
 
     @Test

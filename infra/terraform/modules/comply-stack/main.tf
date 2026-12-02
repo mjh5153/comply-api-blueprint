@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -75,6 +75,20 @@ variable "outbox_age_alert_seconds" {
   type        = number
   default     = 120
   description = "Age in seconds of the oldest unpublished outbox event above which the alert fires"
+}
+
+# Fixed audiences (D1): a service's own URL cannot appear in its own env without a Terraform cycle, so each caller
+# signs for a fixed audience that the service lists in custom_audiences and checks in the application.
+variable "scheduler_audience" {
+  type        = string
+  default     = "comply-api-scheduler"
+  description = "Audience of the Cloud Scheduler OIDC token that the API verifies (TB6)"
+}
+
+variable "push_audience" {
+  type        = string
+  default     = "comply-scan-worker-push"
+  description = "Audience of the Pub/Sub push OIDC token that the worker verifies (TB5)"
 }
 
 module "services" {
@@ -155,6 +169,7 @@ module "api" {
   subnetwork_id         = module.network.subnetwork_id
   max_instances         = var.api_max_instances
   max_concurrency       = 20
+  custom_audiences      = [var.scheduler_audience]
   env = {
     SPRING_PROFILES_ACTIVE = "prod"
     COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
@@ -168,6 +183,9 @@ module "api" {
     COMPLY_DISPOSER_DB_URL      = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_DISPOSER_DB_USERNAME = "comply_disposer"
     COMPLY_PUBSUB_PROJECT       = var.project_id
+    # The scheduler's OIDC token (TB6): its audience and identity, checked by the API on the three internal routes.
+    COMPLY_SCHEDULER_AUDIENCE = var.scheduler_audience
+    COMPLY_SCHEDULER_EMAIL    = module.iam.emails["scheduler"]
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
@@ -183,7 +201,7 @@ module "api" {
 }
 
 # Worker: INGRESS_TRAFFIC_INTERNAL_ONLY. The only invoker grant is the scan identity's, which Pub/Sub's push
-# subscription presents as an OIDC token (module.pubsub below).
+# subscription presents as an OIDC token for var.push_audience (module.pubsub below); the worker verifies it too.
 module "scan_worker" {
   source                = "../cloudrun-service"
   project_id            = var.project_id
@@ -195,10 +213,14 @@ module "scan_worker" {
   max_instances         = var.scan_worker_max_instances
   max_concurrency       = 8
   ingress               = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  custom_audiences      = [var.push_audience]
   env = {
     SPRING_PROFILES_ACTIVE = "prod"
     COMPLY_DB_URL          = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_DB_USER         = "comply_worker"
+    # The Pub/Sub push token (TB5): its audience and the push identity.
+    COMPLY_PUSH_AUDIENCE = var.push_audience
+    COMPLY_PUSH_EMAIL    = module.iam.emails["scan"]
   }
   env_from_sm = {
     COMPLY_DB_PASSWORD    = module.secrets.ids["comply-db-worker-credential"]
@@ -248,6 +270,7 @@ module "pubsub" {
   project_id                      = var.project_id
   push_endpoint                   = "${module.scan_worker.uri}/internal/pubsub/scan-commands"
   push_service_account_email      = module.iam.emails["scan"]
+  push_audience                   = var.push_audience
   publisher_service_account_email = module.iam.emails["api"]
   depends_on                      = [module.services]
 }
@@ -280,7 +303,7 @@ resource "google_cloud_scheduler_job" "outbox_drain" {
 
     oidc_token {
       service_account_email = module.iam.emails["scheduler"]
-      audience              = module.api.uri
+      audience              = var.scheduler_audience
     }
   }
 
@@ -306,7 +329,7 @@ resource "google_cloud_scheduler_job" "disposition_run" {
 
     oidc_token {
       service_account_email = module.iam.emails["scheduler"]
-      audience              = module.api.uri
+      audience              = var.scheduler_audience
     }
   }
 
@@ -333,7 +356,7 @@ resource "google_cloud_scheduler_job" "derived_state_check" {
 
     oidc_token {
       service_account_email = module.iam.emails["scheduler"]
-      audience              = module.api.uri
+      audience              = var.scheduler_audience
     }
   }
 
