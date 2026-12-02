@@ -9,7 +9,7 @@ pointer, all in one transaction. The four admin endpoints live in `comply-api`:
 
 ## Prerequisites
 
-Two deployment secrets must be set on `comply-api`. Neither exists in any deployed environment yet.
+Two deployment secrets must be set on `comply-api`. Both are set on dev from the P5b deployment: Terraform sets `COMPLY_OPERATOR_TENANT_ID` from `operator_tenant_id`, and the publisher login from the `comply-db-publisher-credential` secret.
 
 | Secret | Holds | Without it |
 |---|---|---|

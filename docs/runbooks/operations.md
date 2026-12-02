@@ -228,6 +228,107 @@ Otherwise the call gets 401, and the API logs `tenant_token_refused` with a `rea
 
 Never paste a password, an ID token or an API key into a ticket, a log or a commit. Use placeholders.
 
+## First deployment
+
+This is the order used for the P5b dev deployment (spec `2026-12-02-phase-5b-deployment-design.md`, §6). Run each step
+with a second person or the agent watching, and stop on any failure. Every `terraform apply` uses a saved plan that a
+human has read and approved. Any deletion needs its own yes.
+
+Set these in your terminal first. None is a secret.
+
+```sh
+PROJECT=<dev project id>
+REGION=us-central1
+REGISTRY=$REGION-docker.pkg.dev/$PROJECT/comply
+VARS=<scratchpad>/dev.tfvars            # project_id, github_repository, image digests, bootstrap_image, operator_tenant_id
+```
+
+**Secrets never pass through a file, an argument or the terminal.** Each one is generated and piped straight into
+Secret Manager. The test-user passwords and the web API key live only in the P5b config file (mode 0600, in the
+scratchpad).
+
+**Bootstrap job rules.** Run the bootstrap job without env overrides, except `COMPLY_BOOTSTRAP_TENANTS` on the
+`tenants` step (and the restore drill's overrides below). Anyone holding `run.jobs.runWithOverrides` could redirect
+`COMPLY_DB_HOST` or `PGSSLMODE` and send the admin and migrator passwords elsewhere. Keep that permission to the
+deploying human.
+
+1. **State bucket.**
+   `gcloud storage buckets create gs://$PROJECT-tfstate --project=$PROJECT --location=$REGION --uniform-bucket-level-access --public-access-prevention`
+   then `gcloud storage buckets update gs://$PROJECT-tfstate --versioning`.
+2. **Foundation apply.**
+   - `terraform -chdir=infra/terraform/env/dev init -backend-config="bucket=$PROJECT-tfstate" -backend-config="prefix=comply/dev"`
+   - In `$VARS`, set the three service images to a placeholder digest (`<registry>/x@sha256:` followed by 64 zeros);
+     they are not deployed by this targeted apply. Set `bootstrap_image` to `docker.io/library/postgres@sha256:<digest>`,
+     from `docker buildx imagetools inspect postgres:16-alpine` (the index digest).
+   - `terraform -chdir=infra/terraform/env/dev plan -var-file=$VARS -out=foundation.tfplan -target=module.stack.module.services -target=module.stack.module.iam -target=module.stack.module.registry -target=module.stack.module.secrets -target=module.stack.module.network -target=module.stack.module.cloudsql -target=module.stack.module.bootstrap_job`
+   - Read the plan. After approval: `terraform -chdir=infra/terraform/env/dev apply foundation.tfplan`.
+3. **Secret values.** For each of `comply-db-admin-credential`, `comply-db-migrator-credential`,
+   `comply-db-api-credential`, `comply-db-worker-credential`, `comply-db-ingestion-credential`,
+   `comply-db-relay-credential`, `comply-db-disposer-credential`, `comply-db-publisher-credential` and
+   `comply-tenant-ref-key`:
+   `openssl rand -hex 32 | tr -d '\n' | gcloud secrets versions add <secret> --project=$PROJECT --data-file=-`
+   Then set the `postgres` user's password from its secret:
+   `gcloud secrets versions access latest --secret=comply-db-admin-credential --project=$PROJECT | gcloud sql users set-password postgres --instance=<instance> --project=$PROJECT --prompt-for-password`
+   If `--prompt-for-password` does not read a pipe, stop and choose another way with the human; never pass the
+   password with `--password`.
+   Before the first bootstrap run, confirm that the Cloud SQL `log_statement` flag is unset, `none` or `mod`, and that
+   pgaudit is not logging ROLE. Otherwise a successful `ALTER ROLE ... PASSWORD` would put the password in the server
+   log.
+4. **Bootstrap `pre-v1`.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=pre-v1 --wait`
+5. **Old images** (f215df3, schema 11). From a detached worktree in the scratchpad
+   (`git worktree add --detach <scratchpad>/comply-old f215df3`), for each module in `comply-api`,
+   `comply-scan-worker`, `comply-ingestion`:
+   - `./platform/mvnw -B -f <scratchpad>/comply-old/platform/pom.xml -pl <module> -am -DskipTests install`
+   - `./platform/mvnw -B -f <scratchpad>/comply-old/platform/pom.xml -pl <module> -DskipTests spring-boot:build-image -Dspring-boot.build-image.classifier=exec -Dspring-boot.build-image.imageName=$REGISTRY/<module>:f215df3`
+   - `docker push $REGISTRY/<module>:f215df3`, then `docker inspect --format='{{index .RepoDigests 0}}' $REGISTRY/<module>:f215df3`
+   Once: `gcloud auth configure-docker $REGION-docker.pkg.dev`. Record the three digests.
+6. **Full apply (old build).** Put the old digests in `$VARS`, `operator_tenant_id = ""`.
+   `terraform -chdir=infra/terraform/env/dev plan -var-file=$VARS -out=full.tfplan`, read, approve, apply. The API's
+   startup applies V1 to V11. If the API revision fails to start, steps 7 and 8 run, and the plan is rerun.
+7. **Bootstrap `post-v1`.** As step 4, with `--args=post-v1`. This step needs the database migrated through V10, not
+   just V1, so it runs after the full apply has let the API migrate.
+8. **Tenants.** Choose the operator tenant UUID and the 13 load tenant UUIDs (lowercase). Then:
+   `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=tenants --update-env-vars=COMPLY_BOOTSTRAP_TENANTS="<uuid> <uuid> ..." --wait`
+   A multi-entry run is not all-or-nothing: each tenant commits on its own. After a failure, fix the entry and rerun;
+   earlier entries are kept.
+   Set `operator_tenant_id` in `$VARS`, then plan, approve and apply.
+9. **Identity Platform.** Follow "Mapping a tenant to Identity Platform", steps 1 to 3, for `p5b-operator` and
+   `p5b-load-01` to `p5b-load-13`. Create a browser API key for the project (APIs & Services → Credentials), restricted
+   to the Identity Toolkit API, and put it in the P5b config file. Create the users admin-side with `example.com`
+   addresses and set roles (step 6). Mapping waits for step 12.
+10. **Ingestion.** `gcloud scheduler jobs pause comply-ingestion-schedule --location=$REGION --project=$PROJECT`
+    (use the job name `terraform state show` reports), then
+    `gcloud run jobs execute comply-ingestion --region=$REGION --project=$PROJECT --wait`. Sources are fetched once.
+11. **Upgrade (AC-14).** Build and push the new images the same way from this worktree (tag `<head sha>`), and follow
+    spec §5.4: API to the new build at 100% (V12 applies), worker 50/50
+    (`gcloud run services update-traffic comply-scan-worker --to-revisions=<old>=50,<new>=50`), the old API revision
+    tagged at 0% (`--set-tags=old=<old revision>`) and called through its tag URL, then rollback and forward with
+    `update-traffic`. Afterwards, plan and apply with the new digests so Terraform matches.
+12. **Mappings and catalog.** Run step 8 again with `<uuid>:<idp-tenant-id>` entries for every test tenant, check
+    `GET /v1/me` with `ops/p5b/e2e.py` or `token_shape.py`, then find the draft (as in `review-publish.md`) and run
+    `python3 -I ops/p5b/operator_checks.py <config> publish <draftId>`.
+13. **Checks.** Run the P5b checks in this order: §5.1 (`operator_checks.py derived-state`; force-run each scheduler
+    job with `gcloud scheduler jobs run`; the wrong-audience token from
+    `gcloud auth print-identity-token --impersonate-service-account=comply-scheduler@$PROJECT.iam.gserviceaccount.com --audiences=https://wrong.example --include-email | python3 -I ops/p5b/operator_checks.py <config> wrong-audience`),
+    §5.2 (`token_shape.py`, the anonymous check on a throwaway unmapped tenant), start the 24-hour uptime check on
+    `/readyz`, then §5.3 (`e2e.py --explain`, `load.py`) and §5.5 below.
+
+**Restore drill (DATA-43).** Pause the four scheduler jobs. Run one scan, note T (UTC) a minute after it completes, and
+run the bootstrap job's `counts` step with the test tenants (`--update-env-vars=COMPLY_BOOTSTRAP_TENANTS=...`). Then
+`gcloud sql instances clone <instance> <instance>-p5b-clone --point-in-time=<T> --project=$PROJECT`, timing it. When the
+clone is ready, run `counts` again with `--update-env-vars=COMPLY_DB_HOST=<clone private IP>,COMPLY_BOOTSTRAP_TENANTS=...`.
+Copy both outputs from Cloud Logging into two scratchpad files and run `restore_compare.py`. Ask before
+`gcloud sql instances delete <instance>-p5b-clone`. Resume the scheduler jobs.
+
+**Dead-letter replay (DATA-43).** With a yes, remove the worker invoker binding for the push identity
+(`gcloud run services remove-iam-policy-binding comply-scan-worker --member=serviceAccount:comply-scan@$PROJECT.iam.gserviceaccount.com --role=roles/run.invoker --region=$REGION`),
+start one scan, and wait until the dead-letter subscription (`terraform output dlq_subscription_id`) holds its message
+(5 failed deliveries). Add the binding back with `add-iam-policy-binding` and the same arguments, then replay as in
+"Dead letters" above. Pass: the scan completes once, and `scan_result` has one row for it.
+
+**Residual risk.** If an `ALTER ROLE ... PASSWORD` in the bootstrap fails, the server may log the failing statement.
+Check the Cloud SQL logs after each bootstrap run, and rotate any password that appears.
+
 ## What P5b still owes
 
 These need a deployed stack, so P5a could only prepare them:
