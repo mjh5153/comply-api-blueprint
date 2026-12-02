@@ -2,6 +2,7 @@ package io.github.mjh5153.comply.runtime.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.api.client.json.webtoken.JsonWebToken;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.identity.IdentityPlatformVerifier;
 import io.github.mjh5153.comply.adapters.identity.testing.IdpTestTokens;
@@ -145,5 +146,21 @@ class TenantSignInIT {
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(response.getBody()).contains("tenant-in-body");
+    }
+
+    @Test
+    @Tag("SEC-04")
+    @Tag("DEC-IDP")
+    void SEC04_DECIDP_anAnonymousTokenForAMappedTenantIsUnauthorized() {
+        String idp = idpTenant();
+        mapped(idp);
+        JsonWebToken.Payload anonymous = IdpTestTokens.claims(PROJECT, idp, "anon-" + idp);
+        anonymous.set("firebase", Map.of("tenant", idp, "sign_in_provider", "anonymous"));
+
+        ResponseEntity<String> refused = call(HttpMethod.GET, TOKENS.sign(anonymous), null, String.class);
+        assertThat(refused.getStatusCode().value()).isEqualTo(401);
+        assertThat(refused.getHeaders().getFirst("WWW-Authenticate")).isEqualTo("Bearer");
+        // The same tenant with a password sign-in still works.
+        assertThat(call(HttpMethod.GET, token(idp), null, String.class).getStatusCode().value()).isEqualTo(200);
     }
 }

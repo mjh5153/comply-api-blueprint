@@ -146,7 +146,7 @@ class IdentityPlatformVerifierTest {
         assertThat(production.check(TOKENS.sign(claims().setIssuer("https://evil.example"))).reason())
                 .isEqualTo(Reason.ISSUER);
         assertThat(Arrays.stream(Reason.values()).map(Reason::code)).containsExactly("missing", "malformed",
-                "signature", "issuer", "audience", "expired", "subject", "tenant", "unconfigured");
+                "signature", "issuer", "audience", "expired", "subject", "tenant", "anonymous", "unconfigured");
     }
 
     @Test
@@ -162,5 +162,32 @@ class IdentityPlatformVerifierTest {
 
         assertThat(justBefore.check(token).isAccepted()).isTrue();
         assertThat(atExpiry.check(token).reason()).isEqualTo(Reason.EXPIRED);
+    }
+
+    @Test
+    @Tag("SEC-04")
+    @Tag("DEC-IDP")
+    void SEC04_DECIDP_anAnonymousSignInIsRefused() {
+        JsonWebToken.Payload anonymous = IdpTestTokens.claims(PROJECT, "tenant-a1b2", "user-1");
+        anonymous.set("firebase", Map.of("tenant", "tenant-a1b2", "sign_in_provider", "anonymous"));
+
+        IdentityPlatformVerifier.Outcome outcome = verifier.check(TOKENS.sign(anonymous));
+        assertThat(outcome.isAccepted()).isFalse();
+        assertThat(outcome.reason()).isEqualTo(Reason.ANONYMOUS);
+        assertThat(verifier.verify(TOKENS.sign(anonymous))).isEmpty();
+
+        // Any other provider, or none, is unchanged.
+        Map<String, Map<String, Object>> accepted = new LinkedHashMap<>();
+        accepted.put("password", Map.of("tenant", "tenant-a1b2", "sign_in_provider", "password"));
+        accepted.put("custom", Map.of("tenant", "tenant-a1b2", "sign_in_provider", "custom"));
+        accepted.put("no provider", Map.of("tenant", "tenant-a1b2"));
+        accepted.put("provider not a string", Map.of("tenant", "tenant-a1b2", "sign_in_provider", 7));
+        for (Map.Entry<String, Map<String, Object>> c : accepted.entrySet()) {
+            JsonWebToken.Payload payload = IdpTestTokens.claims(PROJECT, "tenant-a1b2", "user-1");
+            payload.set("firebase", c.getValue());
+            IdentityPlatformVerifier.Outcome result = verifier.check(TOKENS.sign(payload));
+            assertThat(result.isAccepted()).as(c.getKey()).isTrue();
+            assertThat(result.identity().idpTenant()).as(c.getKey()).isEqualTo("tenant-a1b2");
+        }
     }
 }

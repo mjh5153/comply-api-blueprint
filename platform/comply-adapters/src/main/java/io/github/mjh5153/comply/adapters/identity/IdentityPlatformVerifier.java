@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Verifies an Identity Platform ID token for one GCP project: RS256 signature, issuer
  * https://securetoken.google.com/<projectId>, audience exactly the project ID, a present and unexpired exp (no skew),
- * a non-blank sub and a non-blank firebase.tenant. Every other input fails closed. A refusal is logged as
+ * a non-blank sub and a non-blank firebase.tenant, and a firebase.sign_in_provider other than anonymous. Every other input fails closed. A refusal is logged as
  * tenant_token_refused with a reason code only; the token and its claims are never logged (SEC-01, SEC-04, INV-07).
  */
 @Implements({"SEC-01", "SEC-04", "INV-07", "DEC-IDP"})
@@ -37,7 +37,7 @@ public final class IdentityPlatformVerifier {
 
     /** Why a token was refused. The log value is {@link #code()}. */
     public enum Reason {
-        MISSING, MALFORMED, SIGNATURE, ISSUER, AUDIENCE, EXPIRED, SUBJECT, TENANT, UNCONFIGURED;
+        MISSING, MALFORMED, SIGNATURE, ISSUER, AUDIENCE, EXPIRED, SUBJECT, TENANT, ANONYMOUS, UNCONFIGURED;
 
         public String code() {
             return name().toLowerCase(Locale.ROOT);
@@ -159,9 +159,14 @@ public final class IdentityPlatformVerifier {
             return refused(Reason.SUBJECT);
         }
         Object firebase = claims.get("firebase");
-        Object tenant = firebase instanceof Map<?, ?> fields ? fields.get("tenant") : null;
+        Map<?, ?> fields = firebase instanceof Map<?, ?> map ? map : Map.of();
+        Object tenant = fields.get("tenant");
         if (!(tenant instanceof String idpTenant) || idpTenant.isBlank()) {
             return refused(Reason.TENANT);
+        }
+        // An anonymous sign-in proves no identity: refuse it even in a mapped tenant (spec 4.1).
+        if ("anonymous".equals(fields.get("sign_in_provider"))) {
+            return refused(Reason.ANONYMOUS);
         }
         return new Outcome(new Identity(idpTenant, subject, roles(claims.get("roles"))), null);
     }
