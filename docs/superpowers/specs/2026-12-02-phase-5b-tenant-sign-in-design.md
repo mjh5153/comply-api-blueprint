@@ -1,7 +1,8 @@
 # Phase 5b prerequisite — Tenant Sign-in (Identity Platform): Design Specification
 
 - Date: 2026-12-02
-- Status: Draft for Gate A. The human approved the design in conversation on 2026-12-02 ("Yes looks right").
+- Status: Approved at Gate A (human, 2026-12-02, "Approve gate A", on 37565ec). The human approved the design in
+  conversation on 2026-12-02 ("Yes looks right").
 - Governing documents:
   - `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md` (the umbrella spec: §10.1, TB1 and
     DEC-IDP);
