@@ -265,7 +265,7 @@ classes:
     scope: TENANT
     sensitivity: internal
     timeSemantics: current state only
-    lineage: created by tenant onboarding; tenant_id maps from the Identity Platform tenant claim (mapping owned by the Phase 2 identity adapter)
+    lineage: created by tenant onboarding; tenant_id maps from the Identity Platform tenant claim (the mapping lives in comply.idp_tenant)
     # No DispositionPolicyId fits a tenant directory row exactly; POL-TENANT-RESULT is the closest tenant-owned
     # policy and is provisional until the owner supplies a tenant-record disposition policy.
     dispositionPolicyId: POL-TENANT-RESULT
@@ -284,7 +284,7 @@ classes:
     sensitivity: internal
     timeSemantics: current state only
     lineage: written by the operator as the migrator (docs/runbooks/operations.md); maps the verified token's firebase.tenant to comply.tenant
-    # Provisional, as for the tenant class: the row goes when its tenant goes.
+    # Provisional, as for the tenant class: the operator deletes the mapping by hand once tenant deletion completes (docs/runbooks/operations.md).
     dispositionPolicyId: POL-TENANT-RESULT
     columns:
       idp_tenant_id: {purpose: Identity Platform tenant from the verified token (lookup key), missing: reject, unknown: reject, notApplicable: reject, stale: re-read per request}

@@ -210,17 +210,21 @@ Otherwise the call gets 401, and the API logs `tenant_token_refused` with a `rea
 
 **Provisional:** the Identity Platform steps below follow Google's documentation. The P5b dev deployment confirms them.
 
-1. **Create the Identity Platform tenant** (once per tenant). In the console, go to Identity Platform → Tenants → Add tenant. Or use the REST API: `POST https://identitytoolkit.googleapis.com/v2/projects/<project>/tenants` with `{"displayName": "<name>", "allowPasswordSignup": true}`. The response `name` ends in `/tenants/<idp-tenant-id>`.
-2. **Check that the Comply tenant exists.** It must already have a row in `comply.tenant`.
-3. **Add the mapping** as the migrator login (the table owner; the API can only read it):
+1. **Enable multi-tenancy** (once per project). Tenants can be created only after this. In the console, go to Identity Platform → Settings → Tenants (enable Identity Platform once first if the console asks). Or use the REST API: `PATCH https://identitytoolkit.googleapis.com/admin/v2/projects/<project>/config?updateMask=multiTenant.allowTenants` with `{"multiTenant": {"allowTenants": true}}`. Provisional: confirm the field name on dev.
+2. **Disable client-side sign-up** (once per project), before any tenant is mapped. By default anyone with the public web API key and a tenant ID can call `accounts:signUp` and get a valid token for that tenant, with an unverified email. Any user who can obtain a token in a mapped IdP tenant is a member of that Comply tenant, so only the operator may create users. In the console, turn off "Enable create (sign-up)" under Settings → User actions. Or use the REST API: `PATCH https://identitytoolkit.googleapis.com/admin/v2/projects/<project>/config?updateMask=client.permissions.disabledUserSignup` with `{"client": {"permissions": {"disabledUserSignup": true}}}`. Provisional: confirm the field name on dev. Keep anonymous sign-in off for each tenant (`enableAnonymousUser` false, the default). Users are then created only admin-side, by the operator, with the tenant ID.
+3. **Create the Identity Platform tenant** (once per tenant). In the console, go to Identity Platform → Tenants → Add tenant. Or use the REST API: `POST https://identitytoolkit.googleapis.com/v2/projects/<project>/tenants` with `{"displayName": "<name>", "allowPasswordSignup": true, "enableAnonymousUser": false}`. The response `name` ends in `/tenants/<idp-tenant-id>`.
+4. **Check that the Comply tenant exists.** It must already have a row in `comply.tenant` and be ACTIVE.
+5. **Add the mapping** as the migrator login (the table owner; the API can only read it):
    ```sql
    INSERT INTO comply.idp_tenant (idp_tenant_id, comply_tenant_id) VALUES ('<idp-tenant-id>', '<comply-tenant-uuid>');
    ```
    One IdP tenant maps to one Comply tenant, and the reverse.
-4. **Give a user roles** (optional). Set the user's custom attributes to `{"roles": ["SCAN_OPERATOR"]}` (REST: `POST https://identitytoolkit.googleapis.com/v1/projects/<project>/accounts:update` with `localId`, `tenantId` and `customAttributes`). Only these names count: `CATALOG_REVIEWER`, `CATALOG_PUBLISHER`, `SCAN_OPERATOR`, `OUTBOX_RELAY`, `DATA_DISPOSER`, `DERIVED_STATE_CHECK`. Others are dropped. The operator roles also need the operator tenant.
-5. **Check it.** Call `GET /v1/me` with the user's ID token. Expect 200 with the Comply tenant ID.
+6. **Give a user roles** (optional). Set the user's custom attributes to `{"roles": ["SCAN_OPERATOR"]}` (REST: `POST https://identitytoolkit.googleapis.com/v1/projects/<project>/accounts:update` with `localId`, `tenantId` and `customAttributes`). Only these names count: `CATALOG_REVIEWER`, `CATALOG_PUBLISHER`, `SCAN_OPERATOR`, `OUTBOX_RELAY`, `DATA_DISPOSER`, `DERIVED_STATE_CHECK`. Others are dropped. The operator roles also need the operator tenant.
+7. **Check it.** Call `GET /v1/me` with the user's ID token. Expect 200 with the Comply tenant ID. If the Comply tenant is not ACTIVE, it answers 403 "Tenant is not active".
 
-**To remove a mapping**, run `DELETE FROM comply.idp_tenant WHERE idp_tenant_id = '<idp-tenant-id>';` as the migrator. The mapping is not cached, so that tenant's tokens get 401 from the next request.
+**If sign-in fails.** `idp_tenant_lookup_failed` followed by `tenant_token_refused` with reason `unmapped` means the database lookup failed, not that the mapping is missing. A burst of reason `signature` may be a key-fetch outage. Public keys are cached for one hour, and an unknown key ID is not re-fetched until the cache entry expires (provisional: watch this on dev).
+
+**To remove a mapping**, run `DELETE FROM comply.idp_tenant WHERE idp_tenant_id = '<idp-tenant-id>';` as the migrator. The mapping is not cached, so that tenant's tokens get 401 from the next request. After a tenant's deletion completes, delete its `idp_tenant` row as the migrator the same way.
 
 Never paste a password, an ID token or an API key into a ticket, a log or a commit. Use placeholders.
 
