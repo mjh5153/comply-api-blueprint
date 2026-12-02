@@ -983,7 +983,7 @@ variable "operator_tenant_id" {
 (d) Replace the three comment lines above `module "api"` (lines 157–159) with:
 
 ```hcl
-# Ingress and invoker IAM (P5b, D2): the API uses INGRESS_TRAFFIC_ALL and invoker_iam_disabled = true, because tenant
+# Ingress and invoker IAM (P5b, D2): the API uses INGRESS_TRAFFIC_ALL and turns Cloud Run's invoker check off, because tenant
 # users hold Identity Platform ID tokens, which Cloud Run's invoker check cannot accept. The API authenticates every
 # caller itself (BearerAuthenticationFilter): tenants by Identity Platform, the scheduler by its OIDC audience and
 # email. No role is bound to allUsers or allAuthenticatedUsers. The worker keeps its invoker check.
