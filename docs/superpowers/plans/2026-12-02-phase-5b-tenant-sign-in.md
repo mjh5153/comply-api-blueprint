@@ -24,7 +24,7 @@
 - Umbrella spec: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`. It governs (§10.1, TB1, DEC-IDP).
 - The Gate B decisions below amend the tenant sign-in spec once approved.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-12-02, "Approved", on d8ed783), with D1–D3 as written.
 
 ## Decisions for Gate B
 
