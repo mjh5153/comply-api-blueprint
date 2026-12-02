@@ -14,7 +14,10 @@ import java.io.IOException;
 import java.util.Optional;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Binds TenantContext from the validated identity for the duration of the request (SEC-01, SEC-04, INV-07). On the three scheduler routes a verified scheduler token is tried before the tenant authenticator (TB6). */
+/**
+ * Binds TenantContext from the validated identity for the duration of the request (SEC-01, SEC-04, INV-07). On the
+ * three scheduler routes a verified scheduler token is tried before the tenant authenticator (TB6).
+ */
 @Implements({"SEC-01", "SEC-04", "INV-07", "SCAN-23"})
 public final class BearerAuthenticationFilter extends OncePerRequestFilter {
     public static final String TENANT_ATTRIBUTE = "comply.tenant_id";
