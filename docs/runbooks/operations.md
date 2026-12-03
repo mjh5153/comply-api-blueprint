@@ -323,8 +323,8 @@ deploying human.
 12. **Mappings and catalog.** Run step 8 again with `<uuid>:<idp-tenant-id>` entries for every test tenant, check
     `GET /v1/me` with `ops/p5b/e2e.py` or `token_shape.py`, then find the draft (as in `review-publish.md`) and run
     `python3 -I ops/p5b/operator_checks.py <config> publish <draftId>`.
-13. **Checks.** First resume all four scheduler jobs:
-    - `gcloud scheduler jobs resume comply-ingestion-schedule --location=$REGION --project=$PROJECT`
+13. **Checks.** First resume the three API scheduler jobs. `comply-ingestion-schedule` stays paused until the human
+    decides otherwise after PROC-08, because P5b allows exactly one live ingestion run.
     - `gcloud scheduler jobs resume comply-outbox-drain --location=$REGION --project=$PROJECT`
     - `gcloud scheduler jobs resume comply-disposition-run --location=$REGION --project=$PROJECT`
     - `gcloud scheduler jobs resume comply-derived-state-check --location=$REGION --project=$PROJECT`
@@ -351,7 +351,7 @@ clone is ready, run the job again with `--args=counts` and
 execution name that `gcloud run jobs execute` prints and save that execution's output, one file per run:
 `gcloud logging read 'resource.type="cloud_run_job" AND labels."run.googleapis.com/execution_name"="<execution>"' --project=$PROJECT --order=asc --format='value(textPayload)' > <scratchpad>/counts-<before|after>.txt`
 Then run `restore_compare.py` on the two files. Ask before `gcloud sql instances delete comply-pg-p5b-clone`. Resume
-the four scheduler jobs (as in step 13).
+the three API scheduler jobs only (as in step 13); `comply-ingestion-schedule` stays paused.
 
 **Dead-letter replay (DATA-43).** With a yes, remove the worker invoker binding for the push identity
 (`gcloud run services remove-iam-policy-binding comply-scan-worker --member=serviceAccount:comply-scan@$PROJECT.iam.gserviceaccount.com --role=roles/run.invoker --region=$REGION`),

@@ -60,7 +60,7 @@ One row per spec §5 check: command, time (UTC), raw result file, numbers or sta
 
 - **Final review, decided:** the final review's nine fixes were approved by the human on 2026-12-02 ("Approve all nine"):
   1. Runbook step 2 no longer creates the bootstrap job; new step 3b creates it after the secrets have versions.
-  2. Runbook step 6 runs clear of the ingestion schedule and pauses all four scheduler jobs; step 10 only runs ingestion; step 13 resumes them first.
+  2. Runbook step 6 runs clear of the ingestion schedule and pauses all four scheduler jobs; step 10 only runs ingestion; step 13 resumes the three API jobs first; the ingestion schedule stays paused after step 13.
   3. Runbook step 3 sets the `postgres` password through the Cloud SQL Admin API, with the instance named `comply-pg`.
   4. Runbook step 6 states the failure path: logins missing until step 7, Flyway V11 confirmed, plan rerun, a replacement needs its own yes.
   5. Runbook step 13 grants and then removes the token creator role for the wrong-audience check.
