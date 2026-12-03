@@ -47,7 +47,8 @@
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
-            <scope>test</scope>
+            <!-- runtime, not test: application.yaml is read at startup, and a test scope here drops it from the image. -->
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>

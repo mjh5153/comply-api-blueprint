@@ -34,4 +34,22 @@ class ReactorStructureTest {
         }
         assertThat(modules).containsExactlyElementsOf(APPROVED_MODULES);
     }
+
+    /**
+     * A deployable reads application.yaml at startup, so snakeyaml must reach its packaged image. A direct test-scoped
+     * declaration overrides the starter's compile scope and drops it from the image (found on the P5b dev deploy).
+     */
+    @Test
+    @Tag("ARCH-03")
+    @Tag("GCP-09")
+    void ARCH03_GCP09_deployablesThatReadYamlConfigKeepSnakeyamlOutOfTestScope() throws Exception {
+        Pattern testScopedSnakeyaml = Pattern.compile(
+                "<artifactId>snakeyaml</artifactId>\\s*(?:<version>[^<]*</version>\\s*)?<scope>test</scope>");
+        for (String module : List.of("comply-api", "comply-ingestion", "comply-scan-worker")) {
+            var moduleRoot = RepoPaths.platformRoot().resolve(module);
+            assertThat(moduleRoot.resolve("src/main/resources/application.yaml")).as(module).exists();
+            String pom = Files.readString(moduleRoot.resolve("pom.xml"));
+            assertThat(testScopedSnakeyaml.matcher(pom).find()).as(module + " declares snakeyaml test-scoped").isFalse();
+        }
+    }
 }
