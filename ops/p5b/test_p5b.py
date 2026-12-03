@@ -11,6 +11,7 @@ import urllib.request
 import common
 import load
 import restore_compare
+import token_shape
 
 
 def fake_token(header, payload):
@@ -107,6 +108,15 @@ class P5bTest(unittest.TestCase):
         self.assertNotIn("example.invalid", json.dumps(entry))
         ok = load.scan_entry("load-04", lambda: {"status": "COMPLETED", "accepted": 202})
         self.assertEqual(ok, {"status": "COMPLETED", "accepted": 202, "user": "load-04"})
+
+    def test_token_shape_fails_unless_v1_me_returns_200(self):
+        shape = {"firebase": ["sign_in_provider", "tenant"], "claims": ["roles"],
+                 "rolesIsStringArray": True, "kidInX509Map": True, "meStatus": 200}
+        self.assertTrue(token_shape.shape_passes(shape))
+        for status in (0, 401, 403, 500, None):
+            shape["meStatus"] = status
+            self.assertFalse(token_shape.shape_passes(shape), status)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,6 +68,7 @@ One row per spec §5 check: command, time (UTC), raw result file, numbers or sta
   7. Runbook step 3 gives the command that shows the Cloud SQL database flags.
   8. `ops/p5b/README.md` documents the config file's shape with placeholders.
   9. The P5b scripts keep evidence: `http()` returns status 0 on a network error, a failing load worker records a not-completed entry, and the restore comparison requires `0 <= rpoSeconds <= 300`; the operations dashboard Terraform is formatted.
+- **Re-review minor, decided:** the human approved one more fix on 2026-12-02 ("fix 1, then deploy"): `token_shape.py` passes only when `GET /v1/me` returns 200 (test `test_token_shape_fails_unless_v1_me_returns_200`). The other minor (a sign-in failure before `load.py` starts writes no result file) was left: the operator sees that failure directly.
 - **Residual risk:** `roles/run.developer` includes `run.jobs.runWithOverrides`, so its holders could redirect the bootstrap job's `COMPLY_DB_HOST` or `PGSSLMODE`. The deploy service account is not used in Task 8, and the runbook forbids overrides other than the listed ones.
 - **Cloud SQL:** confirm on dev that `postgres` can grant CREATEROLE.
 
