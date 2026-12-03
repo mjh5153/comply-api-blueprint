@@ -207,4 +207,34 @@ class DatabaseBootstrapIT {
         assertThat(counts.getStdout().lines().filter(l -> !l.isBlank()))
                 .allMatch(l -> l.matches("(count|checksum|latest)\\|[^|]+\\|[a-z_]+\\|.*"));
     }
+
+    /** The review-publish runbook needs a draft id; the database has only a private address (P5b dev). */
+    @Test
+    @Order(3)
+    @Tag("GCP-10")
+    void GCP10_theDraftsStepListsOpenDraftsReadOnlyWithTheirSource() throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+        UUID run = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        admin.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count, processed_at)
+                values (:run, 'nist-sp-800-53-r5-oscal', 'catalog', :hash, 'oscal-catalog-json', 1, 'canonical/1',
+                    :hash, 'SUCCEEDED', null, 1, now())""")
+                .param("run", run).param("hash", "sha256:" + "ab".repeat(32)).update();
+        admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", run).update();
+        long drafts = admin.sql("select count(*) from comply.catalog_draft").query(Long.class).single();
+
+        Container.ExecResult result = run("drafts", Map.of());
+
+        assertThat(result.getExitCode()).isZero();
+        List<String> lines = result.getStdout().lines().filter(l -> !l.isBlank()).toList();
+        assertThat(lines).anyMatch(l -> l.startsWith("draft|" + draft + "|DRAFT_PARSED|nist-sp-800-53-r5-oscal|catalog|"));
+        assertThat(lines).allMatch(l -> l.matches("draft\\|[0-9a-f-]{36}\\|[A-Z_]+\\|[a-z0-9-]+\\|[a-z0-9-]+\\|\\S+"));
+        assertThat(result.getStdout() + result.getStderr()).doesNotContainIgnoringCase("password");
+        assertThat(admin.sql("select count(*) from comply.catalog_draft").query(Long.class).single())
+                .as("read-only").isEqualTo(drafts);
+    }
 }

@@ -5,6 +5,7 @@
 #   pre-v1   as postgres:        comply_migrator LOGIN CREATEROLE, its password, CREATE on the database
 #   post-v1  as comply_migrator: the six runtime logins, their passwords and group roles (after Flyway V1)
 #   tenants  as comply_migrator: ACTIVE comply.tenant rows and comply.idp_tenant mappings from COMPLY_BOOTSTRAP_TENANTS
+#   drafts   as comply_migrator, read-only: open catalog drafts with their source (review-publish runbook)
 #   counts   as comply_migrator, read-only: row counts, checksums and latest scan time (DATA-43 restore drill)
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
 # this script, its arguments or its output. Every step can be rerun.
@@ -132,6 +133,17 @@ SQL
       echo "tenant|$tid|ok"
     done
     ;;
+  drafts)
+    require COMPLY_MIGRATOR_PASSWORD
+    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD <<'SQL'
+SET default_transaction_read_only = on;
+SELECT 'draft|' || d.draft_id || '|' || d.state || '|' || r.source_id || '|' || r.request_key || '|'
+       || to_char(d.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+  FROM comply.catalog_draft d JOIN comply.normalization_run r ON r.run_id = d.run_id
+ WHERE d.state IN ('DRAFT_PARSED', 'VALIDATED', 'HUMAN_APPROVED')
+ ORDER BY d.created_at;
+SQL
+    ;;
   counts)
     require COMPLY_MIGRATOR_PASSWORD
     entries="$(tenant_entries)"
@@ -170,7 +182,7 @@ SQL
     done
     ;;
   *)
-    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants or counts)" >&2
+    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts or counts)" >&2
     exit 2
     ;;
 esac

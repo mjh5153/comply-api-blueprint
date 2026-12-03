@@ -33,6 +33,11 @@ select draft_id, state, created_at from comply.catalog_draft
 where state in ('DRAFT_PARSED', 'VALIDATED', 'HUMAN_APPROVED') order by created_at;
 ```
 
+On GCP, where the database has only a private address, the bootstrap job runs the same read-only query and
+adds each draft's source:
+`gcloud run jobs execute comply-db-bootstrap --region=<region> --project=<project> --args=drafts --wait`.
+Its log lines read `draft|<draftId>|<state>|<sourceId>|<requestKey>|<createdAt>`.
+
 1. Reviewer validates. The checks are: the run succeeded, every unit matches its canonical schema,
    every unit has a locator, no two units share a citation, and the draft does not repeat content the
    current catalog already holds.
