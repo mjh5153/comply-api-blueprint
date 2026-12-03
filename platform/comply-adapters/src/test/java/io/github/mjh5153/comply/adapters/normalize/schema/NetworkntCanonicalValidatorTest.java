@@ -4,22 +4,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.normalization.domain.BuildContext;
+import io.github.mjh5153.comply.normalization.domain.NistRecordBuilder;
 import io.github.mjh5153.comply.normalization.domain.NormalizationException;
 import io.github.mjh5153.comply.normalization.domain.NormalizationFailure;
 import io.github.mjh5153.comply.normalization.domain.NormalizedDocument;
 import io.github.mjh5153.comply.normalization.domain.NormalizedUnit;
+import io.github.mjh5153.comply.normalization.domain.ParsedSource;
 import io.github.mjh5153.comply.normalization.domain.ParserId;
 import io.github.mjh5153.comply.normalization.domain.UnitKind;
 import io.github.mjh5153.comply.shared.domain.SourceEffectiveTime;
+import io.github.mjh5153.comply.shared.domain.SourceId;
 import io.github.mjh5153.comply.shared.domain.SourcePublishedTime;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"FR-05"})
+@Implements({"FR-05", "NORM-05"})
 class NetworkntCanonicalValidatorTest {
     private static final NetworkntCanonicalValidator VALIDATOR = new NetworkntCanonicalValidator();
     private static final SourceEffectiveTime AS_OF = SourceEffectiveTime.known(Instant.parse("2026-11-19T00:00:00Z"));
@@ -68,6 +73,27 @@ class NetworkntCanonicalValidatorTest {
         assertThatCode(() -> VALIDATOR.validate(ParserId.OSCAL_CATALOG_JSON, nist())).doesNotThrowAnyException();
         assertThatCode(() -> VALIDATOR.validate(ParserId.ECFR_FULL_XML, hipaa(NormalizedDocument.ECFR_EDITION_NOTE)))
                 .doesNotThrowAnyException();
+    }
+
+    /** The published catalog's PM family carries an overview part; P5b dev ingestion failed UNIT_INVALID on it. */
+    @Test
+    @Tag("FR-05")
+    @Tag("NORM-05")
+    void FR05_NORM05_theNistBuildersUnitsForAGroupWithAnOverviewPartPass() throws Exception {
+        Map<String, Object> group = new LinkedHashMap<>();
+        group.put("id", "pm");
+        group.put("class", "family");
+        group.put("title", "Program Management");
+        group.put("parts", List.of(Map.of("id", "pm_ovw", "name", "overview", "title", "Program Management Controls",
+                "prose", "Program management controls are implemented at the organization level.")));
+        group.put("controls", List.of(Map.of("id", "pm-1", "class", "SP800-53", "title",
+                "Information Security Program Plan")));
+        NormalizedDocument document = new NistRecordBuilder().build(new ParsedSource.JsonDocument(Map.of("catalog",
+                Map.of("uuid", "b0c7a8d6-0000-4000-8000-000000000002", "metadata", Map.of(), "groups",
+                        List.of(group)))), new BuildContext(SourceId.of("nist-sp-800-53-r5-oscal"), "catalog",
+                SourcePublishedTime.unknown("a direct fetch states no time")));
+
+        assertThat(failure(ParserId.OSCAL_CATALOG_JSON, document)).isNull();
     }
 
     @Test

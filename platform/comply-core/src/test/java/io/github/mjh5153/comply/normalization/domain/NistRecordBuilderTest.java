@@ -105,6 +105,35 @@ class NistRecordBuilderTest {
         assertThat(document.editionNote()).isNull();
     }
 
+    /** The published catalog's PM family carries an overview part (pm_ovw); found by the P5b dev ingestion. */
+    @Test
+    @Tag("NORM-05")
+    @Tag("NORM-06")
+    void NORM05_NORM06_aGroupsPartsBecomeChildPartUnitsAndLeaveTheGroupBody() throws Exception {
+        Map<String, Object> pm1 = map("id", "pm-1", "class", "SP800-53", "title", "Information Security Program Plan");
+        Map<String, Object> group = map("id", "pm", "class", "family", "title", "Program Management",
+                "parts", List.of(map("id", "pm_ovw", "name", "overview", "title", "Program Management Controls",
+                        "prose", "Program management controls are implemented at the organization level.")),
+                "controls", List.of(pm1));
+        NormalizedDocument document = new NistRecordBuilder().build(new ParsedSource.JsonDocument(map("catalog",
+                map("uuid", "b0c7a8d6-0000-4000-8000-000000000002", "metadata", map(), "groups", List.of(group)))),
+                CONTEXT);
+
+        assertThat(document.units()).extracting(NormalizedUnit::locator).containsExactly("nist:catalog",
+                "nist:group/pm", "nist:group/pm/pm_ovw", "nist:pm-1");
+        assertThat(document.units()).extracting(NormalizedUnit::parentLocator).containsExactly(null, "nist:catalog",
+                "nist:group/pm", "nist:group/pm");
+        assertThat(document.units()).extracting(NormalizedUnit::kind).containsExactly(UnitKind.PART, UnitKind.PART,
+                UnitKind.PART, UnitKind.CONTROL);
+        assertThat(document.units()).extracting(NormalizedUnit::ordinal).containsExactly(1, 1, 1, 2);
+        assertThat(unit(document, "nist:group/pm").body()).containsEntry("name", "group")
+                .containsEntry("title", "Program Management").doesNotContainKeys("parts", "controls", "groups");
+        assertThat(unit(document, "nist:group/pm/pm_ovw").body()).containsEntry("name", "overview")
+                .containsEntry("prose", "Program management controls are implemented at the organization level.")
+                .doesNotContainKey("parts");
+        assertThat(unit(document, "nist:pm-1").body()).containsEntry("group", "pm");
+    }
+
     @Test
     @Tag("ARCH-10")
     @Tag("FR-04")

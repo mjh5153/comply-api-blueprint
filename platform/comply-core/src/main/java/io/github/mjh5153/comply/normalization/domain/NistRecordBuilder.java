@@ -65,9 +65,14 @@ public final class NistRecordBuilder implements DocumentBuilder {
     private void group(UnitList units, Map<?, ?> group, String parent) throws NormalizationException {
         String id = string(group.get("id"));
         String locator = "nist:group/" + id;
-        Map<String, Object> body = without(group, Set.of("controls", "groups"));
+        Map<String, Object> body = without(group, Set.of("parts", "controls", "groups"));
         body.put("name", "group");
         units.add(locator, parent, UnitKind.PART, body);
+        // A group's parts (the PM family's overview) are child units, as a control's are: a PART body holds no parts.
+        Map<String, Integer> unnamed = new HashMap<>();
+        for (Object part : list(group.get("parts"))) {
+            part(units, map(part), locator, locator, unnamed);
+        }
         for (Object nested : list(group.get("groups"))) {
             group(units, map(nested), locator);
         }
