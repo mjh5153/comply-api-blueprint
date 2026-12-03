@@ -22,7 +22,9 @@ def load_config(path):
 
 
 def http(method, url, body=None, headers=None, timeout=60):
-    """Returns (status, parsed JSON or None, elapsed seconds). Never raises for an HTTP status."""
+    """Returns (status, parsed JSON or None, elapsed seconds). Never raises for an HTTP status or a network error:
+    a refused connection, an unreachable host or a timeout returns status 0 and no body, and only the exception's
+    class name is written to stderr (never its text, which could carry the URL and so a key)."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, method=method)
     for k, v in (headers or {}).items():
@@ -37,6 +39,10 @@ def http(method, url, body=None, headers=None, timeout=60):
     except urllib.error.HTTPError as e:
         raw = e.read()
         status = e.code
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+        print("network error:", type(e).__name__, file=sys.stderr)
+        raw = b""
+        status = 0
     elapsed = time.monotonic() - start
     try:
         parsed = json.loads(raw) if raw else None

@@ -33,6 +33,16 @@ def seconds(start, end):
     return (parse(end) - parse(start)).total_seconds()
 
 
+def scan_entry(user, run):
+    """One result entry. A raised exception becomes a not-completed entry with only its class name."""
+    try:
+        entry = run()
+    except Exception as e:  # noqa: BLE001 - every failure must still leave an entry
+        entry = {"accepted": None, "status": "WORKER_ERROR", "error": type(e).__name__}
+    entry["user"] = user
+    return entry
+
+
 def main():
     cfg = common.load_config(sys.argv[1])
     users = ["load-%02d" % (i + 1) for i in range(TENANTS)]
@@ -40,13 +50,16 @@ def main():
     setups = {u: common.scan_setup(cfg, tokens[u]) for u in users}
     plan = tenant_plan(TENANTS, SCANS)
     results = [None] * SCANS
-    barrier = threading.Barrier(SCANS)
+    barrier = threading.Barrier(SCANS, timeout=120)
 
     def worker(i):
         u = users[plan[i]]
-        barrier.wait()
-        results[i] = e2e.run_scan(cfg, tokens[u], setups[u][0], setups[u][1], False)
-        results[i]["user"] = u
+
+        def run():
+            barrier.wait()
+            return e2e.run_scan(cfg, tokens[u], setups[u][0], setups[u][1], False)
+
+        results[i] = scan_entry(u, run)
 
     threads = [threading.Thread(target=worker, args=(i,)) for i in range(SCANS)]
     for t in threads:

@@ -29,6 +29,11 @@ def compare(source, clone, target):
     return {"rows": len(keys), "equal": not differences, "differences": differences, "rpoSeconds": rpo}
 
 
+def passes(report):
+    rpo = report["rpoSeconds"]
+    return bool(report["equal"]) and rpo is not None and 0 <= rpo <= 300
+
+
 def main():
     cfg = common.load_config(sys.argv[1])
     with open(sys.argv[2], encoding="utf-8") as f:
@@ -36,7 +41,7 @@ def main():
     with open(sys.argv[3], encoding="utf-8") as f:
         clone = parse(f.read())
     report = compare(source, clone, sys.argv[4])
-    report["pass"] = report["equal"] and report["rpoSeconds"] is not None and report["rpoSeconds"] <= 300
+    report["pass"] = passes(report)
     print("rows=%d equal=%s rpoSeconds=%s pass=%s" % (report["rows"], report["equal"], report["rpoSeconds"],
                                                      report["pass"]))
     common.write_result(cfg, "restore-compare", report)

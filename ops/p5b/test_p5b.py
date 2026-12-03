@@ -2,9 +2,11 @@
 import base64
 import json
 import os
+import socket
 import stat
 import tempfile
 import unittest
+import urllib.request
 
 import common
 import load
@@ -63,6 +65,48 @@ class P5bTest(unittest.TestCase):
         self.assertTrue(same["equal"])
         self.assertEqual(same["rpoSeconds"], 30.0)
 
+
+    def test_http_returns_status_zero_when_the_host_is_unreachable(self):
+        # Loopback only: a port taken from a bound-then-closed socket refuses the connection. No proxy is used.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler({})))
+        try:
+            status, body, elapsed = common.http("GET", "http://127.0.0.1:%d/v1/me" % port, timeout=2)
+        finally:
+            urllib.request.install_opener(None)
+        self.assertEqual(status, 0)
+        self.assertIsNone(body)
+        self.assertGreaterEqual(elapsed, 0)
+
+    def test_restore_compare_fails_on_a_negative_or_large_rpo(self):
+        source = "count|t1|scan|3\nlatest|t1|scan|2026-12-03T10:00:00.000000Z\n"
+        rows = restore_compare.parse(source)
+        at_150 = restore_compare.compare(rows, rows, "2026-12-03T10:02:30Z")
+        self.assertEqual(at_150["rpoSeconds"], 150.0)
+        self.assertTrue(restore_compare.passes(at_150))
+        newer = restore_compare.compare(rows, rows, "2026-12-03T09:59:00Z")
+        self.assertEqual(newer["rpoSeconds"], -60.0)
+        self.assertFalse(restore_compare.passes(newer))
+        late = restore_compare.compare(rows, rows, "2026-12-03T10:05:01Z")
+        self.assertFalse(restore_compare.passes(late))
+        none = restore_compare.compare(restore_compare.parse("count|t1|scan|3\n"),
+                                       restore_compare.parse("count|t1|scan|3\n"), "2026-12-03T10:00:00Z")
+        self.assertIsNone(none["rpoSeconds"])
+        self.assertFalse(restore_compare.passes(none))
+
+    def test_a_failing_load_worker_records_a_not_completed_entry(self):
+        def boom():
+            raise RuntimeError("must not appear: https://example.invalid/?key=x")
+
+        entry = load.scan_entry("load-03", boom)
+        self.assertEqual(entry["user"], "load-03")
+        self.assertNotEqual(entry["status"], "COMPLETED")
+        self.assertEqual(entry["error"], "RuntimeError")
+        self.assertNotIn("example.invalid", json.dumps(entry))
+        ok = load.scan_entry("load-04", lambda: {"status": "COMPLETED", "accepted": 202})
+        self.assertEqual(ok, {"status": "COMPLETED", "accepted": 202, "user": "load-04"})
 
 if __name__ == "__main__":
     unittest.main()
