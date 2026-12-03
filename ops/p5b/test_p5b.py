@@ -117,6 +117,39 @@ class P5bTest(unittest.TestCase):
             shape["meStatus"] = status
             self.assertFalse(token_shape.shape_passes(shape), status)
 
+    def test_a_context_holds_no_facts_and_every_scope_is_distinct(self):
+        calls = []
+
+        def fake_api(cfg, method, path, token, body=None, headers=None):
+            calls.append((method, path, body))
+            if path == "/v1/operating-contexts":
+                return 201, {"contextVersionId": "ctx-1"}, {}
+            return 201, {"scopeVersionId": "scope-%d" % len(calls)}, {}
+
+        real = common.api
+        common.api = fake_api
+        try:
+            self.assertEqual(common.new_context({}, "t"), "ctx-1")
+            first = common.new_scope({}, "t", "ctx-1")
+            second = common.new_scope({}, "t", "ctx-1")
+        finally:
+            common.api = real
+        # The dev ruleset is empty, so the API refuses any fact (422 FACT_NOT_REQUIRED).
+        self.assertEqual(calls[0], ("POST", "/v1/operating-contexts", {"assertions": []}))
+        self.assertNotEqual(first, second)
+        bodies = [calls[1][2], calls[2][2]]
+        for method_path, body in zip([calls[1][:2], calls[2][:2]], bodies):
+            self.assertEqual(method_path, ("POST", "/v1/assessment-scopes"))
+            self.assertEqual(body["contextVersionId"], "ctx-1")
+            self.assertEqual(body["regulations"], {"include": ["hipaa"]})
+            self.assertEqual(len(body["items"]), 1)
+            item = body["items"][0]
+            self.assertEqual((item["kind"], item["included"]), ("SYSTEM", True))
+            self.assertRegex(item["ref"], r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$")
+            self.assertTrue(1 <= len(item["reason"]) <= 500)
+        # A completed scan with the same fingerprint deduplicates later requests, so each scope must differ.
+        self.assertNotEqual(bodies[0]["items"][0]["ref"], bodies[1]["items"][0]["ref"])
+
 
 if __name__ == "__main__":
     unittest.main()

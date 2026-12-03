@@ -47,8 +47,10 @@ def main():
     cfg = common.load_config(sys.argv[1])
     users = ["load-%02d" % (i + 1) for i in range(TENANTS)]
     tokens = {u: common.sign_in(cfg, u) for u in users}
-    setups = {u: common.scan_setup(cfg, tokens[u]) for u in users}
+    contexts = {u: common.new_context(cfg, tokens[u]) for u in users}
     plan = tenant_plan(TENANTS, SCANS)
+    # One scope per scan, made before the barrier: identical scans of one tenant would deduplicate to one scan.
+    scopes = [common.new_scope(cfg, tokens[users[plan[i]]], contexts[users[plan[i]]]) for i in range(SCANS)]
     results = [None] * SCANS
     barrier = threading.Barrier(SCANS, timeout=120)
 
@@ -57,7 +59,7 @@ def main():
 
         def run():
             barrier.wait()
-            return e2e.run_scan(cfg, tokens[u], setups[u][0], setups[u][1], False)
+            return e2e.run_scan(cfg, tokens[u], contexts[u], scopes[i], False)
 
         results[i] = scan_entry(u, run)
 

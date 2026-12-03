@@ -44,8 +44,8 @@ def main():
     runs = int(sys.argv[sys.argv.index("--runs") + 1]) if "--runs" in sys.argv else 1
     token = common.sign_in(cfg, user)
     _, me, _ = common.api(cfg, "GET", "/v1/me", token)
-    context, scope = common.scan_setup(cfg, token)
-    results = [run_scan(cfg, token, context, scope, explain) for _ in range(runs)]
+    context = common.new_context(cfg, token)
+    results = [run_scan(cfg, token, context, common.new_scope(cfg, token, context), explain) for _ in range(runs)]
     for r in results:
         print(r["scanId"] if "scanId" in r else "-", r["status"] if "status" in r else r["accepted"])
     summary = {"user": user, "runs": runs, "explain": explain, "meStatus": me is not None,

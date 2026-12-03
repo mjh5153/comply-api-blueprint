@@ -6,6 +6,7 @@ import os
 import stat
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 
@@ -99,23 +100,28 @@ def write_result(cfg, name, result):
     return path
 
 
-def scan_setup(cfg, token):
-    """Creates an operating context and an assessment scope (HIPAA, health plan). Returns their version IDs."""
-    observed = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+def new_context(cfg, token):
+    """Creates an operating context with no facts. Returns its version ID.
 
-    def assertion(fact, value):
-        return {"factId": fact, "factVersion": 1, "subject": "acme-corp", "value": value,
-                "source": "ORGANIZATION", "method": "DECLARED", "observedAt": observed,
-                "verification": "SELF_ATTESTED"}
-
-    status, body, _ = api(cfg, "POST", "/v1/operating-contexts", token, {"assertions": [
-        assertion("hipaa.covered_entity", {"state": "KNOWN", "value": True}),
-        assertion("hipaa.entity_type", {"state": "KNOWN", "value": "HEALTH_PLAN"})]})
+    The API accepts only facts a published rule or named use case needs, and the dev ruleset is empty (P5b spec
+    section 10), so any fact is refused with 422 FACT_NOT_REQUIRED.
+    """
+    status, body, _ = api(cfg, "POST", "/v1/operating-contexts", token, {"assertions": []})
     if status != 201 and status != 200:
         sys.exit("operating context: HTTP %d" % status)
-    context = body["contextVersionId"]
+    return body["contextVersionId"]
+
+
+def new_scope(cfg, token, context):
+    """Creates a HIPAA assessment scope with one system no other scope names. Returns its version ID.
+
+    A scan whose tenant, context, scope and pinned versions match an earlier scan that has not failed or been cancelled
+    is deduplicated to it, completed scans included. A distinct scope per scan makes every scan run.
+    """
+    item = {"kind": "SYSTEM", "ref": "p5b-run-" + uuid.uuid4().hex, "included": True,
+            "reason": "P5b check run: a distinct scope per scan, so no scan deduplicates to an earlier one"}
     status, body, _ = api(cfg, "POST", "/v1/assessment-scopes", token,
-                          {"contextVersionId": context, "regulations": {"include": ["hipaa"]}, "items": []})
+                          {"contextVersionId": context, "regulations": {"include": ["hipaa"]}, "items": [item]})
     if status != 201 and status != 200:
         sys.exit("assessment scope: HTTP %d" % status)
-    return context, body["scopeVersionId"]
+    return body["scopeVersionId"]
