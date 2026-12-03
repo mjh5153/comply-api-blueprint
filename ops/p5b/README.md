@@ -19,3 +19,27 @@ and no test runs them. Run each with `python3 -I`. The order, and when each runs
 | `uptime_report.py` | §5.6 uptime ratio |
 
 Offline tests: `python3 -I -m unittest discover -s ops/p5b -p 'test_*.py'`.
+
+## Config file
+
+Every script takes the path of one JSON config file. It lives only in the session scratchpad, is mode 0600 (the
+scripts refuse any group or other permission bit), and is never committed. Its shape, with placeholders only:
+
+```json
+{
+  "api": "https://<api host>",
+  "project": "<dev project id>",
+  "webApiKey": "<web api key>",
+  "results": "<scratchpad>/p5b-results",
+  "users": {
+    "operator-reviewer":  {"tenantId": "<idp tenant id>", "email": "<user>@example.com", "password": "<pw>"},
+    "operator-publisher": {"tenantId": "<idp tenant id>", "email": "<user>@example.com", "password": "<pw>"},
+    "load-01":            {"tenantId": "<idp tenant id>", "email": "<user>@example.com", "password": "<pw>"},
+    "...": "one entry each for load-02 to load-12",
+    "load-13":            {"tenantId": "<idp tenant id>", "email": "<user>@example.com", "password": "<pw>"}
+  }
+}
+```
+
+`tenantId` is the Identity Platform tenant ID (`p5b-operator`'s for both operator users, `p5b-load-NN`'s for
+`load-NN`). Create the file with `umask 077` or `chmod 600` it before the first value goes in.

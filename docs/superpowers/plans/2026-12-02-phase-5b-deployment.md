@@ -1950,6 +1950,8 @@ Then stop. Task 8 starts only when the human says to deploy.
 
 ### Task 8: Deploy to dev and run the checks (with the human)
 
+The final review's fixes (approved by the human on 2026-12-02, "Approve all nine") changed the runbook's steps 2/3b, 3, 6, 10, 13 and the restore drill; `docs/runbooks/operations.md` as amended governs where it differs from the steps below.
+
 Not dispatched to a subagent. The controller runs it with the human, step by step, following the runbook's "First deployment" section and spec §5–§7.
 
 - [ ] Run each of steps 1–13. For every `terraform apply`: show the plan summary (adds, changes, destroys), wait for the human's approval, then apply that saved plan. Ask separately before any destroy or deletion.

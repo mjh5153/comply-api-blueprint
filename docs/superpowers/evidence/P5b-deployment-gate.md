@@ -18,7 +18,7 @@
 
 ## 2. PROC-04: changed assertions
 
-Line numbers are as they stand at HEAD (2e9c147).
+Line numbers are as they stand as of 2e9c147.
 
 | Test | Line | Before | After | Why |
 |---|---|---|---|---|
@@ -58,8 +58,17 @@ One row per spec §5 check: command, time (UTC), raw result file, numbers or sta
 
 ## 6. Gaps and open items
 
-- **Runbook ordering, awaiting the human's decision before Task 8:** the bootstrap job is created before its secrets have versions.
-- **Runbook ordering, awaiting the human's decision before Task 8:** the ingestion schedule is live from step 6 until it is paused at step 10.
+- **Final review, decided:** the final review's nine fixes were approved by the human on 2026-12-02 ("Approve all nine"):
+  1. Runbook step 2 no longer creates the bootstrap job; new step 3b creates it after the secrets have versions.
+  2. Runbook step 6 runs clear of the ingestion schedule and pauses all four scheduler jobs; step 10 only runs ingestion; step 13 resumes them first.
+  3. Runbook step 3 sets the `postgres` password through the Cloud SQL Admin API, with the instance named `comply-pg`.
+  4. Runbook step 6 states the failure path: logins missing until step 7, Flyway V11 confirmed, plan rerun, a replacement needs its own yes.
+  5. Runbook step 13 grants and then removes the token creator role for the wrong-audience check.
+  6. The restore drill names `--args=counts` and reads each execution's log with one command; T is UTC.
+  7. Runbook step 3 gives the command that shows the Cloud SQL database flags.
+  8. `ops/p5b/README.md` documents the config file's shape with placeholders.
+  9. The P5b scripts keep evidence: `http()` returns status 0 on a network error, a failing load worker records a not-completed entry, and the restore comparison requires `0 <= rpoSeconds <= 300`; the operations dashboard Terraform is formatted.
+- **Residual risk:** `roles/run.developer` includes `run.jobs.runWithOverrides`, so its holders could redirect the bootstrap job's `COMPLY_DB_HOST` or `PGSSLMODE`. The deploy service account is not used in Task 8, and the runbook forbids overrides other than the listed ones.
 - **Cloud SQL:** confirm on dev that `postgres` can grant CREATEROLE.
 
 ## 7. PROC-08
