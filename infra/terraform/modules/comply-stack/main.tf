@@ -475,7 +475,7 @@ resource "google_monitoring_alert_policy" "outbox_oldest_unpublished" {
   conditions {
     display_name = "oldest unpublished outbox event"
     condition_threshold {
-      filter          = "metric.type = \"workload.googleapis.com/comply.outbox.oldest_unpublished_age\""
+      filter          = "resource.type = \"generic_task\" AND metric.type = \"workload.googleapis.com/comply.outbox.oldest_unpublished_age\""
       comparison      = "COMPARISON_GT"
       threshold_value = var.outbox_age_alert_seconds
       duration        = "120s"
