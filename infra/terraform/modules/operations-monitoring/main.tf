@@ -286,42 +286,42 @@ resource "google_monitoring_dashboard" "operations" {
           title = "Scan latency p50 and p95"
           xyChart = { dataSets = [
             { timeSeriesQuery = { timeSeriesFilter = {
-              filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_duration.name}\""
-              aggregation = { alignmentPeriod = "300s", perSeriesAligner = "ALIGN_PERCENTILE_50" } } } },
+              filter = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_duration.name}\""
+            aggregation = { alignmentPeriod = "300s", perSeriesAligner = "ALIGN_PERCENTILE_50" } } } },
             { timeSeriesQuery = { timeSeriesFilter = {
-              filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_duration.name}\""
-              aggregation = { alignmentPeriod = "300s", perSeriesAligner = "ALIGN_PERCENTILE_95" } } } }
-          ] } } },
+              filter = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_duration.name}\""
+            aggregation = { alignmentPeriod = "300s", perSeriesAligner = "ALIGN_PERCENTILE_95" } } } }
+        ] } } },
         { xPos = 6, yPos = 0, width = 6, height = 4, widget = {
           title = "Scan failure rate"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.scans_terminal.name}\""
-            aggregation = { alignmentPeriod = "900s", perSeriesAligner = "ALIGN_SUM", crossSeriesReducer = "REDUCE_SUM", groupByFields = ["metric.label.outcome"] } } } }] } } },
+            filter = "metric.type=\"${local.log_metric}/${google_logging_metric.scans_terminal.name}\""
+        aggregation = { alignmentPeriod = "900s", perSeriesAligner = "ALIGN_SUM", crossSeriesReducer = "REDUCE_SUM", groupByFields = ["metric.label.outcome"] } } } }] } } },
         { xPos = 0, yPos = 4, width = 6, height = 4, widget = {
           title = "DB pool usage"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.db_pool_usage.name}\""
-            aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_PERCENTILE_99", crossSeriesReducer = "REDUCE_MAX", groupByFields = ["metric.label.pool"] } } } }] } } },
+            filter = "metric.type=\"${local.log_metric}/${google_logging_metric.db_pool_usage.name}\""
+        aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_PERCENTILE_99", crossSeriesReducer = "REDUCE_MAX", groupByFields = ["metric.label.pool"] } } } }] } } },
         { xPos = 6, yPos = 4, width = 6, height = 4, widget = {
           title = "Model throttling"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.model_throttled.name}\""
-            aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_SUM", crossSeriesReducer = "REDUCE_SUM" } } } }] } } },
+            filter = "metric.type=\"${local.log_metric}/${google_logging_metric.model_throttled.name}\""
+        aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_SUM", crossSeriesReducer = "REDUCE_SUM" } } } }] } } },
         { xPos = 0, yPos = 8, width = 4, height = 4, widget = {
           title = "Cost per scan"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_cost.name}\""
-            aggregation = { alignmentPeriod = "3600s", perSeriesAligner = "ALIGN_PERCENTILE_50" } } } }] } } },
+            filter = "metric.type=\"${local.log_metric}/${google_logging_metric.scan_cost.name}\""
+        aggregation = { alignmentPeriod = "3600s", perSeriesAligner = "ALIGN_PERCENTILE_50" } } } }] } } },
         { xPos = 4, yPos = 8, width = 4, height = 4, widget = {
           title = "Catalog age"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"${local.log_metric}/${google_logging_metric.catalog_age.name}\""
-            aggregation = { alignmentPeriod = "86400s", perSeriesAligner = "ALIGN_PERCENTILE_99" } } } }] } } },
+            filter = "metric.type=\"${local.log_metric}/${google_logging_metric.catalog_age.name}\""
+        aggregation = { alignmentPeriod = "86400s", perSeriesAligner = "ALIGN_PERCENTILE_99" } } } }] } } },
         { xPos = 8, yPos = 8, width = 4, height = 4, widget = {
           title = "Outbox age"
           xyChart = { dataSets = [{ timeSeriesQuery = { timeSeriesFilter = {
-            filter      = "metric.type=\"workload.googleapis.com/comply.outbox.oldest_unpublished_age\""
-            aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_MAX" } } } }] } } }
+            filter = "metric.type=\"workload.googleapis.com/comply.outbox.oldest_unpublished_age\""
+        aggregation = { alignmentPeriod = "60s", perSeriesAligner = "ALIGN_MAX" } } } }] } } }
       ]
     }
   })
