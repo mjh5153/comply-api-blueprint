@@ -56,6 +56,13 @@ resource "google_storage_bucket_iam_member" "writer" {
   member = "serviceAccount:${var.writer_email}"
 }
 
+# Normalization reads each stored artifact back. objectViewer only reads: no overwrite, no delete.
+resource "google_storage_bucket_iam_member" "reader" {
+  bucket = google_storage_bucket.this.name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${var.writer_email}"
+}
+
 output "name" {
   value = google_storage_bucket.this.name
 }

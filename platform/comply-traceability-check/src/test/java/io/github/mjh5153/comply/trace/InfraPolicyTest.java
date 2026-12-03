@@ -373,8 +373,14 @@ class InfraPolicyTest {
         assertSetting(rule, "age", "365");
         assertSetting(rule, "type", "\"SetStorageClass\"");
         assertSetting(rule, "storage_class", "\"NEARLINE\"");
-        assertSetting(bucket, "role", "\"roles/storage.objectCreator\"");
-        assertThat(all.split("resource \"google_storage_bucket_iam", -1)).as("one bucket grant").hasSize(2);
+        assertSetting(block(bucket, "resource \"google_storage_bucket_iam_member\" \"writer\""), "role",
+                "\"roles/storage.objectCreator\"");
+        // Normalization reads each stored artifact back, so the writer also reads; it still cannot overwrite or delete.
+        assertSetting(block(bucket, "resource \"google_storage_bucket_iam_member\" \"reader\""), "role",
+                "\"roles/storage.objectViewer\"");
+        assertSetting(block(bucket, "resource \"google_storage_bucket_iam_member\" \"reader\""), "member",
+                "\"serviceAccount:${var.writer_email}\"");
+        assertThat(all.split("resource \"google_storage_bucket_iam", -1)).as("two bucket grants").hasSize(3);
         assertThat(all).doesNotContain("\"Delete\"", "roles/storage.admin", "roles/storage.objectAdmin",
                 "roles/storage.objectUser", "\"allUsers\"", "\"allAuthenticatedUsers\"");
         assertSetting(block(module("comply-stack"), "module \"raw_bucket\""), "writer_email",
@@ -575,8 +581,10 @@ class InfraPolicyTest {
         for (String name : names) {
             assertThat(name).doesNotContain("tenant", "scan", "context");
         }
-        // The one bucket grant is the ingestion writer; no scan-worker or API identity reaches a bucket.
-        assertThat(all.split("resource \"google_storage_bucket_iam_", -1)).as("one bucket grant").hasSize(2);
+        // The two bucket grants (create and read) both go to the ingestion writer; no scan-worker or API identity
+        // reaches a bucket.
+        assertThat(all.split("resource \"google_storage_bucket_iam_", -1)).as("two bucket grants").hasSize(3);
+        assertThat(module("gcs-raw")).doesNotContainPattern("(?m)^\\s*member\\s*=\\s*+(?!\"serviceAccount:\\$\\{var\\.writer_email\\}\")");
         assertSetting(raw, "writer_email", "module.iam.emails[\"ingestion\"]");
         assertThat(raw).doesNotContain("emails[\"scan\"]", "emails[\"api\"]", "scan_worker", "module.api");
         assertThat(all).doesNotContain("google_storage_bucket_iam_binding", "google_storage_bucket_iam_policy");
