@@ -1,6 +1,6 @@
 # ADR-013: Serve the frontend from a separate Cloud Run service
 
-- Status: Proposed (RGW, 2026-12-05; human chose a separate service in conversation, pending Gate A)
+- Status: Accepted (RGW Gate A, human, 2026-12-05, "Approve gate A")
 - Requirements: RGW-API-08, RGW-WEB-03, RGW-TF-01
 
 ## Context

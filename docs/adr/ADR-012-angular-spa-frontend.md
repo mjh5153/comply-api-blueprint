@@ -1,6 +1,6 @@
 # ADR-012: Angular single-page app for the operator frontend
 
-- Status: Proposed (RGW, 2026-12-05; human chose Angular in conversation, pending Gate A)
+- Status: Accepted (RGW Gate A, human, 2026-12-05, "Approve gate A")
 - Requirements: RGW-WEB-01, RGW-WEB-02, RGW-UX-02
 
 ## Context

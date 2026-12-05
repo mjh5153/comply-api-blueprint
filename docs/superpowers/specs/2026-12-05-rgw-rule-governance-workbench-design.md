@@ -1,7 +1,7 @@
 # RGW — Rule Governance Workbench: Design Specification
 
 - Date: 2026-12-05
-- Status: Draft for Gate A. The human approved the design in conversation on 2026-12-04/05, section by section
+- Status: Approved at Gate A (human, 2026-12-05, "Approve gate A", on 89ff926). The human approved the design in conversation on 2026-12-04/05, section by section
   ("Yes looks right", "Yes", "Yes", "Looks right").
 - Source: the human's brief "Comply — AI Rule Proposal & Review Workbench" (given 2026-12-03 with "do after P5b
   verification"; started after the P5b PROC-08 approval on 2026-12-04, a2f59d6).
