@@ -1593,7 +1593,7 @@ The Playwright tests in Task 6 cover this class: sign-in, no storage, a reload t
 - [ ] **Step 7: Run the web checks**
 
 Run: `npm --prefix web run lint`, `npm --prefix web test`, `npm --prefix web run build`.
-Expected: all pass, with 12 unit tests. `grep -rn 'localStorage\|sessionStorage\|indexedDB\|console\.' web/src` prints nothing.
+Expected: all pass, with 12 unit tests. `grep -rn 'localStorage\|sessionStorage\|indexedDB\|console\.' web/src` prints only the doc comment in `firebase-identity-client.ts` (line 9) that says nothing is stored there.
 
 - [ ] **Step 8: Commit**
 
@@ -2499,7 +2499,7 @@ with these two rows:
 Spec §8 asks for a security check before each gate. Check each item and record the result (pass, or the finding) in the evidence:
 
 - **Token handling.**
-  - `grep -rn 'localStorage\|sessionStorage\|indexedDB\|document.cookie\|console\.' web/src` prints nothing.
+  - `grep -rn 'localStorage\|sessionStorage\|indexedDB\|document.cookie\|console\.' web/src` prints only the doc comment in `firebase-identity-client.ts` that says nothing is stored there.
   - `FirebaseIdentityClient` uses `inMemoryPersistence`.
   - The Playwright test `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored` passes.
 - **Token scope.** The interceptor attaches the token only to URLs that start with `apiOrigin + '/'` (unit test `RGWWEB02 sends the token to the API origin only`).
@@ -2507,7 +2507,7 @@ Spec §8 asks for a security check before each gate. Check each item and record 
   - `grep -rn 'innerHTML\|outerHTML\|bypassSecurityTrust\|insertAdjacentHTML\|document.write' web/src` prints nothing.
   - `lint:rules` passes, and Task 2 proved that it fails when a rule is removed.
 - **CSP.**
-  - No `'unsafe-inline'` or `'unsafe-eval'` anywhere: `grep -rn "unsafe-" web/nginx web/src` prints nothing.
+  - No `'unsafe-inline'` or `'unsafe-eval'` anywhere: `grep -rn "unsafe-" web/nginx web/src` prints only the comment in `default.conf.template` that says there is none, and the `app-config.spec.ts` input that proves such a value is refused.
   - The Playwright CSP-violation watcher saw none.
   - Each `index.html` response gets a fresh nonce (Playwright header test).
 - **Configuration injection.** The start-up script refuses a malformed value (Task 6 Step 5 output).
