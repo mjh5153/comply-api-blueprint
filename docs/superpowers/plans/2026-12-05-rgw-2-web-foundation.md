@@ -37,7 +37,7 @@
 - `comply-traceability-check`: `CiWorkflowTest` gains a test that pins the new `web` job.
 - `.github/workflows/ci.yml`: a `web` job is appended at the end of the file.
 
-**Tech Stack:** Angular 22.3 (standalone, zoneless, `@angular/build`), Angular Material/CDK 22.3.2, Firebase JS SDK 13.4.0 (`firebase/auth` only), RxJS 7.8.2, TypeScript 6.0.3, Vitest 5.1.2 with jsdom 31.0.1 through `ng test`, ESLint 10.16.0 with angular-eslint 22.8.0 and typescript-eslint 8.72.2, Prettier 3.10.2, `@hey-api/openapi-ts` 0.99.0, Playwright 1.65.2 (Chromium), Node 26.14.0, npm 11.17.0, nginx-unprivileged 1.30.6. Java side: unchanged (Spring Boot 3.5.6, JUnit 5, AssertJ, `java.net.http.HttpClient` on localhost).
+**Tech Stack:** Angular 22.3 (standalone, zoneless, `@angular/build`), Angular Material/CDK 22.3.2, Firebase JS SDK 13.4.0 (`firebase/auth` only), RxJS 7.8.2, TypeScript 6.0.3, Vitest 5.1.2 with jsdom 31.0.1 through `ng test`, ESLint 10.16.0 with angular-eslint 22.8.0 and typescript-eslint 8.74.0, Prettier 3.10.2, `@hey-api/openapi-ts` 0.99.0, Playwright 1.65.2 (Chromium), Node 26.14.0, npm 11.17.0, nginx-unprivileged 1.30.6. Java side: unchanged (Spring Boot 3.5.6, JUnit 5, AssertJ, `java.net.http.HttpClient` on localhost).
 
 **Specs:**
 - This work: `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-design.md`:
@@ -123,6 +123,11 @@ These came out of a planning spike: a full Angular 22 workspace built in the ses
     - It needs nothing from `platform` and reads no secrets. Permissions are `contents: read`.
     - It builds the image locally for Playwright and never pushes it. Publishing `comply-web` is RGW-5.
     - npm 11 blocks dependency install scripts by default. No script is approved, and the image build uses `npm ci --ignore-scripts`.
+16. **D16: npm audit (added during execution, human decision 2026-12-05: "Bump ts-eslint, record").**
+    - With the Task 2 pins, `npm audit` reported 16 findings (3 critical, 6 high, 7 moderate). None reaches the browser bundle or the image.
+    - typescript-eslint moves from 8.72.2 to 8.74.0, which clears the 7 moderate findings (minimatch, linter only).
+    - Kept and recorded in the evidence: firebase 13.4.0 (4 high, in Firestore and Node-only gRPC; the app imports only `firebase/app` and `firebase/auth`), and `@hey-api/openapi-ts` 0.99.0 (3 critical, 2 high: Windows-only cross-spawn and js-yaml slowdowns in a dev-only generator that reads the committed YAML). Audit's suggested fixes for these are downgrades.
+    - Task 8 records `npm --prefix web audit` and `npm --prefix web audit --omit=dev` totals in the evidence.
 
 ## Global Constraints
 
@@ -432,7 +437,7 @@ Replace `web/package.json` with:
     "jsdom": "31.0.1",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2",
+    "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   }
 }
@@ -2513,6 +2518,7 @@ Spec §8 asks for a security check before each gate. Check each item and record 
 - **Configuration injection.** The start-up script refuses a malformed value (Task 6 Step 5 output).
 - **Open redirect.** `safeReturnUrl` refuses `//host`, `/\host` and absolute URLs (unit test).
 - **Messages.** No server `title` or `detail` text is shown (unit test `RGWWEB02 falls back to the status for unknown codes and never shows server text`). Sign-in messages are generic.
+- **Dependencies (D16).** Run `npm --prefix web audit` and `npm --prefix web audit --omit=dev` (sandbox off) and record both totals. Expected after D16: only the firebase findings (Firestore and gRPC, not imported by the app) and the `@hey-api/openapi-ts` findings (dev-only generator). Any other finding: stop and report.
 - **Image.** nginx runs as uid 101 on port 8080, with `server_tokens off`. Both base images are pinned by digest.
 - **Secrets.** Scan the committed `web/` tree with gitleaks. A worktree's `.git` is a file, so export the tree first:
   - `mkdir -p /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw2-scan`
