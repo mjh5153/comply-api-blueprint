@@ -1,0 +1,15 @@
+:host {
+  display: block;
+  max-width: 24rem;
+  margin: 3rem auto;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
