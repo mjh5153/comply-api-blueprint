@@ -979,6 +979,7 @@ Expected: FAIL, because `./ui-error` cannot be resolved.
 `web/src/app/core/errors/ui-error.ts`:
 
 ```ts
+// implements: RGW-WEB-02
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Problem } from '../api/generated';
 
