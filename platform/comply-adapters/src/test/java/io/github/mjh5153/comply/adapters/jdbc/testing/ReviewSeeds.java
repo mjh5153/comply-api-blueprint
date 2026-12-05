@@ -4,6 +4,8 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.PublisherPool;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 /** Seeds runs, units and drafts for the review and publication ITs (comply-adapters and comply-api). */
@@ -66,7 +68,16 @@ public final class ReviewSeeds {
         return db.admin().sql("select count(*) from comply." + table).query(Long.class).single();
     }
 
+    /** A draft created at the given instant; tests use far-future instants to own the first page of the list. */
+    public Seeded nistDraftCreatedAt(Instant createdAt) {
+        return seed("SUCCEEDED", CONTROL_BODY, 0, createdAt);
+    }
+
     private Seeded seed(String status, String controlBody, long ageSeconds) {
+        return seed(status, controlBody, ageSeconds, null);
+    }
+
+    private Seeded seed(String status, String controlBody, long ageSeconds, Instant createdAt) {
         UUID run = UUID.randomUUID();
         UUID draft = UUID.randomUUID();
         boolean succeeded = status.equals("SUCCEEDED");
@@ -82,8 +93,10 @@ public final class ReviewSeeds {
             unit(run, "nist:catalog", null, "PART", CATALOG_BODY);
             unit(run, "nist:ac-1", "nist:catalog", "CONTROL", controlBody);
         }
-        db.admin().sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) values (:d, :r, 'DRAFT_PARSED', 0, now() - make_interval(secs => :age))")
-                .param("d", draft).param("r", run).param("age", ageSeconds).update();
+        db.admin().sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) values (:d, :r, "
+                        + "'DRAFT_PARSED', 0, coalesce(cast(:at as timestamptz), now() - make_interval(secs => :age)))")
+                .param("d", draft).param("r", run).param("age", ageSeconds)
+                .param("at", createdAt == null ? null : createdAt.atOffset(ZoneOffset.UTC)).update();
         return new Seeded(draft, run);
     }
 

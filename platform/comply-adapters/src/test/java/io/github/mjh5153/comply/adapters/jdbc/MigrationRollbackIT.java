@@ -30,7 +30,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class MigrationRollbackIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final int FIRST_ROLLED_BACK = 6;
-    static final int LATEST = 12;
+    static final int LATEST = 13;
 
     @Test
     @Tag("AC-17")

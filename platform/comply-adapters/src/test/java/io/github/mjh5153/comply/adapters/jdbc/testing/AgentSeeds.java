@@ -10,7 +10,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Seeds a finished agent run and one staged proposal for the agent table ITs. */
-@Implements({"AGT-21"})
+@Implements({"AGT-21", "RGW-API-06"})
 public final class AgentSeeds {
     public record Staged(UUID draftId, UUID runId, UUID proposalId) {
     }
@@ -28,7 +28,11 @@ public final class AgentSeeds {
 
     /** As above, with the given proposal body (a full rule-proposal/1 document when the test reads its predicate). */
     public static Staged stagedProposal(PostgresTestDatabase db, String status, String bodyJson) {
-        UUID draft = new ReviewSeeds(db).nistDraft().draftId();
+        return stagedProposalOn(db, new ReviewSeeds(db).nistDraft().draftId(), status, bodyJson);
+    }
+
+    /** A staged run and one proposal at nist:ac-1 on an existing DRAFT_PARSED or DRAFT_AI_PROPOSED draft. */
+    public static Staged stagedProposalOn(PostgresTestDatabase db, UUID draft, String status, String bodyJson) {
         UUID run = UUID.randomUUID();
         UUID inference = UUID.randomUUID();
         UUID proposal = UUID.randomUUID();
@@ -61,6 +65,38 @@ public final class AgentSeeds {
                 .param("body", bodyJson).param("bodyHash", hash())
                 .param("inference", inference.toString()).update();
         return new Staged(draft, run, proposal);
+    }
+
+    /**
+     * Another proposal in the same run and draft, at another locator, with the same body and inference. Insert rules
+     * allow only AI_PROPOSED or VERIFIER_FAILED at version 0.
+     */
+    public static Staged extraProposal(PostgresTestDatabase db, Staged staged, String locator, String status,
+            String findingsJson) {
+        UUID proposal = UUID.randomUUID();
+        db.admin().sql("""
+                insert into comply.rule_proposal (proposal_id, draft_id, agent_run_id, unit_locator, status, version,
+                    body, body_hash, findings, inference_ids, staged_at)
+                select :proposal, p.draft_id, p.agent_run_id, :locator, :status, 0, p.body, :bodyHash,
+                    cast(:findings as jsonb), p.inference_ids, now()
+                from comply.rule_proposal p where p.proposal_id = :p""")
+                .param("proposal", proposal).param("locator", locator).param("status", status)
+                .param("bodyHash", hash()).param("findings", findingsJson).param("p", staged.proposalId()).update();
+        return new Staged(staged.draftId(), staged.runId(), proposal);
+    }
+
+    /** count AI_PROPOSED proposals at nist:bulk-00001.. in the staged proposal's draft and run (query-plan tests). */
+    public static void bulkProposals(PostgresTestDatabase db, Staged staged, int count) {
+        db.admin().sql("""
+                insert into comply.rule_proposal (proposal_id, draft_id, agent_run_id, unit_locator, status, version,
+                    body, body_hash, findings, inference_ids, staged_at)
+                select gen_random_uuid(), p.draft_id, p.agent_run_id, 'nist:bulk-' || lpad(g::text, 5, '0'),
+                    'AI_PROPOSED', 0, p.body,
+                    'sha256:' || encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'),
+                    '[]'::jsonb, p.inference_ids, now()
+                from comply.rule_proposal p cross join generate_series(1, :count) g
+                where p.proposal_id = :p""")
+                .param("count", count).param("p", staged.proposalId()).update();
     }
 
     /** Accepts an AI_PROPOSED proposal: the guarded status update and the ACCEPT_PROPOSAL decision in one transaction. */

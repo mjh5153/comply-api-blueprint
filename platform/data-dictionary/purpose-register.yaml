@@ -118,6 +118,9 @@ indexes:
   - name: review_decision_by_proposal
     table: review_decision
     accessPath: the decision recorded for one rule proposal (JdbcProposalDecisionRepository.decisionOf)
+  - name: rule_proposal_by_draft_locator
+    table: rule_proposal
+    accessPath: one draft's proposals by unit locator then proposal id, the workbench proposal page (JdbcReviewReadRepository.proposals)
   - name: scan_by_fingerprint
     table: scan
     accessPath: the scans of one tenant with the same input fingerprint, for deduplication (scan repository, P4a Task 5)
@@ -206,6 +209,12 @@ accessPaths:
     columns: [run_id]
     index: normalized_unit_pkey
     reader: JdbcReviewRepository.snapshot, JdbcPublicationTx.storedUnitCount
+  - name: proposals of a draft in locator order
+    table: rule_proposal
+    predicate: draft_id = ? order by unit_locator, proposal_id
+    columns: [draft_id, unit_locator, proposal_id]
+    index: rule_proposal_by_draft_locator
+    reader: JdbcReviewReadRepository.proposals
   - name: approver of a draft
     table: review_decision
     predicate: draft_id = ? and action = 'APPROVE'
