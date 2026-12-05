@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -91,5 +92,22 @@ class WebOriginsApiIT {
         assertThat(plain.statusCode()).isEqualTo(200);
         assertThat(plain.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
         assertThat(send("GET", "/v1/admin/catalog-drafts?limit=1").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @Tag("RGW-API-08")
+    void RGWAPI08_anAllowedOriginsUnauthorizedResponseKeepsTheAllowOriginHeader() throws Exception {
+        HttpResponse<String> noToken = send("GET", "/v1/admin/catalog-drafts?limit=1", "Origin", ALLOWED);
+        HttpResponse<String> badToken = send("GET", "/v1/admin/catalog-drafts?limit=1", "Origin", ALLOWED,
+                "Authorization", "Bearer test:not-a-token");
+
+        for (HttpResponse<String> unauthorized : List.of(noToken, badToken)) {
+            assertThat(unauthorized.statusCode()).isEqualTo(401);
+            assertThat(unauthorized.headers().firstValue("Content-Type")).hasValueSatisfying(
+                    type -> assertThat(type).startsWith("application/problem+json"));
+            // The browser can read the 401 only if the CORS header survives authentication.
+            assertThat(unauthorized.headers().firstValue("Access-Control-Allow-Origin")).contains(ALLOWED);
+            assertThat(unauthorized.headers().firstValue("Access-Control-Allow-Credentials")).isEmpty();
+        }
     }
 }

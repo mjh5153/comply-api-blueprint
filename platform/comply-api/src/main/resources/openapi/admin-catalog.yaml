@@ -77,10 +77,20 @@ paths:
       operationId: listAiProposals
       parameters:
         - {$ref: '#/components/parameters/draftId'}
-        - {name: view, in: query, required: false, schema: {const: summary}}
-        - {name: status, in: query, required: false, schema: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}}
-        - {$ref: '#/components/parameters/cursor'}
-        - {$ref: '#/components/parameters/limit'}
+        - name: view
+          in: query
+          required: false
+          description: summary returns a page of proposal summaries. Without view, every proposal is returned with its document, and status, cursor and limit are ignored.
+          schema: {const: summary}
+        - name: status
+          in: query
+          required: false
+          description: Only with view=summary. Keeps proposals in this status.
+          schema: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}
+        - $ref: '#/components/parameters/cursor'
+          description: Only with view=summary. The nextCursor of the previous page.
+        - $ref: '#/components/parameters/limit'
+          description: Only with view=summary. Page size, 1 to 100 (default 25).
       responses:
         "200":
           description: Without view, every proposal with its document; with view=summary, a page of summaries

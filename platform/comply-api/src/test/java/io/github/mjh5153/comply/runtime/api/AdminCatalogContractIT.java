@@ -38,7 +38,7 @@ import org.yaml.snakeyaml.Yaml;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Implements({"TEST-17"})
+@Implements({"TEST-17", "RGW-API-03"})
 class AdminCatalogContractIT {
     static final ObjectMapper JSON = new ObjectMapper();
     static final String SPEC = "/openapi/admin-catalog.yaml";
@@ -135,5 +135,23 @@ class AdminCatalogContractIT {
                     .as(code.name()).isEmpty();
         }
         assertThat(documented).isEqualTo(expected);
+    }
+
+    @Test
+    @Tag("RGW-API-03")
+    void RGWAPI03_summaryOnlyParametersSayTheyApplyOnlyWithViewSummary() throws IOException {
+        JsonNode parameters = document().at("/paths/~1v1~1admin~1catalog-drafts~1{draftId}~1ai-proposals/get/parameters");
+
+        assertThat(parameters.size()).isEqualTo(5);
+        assertThat(parameters.get(1).path("name").asText()).isEqualTo("view");
+        assertThat(parameters.get(1).path("description").asText())
+                .contains("Without view", "status, cursor and limit are ignored");
+        for (int i = 2; i < 5; i++) {
+            assertThat(parameters.get(i).path("description").asText()).as("parameter %d", i)
+                    .startsWith("Only with view=summary.");
+        }
+        assertThat(parameters.get(2).path("name").asText()).isEqualTo("status");
+        assertThat(parameters.get(3).path("$ref").asText()).isEqualTo("#/components/parameters/cursor");
+        assertThat(parameters.get(4).path("$ref").asText()).isEqualTo("#/components/parameters/limit");
     }
 }
