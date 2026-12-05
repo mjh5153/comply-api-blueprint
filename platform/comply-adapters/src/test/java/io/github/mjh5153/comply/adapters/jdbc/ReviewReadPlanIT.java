@@ -36,6 +36,8 @@ class ReviewReadPlanIT {
 
         assertThat(first).doesNotContain("Seq Scan on rule_proposal");
         assertThat(next).doesNotContain("Seq Scan on rule_proposal");
+        assertThat(first).contains("rule_proposal_by_draft_locator");
+        assertThat(next).contains("rule_proposal_by_draft_locator");
     }
 
     private static String plan(JdbcClient jdbc, String sql, AgentSeeds.Staged staged, String afterLocator) {

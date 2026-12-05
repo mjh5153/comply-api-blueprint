@@ -12,9 +12,14 @@ import java.util.UUID;
 /** Opaque keyset cursors: base64url (no padding) of "d1|instant|draftId" or "p1|proposalId|unitLocator". */
 @Implements({"RGW-API-01", "RGW-API-03"})
 public final class ReadCursor {
-    /** Worst case: 40-byte "p1|uuid|" prefix + 512 code points x 4 UTF-8 bytes = 2088 bytes = 2784 base64url chars. */
-    static final int MAX_LENGTH = 2784;
+    /**
+     * Worst valid cursor is 2784 chars: 40-byte "p1|uuid|" prefix + 512 code points x 4 UTF-8 bytes = 2088 bytes =
+     * 2784 base64url chars. 4096 is headroom.
+     */
+    static final int MAX_LENGTH = 4096;
     private static final int MAX_LOCATOR = 512;
+    private static final Instant MIN_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
+    private static final Instant MAX_INSTANT = Instant.parse("9999-12-31T23:59:59.999999Z");
 
     private ReadCursor() {
     }
@@ -36,7 +41,11 @@ public final class ReadCursor {
             throw new AdminCatalogDraftController.InvalidRequest();
         }
         try {
-            return new DraftKey(Instant.parse(parts[1]), uuid(parts[2]));
+            Instant at = Instant.parse(parts[1]);
+            if (at.isBefore(MIN_INSTANT) || at.isAfter(MAX_INSTANT)) {
+                throw new AdminCatalogDraftController.InvalidRequest();
+            }
+            return new DraftKey(at, uuid(parts[2]));
         } catch (DateTimeParseException e) {
             throw new AdminCatalogDraftController.InvalidRequest();
         }
@@ -47,7 +56,7 @@ public final class ReadCursor {
             return null;
         }
         String[] parts = decode(cursor).split("\\|", 3);
-        if (parts.length != 3 || !parts[0].equals("p1") || parts[2].isEmpty() 
+        if (parts.length != 3 || !parts[0].equals("p1") || parts[2].isEmpty() || parts[2].indexOf('\u0000') >= 0
                 || parts[2].codePointCount(0, parts[2].length()) > MAX_LOCATOR) {
             throw new AdminCatalogDraftController.InvalidRequest();
         }

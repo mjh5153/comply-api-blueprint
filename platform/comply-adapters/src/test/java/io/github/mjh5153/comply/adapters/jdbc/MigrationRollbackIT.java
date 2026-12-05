@@ -23,8 +23,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * AC-17 rollback rehearsal (decision 12): from V12, each rollback script in turn must leave the schema identical to a
- * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V12.
+ * AC-17 rollback rehearsal (decision 12): from V13, each rollback script in turn must leave the schema identical to a
+ * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V13.
  */
 @Implements({"AC-17"})
 class MigrationRollbackIT {

@@ -130,7 +130,7 @@ components:
   parameters:
     draftId: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
     proposalId: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
-    cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 2784, pattern: '^[A-Za-z0-9_-]+$'}}
+    cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 4096, pattern: '^[A-Za-z0-9_-]+$'}}
     limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
   responses:
     Problem:
@@ -250,7 +250,7 @@ components:
       required: [items, nextCursor]
       properties:
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DraftSummary'}}
-        nextCursor: {type: [string, "null"], maxLength: 2784}
+        nextCursor: {type: [string, "null"], maxLength: 4096}
     Decision:
       type: object
       additionalProperties: false
@@ -295,7 +295,7 @@ components:
       properties:
         draftId: {type: string, format: uuid}
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ProposalSummary'}}
-        nextCursor: {type: [string, "null"], maxLength: 2784}
+        nextCursor: {type: [string, "null"], maxLength: 4096}
     CitedUnit:
       type: object
       additionalProperties: false

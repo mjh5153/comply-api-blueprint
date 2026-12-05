@@ -68,6 +68,22 @@ class AdminReadFlagOffIT {
     }
 
     @Test
+    @Tag("NG-05")
+    @Tag("RGW-API-03")
+    @Tag("RGW-API-04")
+    void NG05_RGWAPI03_RGWAPI04_flagIsCheckedBeforeParameters() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        for (String path : List.of(
+                "/v1/admin/catalog-drafts/" + staged.draftId() + "/ai-proposals?view=bogus&limit=0",
+                "/v1/admin/catalog-drafts/" + staged.draftId() + "/ai-proposals/not-a-uuid")) {
+            ResponseEntity<String> response = get(path, REVIEWER);
+            assertThat(response.getStatusCode().value()).as(path).isEqualTo(404);
+            AiTestConfiguration.assertProblem(response, 404, "FEATURE_DISABLED");
+            assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        }
+    }
+
+    @Test
     @Tag("RGW-API-01")
     @Tag("RGW-API-02")
     void RGWAPI01_RGWAPI02_draftReadsDoNotDependOnTheAiFlag() {

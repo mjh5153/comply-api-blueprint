@@ -32,9 +32,13 @@ class ReadCursorTest {
         assertThat(ReadCursor.proposalKey(null)).isNull();
 
         Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
-        List<String> bad = List.of("", "!!!", "a".repeat(1025), p,
+        List<String> bad = List.of("", "!!!", "a".repeat(1025), "A".repeat(4100), p,
                 b64.encodeToString("d1|not-a-time|x".getBytes(StandardCharsets.UTF_8)),
                 b64.encodeToString(("d1|2300-01-01T00:00:00Z|" + "1-1-1-1-1").getBytes(StandardCharsets.UTF_8)),
+                b64.encodeToString("d1|+10000-01-01T00:00:00Z|00000000-0000-0000-0000-000000000000"
+                        .getBytes(StandardCharsets.UTF_8)),
+                b64.encodeToString("d1|-0001-12-31T23:59:59Z|00000000-0000-0000-0000-000000000000"
+                        .getBytes(StandardCharsets.UTF_8)),
                 b64.encodeToString("d2|2300-01-01T00:00:00Z|00000000-0000-0000-0000-000000000000"
                         .getBytes(StandardCharsets.UTF_8)));
         for (String cursor : bad) {
@@ -45,15 +49,25 @@ class ReadCursorTest {
         assertThatThrownBy(() -> ReadCursor.proposalKey(b64.encodeToString(
                 ("p1|" + UUID.randomUUID() + "|").getBytes(StandardCharsets.UTF_8))))
                 .isInstanceOf(AdminCatalogDraftController.InvalidRequest.class);
+        assertThatThrownBy(() -> ReadCursor.proposalKey(b64.encodeToString(
+                ("p1|" + UUID.randomUUID() + "|nist:a\u0000b").getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(AdminCatalogDraftController.InvalidRequest.class);
 
         for (String unit : List.of("😀", "é")) {
             ProposalKey longest = new ProposalKey(unit.repeat(512), UUID.randomUUID());
             String encoded = ReadCursor.proposal(longest);
             assertThat(encoded.length()).as(unit).isLessThanOrEqualTo(2784);
+            assertThat(encoded.length()).as(unit).isLessThanOrEqualTo(ReadCursor.MAX_LENGTH);
             assertThat(ReadCursor.proposalKey(encoded)).isEqualTo(longest);
             String tooLong = ReadCursor.proposal(new ProposalKey(unit.repeat(513), UUID.randomUUID()));
             assertThatThrownBy(() -> ReadCursor.proposalKey(tooLong)).as(unit)
                     .isInstanceOf(AdminCatalogDraftController.InvalidRequest.class);
         }
+    }
+
+    @Test
+    @Tag("RGW-API-01")
+    void RGWAPI01_cursorLengthCapIs4096() {
+        assertThat(ReadCursor.MAX_LENGTH).isEqualTo(4096);
     }
 }

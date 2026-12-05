@@ -274,6 +274,30 @@ class AdminReadApiIT {
 
     @Test
     @Tag("RGW-API-05")
+    @Tag("RGW-API-07")
+    void RGWAPI05_RGWAPI07_roleIsCheckedBeforeParametersOnEveryReadRoute() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED", BODY);
+        TenantId customer = TenantId.of(UUID.randomUUID().toString());
+        DB.seedTenant(customer, "ACTIVE");
+        String tenantUser = TestTenantAuthenticator.tokenFor(customer, "reviewer-1", "CATALOG_REVIEWER");
+        String noRole = TestTenantAuthenticator.tokenFor(OPERATOR, "operator-1");
+        String drafts = "/v1/admin/catalog-drafts";
+        List<String> paths = List.of(drafts + "?limit=0&cursor=!!!",
+                drafts + "/not-a-uuid",
+                drafts + "/" + staged.draftId() + "/ai-proposals?view=bogus&limit=0&cursor=!!!",
+                drafts + "/" + staged.draftId() + "/ai-proposals/not-a-uuid");
+        for (String path : paths) {
+            ResponseEntity<String> tenant = get(path, tenantUser);
+            assertThat(tenant.getStatusCode().value()).as(path).isEqualTo(403);
+            assertReadProblem(tenant, 403, "NOT_OPERATOR");
+            ResponseEntity<String> missing = get(path, noRole);
+            assertThat(missing.getStatusCode().value()).as(path).isEqualTo(403);
+            assertReadProblem(missing, 403, "MISSING_ROLE");
+        }
+    }
+
+    @Test
+    @Tag("RGW-API-05")
     void RGWAPI05_unknownAndCrossDraftProposalsGetTheSame404() {
         AgentSeeds.Staged a = AgentSeeds.stagedProposal(DB, "AI_PROPOSED", BODY);
         AgentSeeds.Staged b = AgentSeeds.stagedProposal(DB, "AI_PROPOSED", BODY);
