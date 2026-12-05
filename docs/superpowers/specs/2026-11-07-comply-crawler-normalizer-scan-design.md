@@ -1123,7 +1123,7 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | DATA-40 | P2b | Reprocessing is keyed by immutable input hash plus parser/schema/engine version; | 6.5 | T | IMPLEMENTED |
 | DATA-41 | P1+ | Partition and index for observed access paths | 10.1 | T | IMPLEMENTED |
 | DATA-42 | P5a | Verify derived state against its authoritative inputs and expose freshness, | 7.3 | T | IMPLEMENTED |
-| DATA-43 | P5b | Define recovery objectives, failure assumptions, and restore/replay tests | 13 | T | PLANNED |
+| DATA-43 | P5b | Define recovery objectives, failure assumptions, and restore/replay tests | 13 | P | IMPLEMENTED |
 | DATA-44 | P1 | Record a deliberate non-collection decision for analyst location | 7.5 | P | IMPLEMENTED |
 
 ### A.7 Architecture (source §6 + prompt architectural constraints)
@@ -1459,9 +1459,9 @@ Phase `P1+` = introduced in P1, re-verified wherever later phases touch it.
 | AC-11 | P4a | every result is reproducible from pinned versions. | 6.5 | T | IMPLEMENTED |
 | AC-12 | P4b | authoritative and derived data are distinguished; every cache/materialized view | 7.2, 7.3 | T | IMPLEMENTED |
 | AC-13 | P1 | `comply-core` passes automated dependency-rule tests | 5.3 | T | IMPLEMENTED |
-| AC-14 | P5b | event/schema compatibility, mixed-version rollout, restore/replay, and | 11.6, 13 | T | PLANNED |
+| AC-14 | P5b | event/schema compatibility, mixed-version rollout, restore/replay, and | 11.6, 13 | P | IMPLEMENTED |
 | AC-15 | P4a | cross-tenant access, SSRF, XXE, oversized-content, and duplicate-delivery tests pass. | 12 | T | IMPLEMENTED |
-| AC-16 | P5b | the E2E test and 25-concurrent-scan load test meet the agreed envelope. | 14 | T | PLANNED |
+| AC-16 | P5b | the E2E test and 25-concurrent-scan load test meet the agreed envelope. | 14 | P | IMPLEMENTED |
 | AC-17 | P5a | dashboards, alerts, runbooks, migration rollback, DLQ replay, and cost measurements exist. | 14, 15.5 | C | IMPLEMENTED |
 | AC-18 | P5a | README truthfully distinguishes implemented, measured, planned, and excluded capabilities. | 15.6 | P | IMPLEMENTED |
 

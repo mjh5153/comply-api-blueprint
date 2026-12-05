@@ -31,7 +31,8 @@ that phase). `ReadmeTruthLabelsTest` checks every label against those rows in ea
 | Explanations, disposition and retention | Implemented | phase:P4b | P4b gate record |
 | Operations: per-scan cost, alerts and dashboard, trace correlation, derived-state check, purpose audit, signed images, rollback and dead-letter rehearsals, these labels | Implemented | FR-14, OBS-16, OBS-20, OBS-21, OBS-22, OBS-23, OBS-24, GCP-12, DATA-42, AC-03, SEC-22, AC-17, AC-18, PROC-09, DEC-P5-SPLIT, DEC-LOG-METRICS | P5a gate record |
 | Scan latency, cached retrieval and 25 concurrent scans | Measured (locally) | NFR-02, NFR-03, NFR-09, TEST-10, REL-13, DEC-LOAD-HARNESS | docs/superpowers/evidence/P5a-load.md |
-| Production availability, restore drill, SLO report and launch | Planned | phase:P5b | - |
+| Deployed stack on dev: restore drill and replay, mixed-version rollout and rollback, end-to-end and 25-scan load | Implemented | DATA-43, AC-14, AC-16 | P5b-deployment-gate.md |
+| Production availability (99.9%) and launch | Planned | NFR-01 | - |
 | General-purpose or caller-directed web crawling | Excluded | NG-01, NG-02 | - |
 | Crawling during a company scan; inferring facts from authority documents or the analyst | Excluded | NG-03, NG-10, NG-11 | - |
 | License-sensitive corpora (ISO, CIS, CSA) | Excluded | NG-04 | - |
