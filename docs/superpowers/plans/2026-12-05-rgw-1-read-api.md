@@ -35,7 +35,7 @@
 - Umbrella spec: `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`. It governs.
 - The Gate B decisions below amend the RGW spec once approved.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-12-05, "Approve gate b", on ff94907), with D1–D11 as written.
 
 ## Decisions for Gate B
 
