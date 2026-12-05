@@ -1,0 +1,5 @@
+# implements: RGW-WEB-03
+# Included in every location: nginx drops server-level add_header lines in any location that has its own.
+add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'nonce-$request_id'; connect-src 'self' ${COMPLY_API_ORIGIN} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;

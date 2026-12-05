@@ -1,0 +1,45 @@
+# implements: RGW-WEB-03
+# Rendered by the image's envsubst step at start; only ${COMPLY_*} names are substituted (NGINX_ENVSUBST_FILTER).
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    location = /config.json {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-store" always;
+        default_type application/json;
+        return 200 '{"apiOrigin":"${COMPLY_API_ORIGIN}","firebaseApiKey":"${COMPLY_FIREBASE_API_KEY}","operatorTenantId":"${COMPLY_OPERATOR_TENANT_ID}"}';
+    }
+
+    # Every app route ends here. Angular puts the per-response nonce on the <style> elements it injects, which the CSP
+    # header (same $request_id) allows; no 'unsafe-inline'.
+    location = /index.html {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        sub_filter_once off;
+        sub_filter 'COMPLY_CSP_NONCE' '$request_id';
+    }
+
+    # Build output named <name>-<8-character hash>.js|.css (outputHashing all) never changes.
+    location ~ "^/[A-Za-z0-9_-]+-[A-Z0-9]{8}\.(js|css)$" {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Any other file name: served if present, else 404 (never the app shell).
+    location ~ "\.[A-Za-z0-9]+$" {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    # App routes such as /sign-in fall back to index.html.
+    location / {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
