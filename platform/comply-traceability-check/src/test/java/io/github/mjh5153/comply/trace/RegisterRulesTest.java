@@ -119,4 +119,25 @@ class RegisterRulesTest {
         assertThat(Phase.rank("P5a")).isLessThan(Phase.rank("P5b"));
         assertThatThrownBy(() -> Phase.rank("P5")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @Tag("DEC-RGW-ORDER")
+    @Tag("PROC-02")
+    @Implements({"DEC-RGW-ORDER", "PROC-02"})
+    void DECRGWORDER_PROC02_rgwSlicesSitBetweenP5aAndP5b() {
+        List<String> order = List.of("P5a", "RGW-1", "RGW-2", "RGW-3", "RGW-4", "RGW-5", "P5b");
+        for (int i = 1; i < order.size(); i++) {
+            assertThat(Phase.rank(order.get(i - 1))).as(order.get(i)).isLessThan(Phase.rank(order.get(i)));
+        }
+        assertThat(Phase.isDue("RGW-1", "RGW-1")).isTrue();
+        assertThat(Phase.isDue("P5a", "RGW-1")).isTrue();
+        assertThat(Phase.isDue("RGW-2", "RGW-1")).isFalse();
+        assertThat(Phase.isDue("P5b", "RGW-1")).isFalse();
+        for (String bad : List.of("RGW", "RGW-0", "RGW-6", "RGW-1+", "rgw-1")) {
+            assertThatThrownBy(() -> Phase.rank(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+        // An RGW row with a broken ID is reported as malformed, not silently skipped.
+        assertThat(SpecRegister.parse("| RGW-API 99 | RGW-1 | (session decision) | RGW | T | PLANNED |\n")
+                .malformedLines()).hasSize(1);
+    }
 }

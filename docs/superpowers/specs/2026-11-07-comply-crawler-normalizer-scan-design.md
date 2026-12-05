@@ -850,6 +850,7 @@ derived data; secret rotation; tenant correction/deletion with legal hold.
 | DEC-P5-SPLIT | 2026-11-29 | Phase 5 is split. P5a holds the rows provable on one machine with no cloud access; P5b holds NFR-01, AC-16, DATA-43 and AC-14, which need a deployed stack and run after the DEC-CRED rotation. Launch approval (PROC-09) follows P5b. | 15.6, 16 |
 | DEC-LOAD-HARNESS | 2026-11-29 | A Java load harness against the Testcontainers stack (real PostgreSQL, API and worker in-process, model stubbed) replaces k6. It writes a committed report; a tagged test checks the report in every build. Amends 15.2. | 14, 15.2 |
 | DEC-LOG-METRICS | 2026-11-29 | With no OTLP metrics pipeline, alerts are built on log-based metrics from structured events. Micrometer meters stay for local use and future export. | 14 |
+| DEC-RGW-ORDER | 2026-12-05 | RGW-1..RGW-5 rank after P5a and before P5b, so each RGW gate runs while NFR-01 (P5b) stays planned. Amends RGW spec §3. | 16, RGW |
 | DEC-TRACE | 2026-11-07 | Requirement IDs; tests named and tagged by ID; `@Implements` in code; build-enforced traceability matrix; source document pinned in `docs/source/`. | §3 |
 | DEC-ACK | 2026-11-07 | Every acknowledgment names the exact promise it makes (§11.2). | — |
 | DEC-TIME | 2026-11-07 | Event/observed time and ingestion/received time kept separately everywhere data can arrive late; reports state their grouping time. | — |
@@ -878,6 +879,8 @@ ADRs to write in Phase 1 (`docs/adr/`), each with options and the simplest recom
 | ADR-009 | Deterministic workflow with bounded agent stages (no ADK in MVP) |
 | ADR-010 | Twelve-factor alignment record (TF-01..TF-12) |
 | ADR-011 | Cloud SQL sizing and connection budget (no managed pooling) |
+| ADR-012 | Angular single-page app for the operator workbench |
+| ADR-013 | Separate Cloud Run service for the web app |
 
 ---
 
@@ -1551,3 +1554,29 @@ originate in this session, not the source document, so their "source quote" is
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
 | FUT-04 | — | (session decision) | 17 | — | DEFERRED(DEC-CRAWL-SCOPE) |
+
+### A.24 Rule Governance Workbench (RGW)
+
+Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-design.md` §3.
+
+| ID | Phase | Source quote | Spec § | Verification | Status |
+|---|---|---|---|---|---|
+| RGW-API-01 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-02 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-03 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-04 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-05 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-06 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-07 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-08 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-WEB-01 | RGW-2 | (session decision) | RGW | P | PLANNED |
+| RGW-WEB-02 | RGW-2 | (session decision) | RGW | P | PLANNED |
+| RGW-WEB-03 | RGW-2 | (session decision) | RGW | P | PLANNED |
+| RGW-UX-01 | RGW-3 | (session decision) | RGW | P | PLANNED |
+| RGW-UX-02 | RGW-3 | (session decision) | RGW | P | PLANNED |
+| RGW-UX-03 | RGW-3 | (session decision) | RGW | P | PLANNED |
+| RGW-UX-04 | RGW-4 | (session decision) | RGW | P | PLANNED |
+| RGW-UX-05 | RGW-4 | (session decision) | RGW | P | PLANNED |
+| RGW-TF-01 | RGW-5 | (session decision) | RGW | T | PLANNED |
+| RGW-OPS-01 | RGW-5 | (session decision) | RGW | P | PLANNED |
+| DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | PLANNED |
