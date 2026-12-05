@@ -34,7 +34,8 @@ that phase). `ReadmeTruthLabelsTest` checks every label against those rows in ea
 | Deployed stack on dev: restore drill and replay, mixed-version rollout and rollback, end-to-end and 25-scan load | Implemented | DATA-43, AC-14, AC-16 | P5b-deployment-gate.md |
 | Production availability (99.9%) and launch | Planned | NFR-01 | - |
 | Rule Governance Workbench read API: draft list and detail, proposal queue and detail, exact-origin CORS | Implemented | phase:RGW-1 | RGW-1-gate.md |
-| Rule Governance Workbench: operator web app, review and publication journey | Planned | phase:RGW-2, phase:RGW-3, phase:RGW-4, phase:RGW-5 | - |
+| Rule Governance Workbench web foundation: operator sign-in, generated API types, nginx image with CSP, CI web job | Implemented | phase:RGW-2 | RGW-2-gate.md |
+| Rule Governance Workbench: review and publication journey, deployment | Planned | phase:RGW-3, phase:RGW-4, phase:RGW-5 | - |
 | General-purpose or caller-directed web crawling | Excluded | NG-01, NG-02 | - |
 | Crawling during a company scan; inferring facts from authority documents or the analyst | Excluded | NG-03, NG-10, NG-11 | - |
 | License-sensitive corpora (ISO, CIS, CSA) | Excluded | NG-04 | - |

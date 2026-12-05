@@ -1569,9 +1569,9 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 | RGW-API-06 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
 | RGW-API-07 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
 | RGW-API-08 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
-| RGW-WEB-01 | RGW-2 | (session decision) | RGW | P | PLANNED |
-| RGW-WEB-02 | RGW-2 | (session decision) | RGW | P | PLANNED |
-| RGW-WEB-03 | RGW-2 | (session decision) | RGW | P | PLANNED |
+| RGW-WEB-01 | RGW-2 | (session decision) | RGW | P | IMPLEMENTED |
+| RGW-WEB-02 | RGW-2 | (session decision) | RGW | P | IMPLEMENTED |
+| RGW-WEB-03 | RGW-2 | (session decision) | RGW | P | IMPLEMENTED |
 | RGW-UX-01 | RGW-3 | (session decision) | RGW | P | PLANNED |
 | RGW-UX-02 | RGW-3 | (session decision) | RGW | P | PLANNED |
 | RGW-UX-03 | RGW-3 | (session decision) | RGW | P | PLANNED |
