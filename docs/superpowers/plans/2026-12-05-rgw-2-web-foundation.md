@@ -128,6 +128,10 @@ These came out of a planning spike: a full Angular 22 workspace built in the ses
     - typescript-eslint moves from 8.72.2 to 8.74.0, which clears the 7 moderate findings (minimatch, linter only).
     - Kept and recorded in the evidence: firebase 13.4.0 (4 high, in Firestore and Node-only gRPC; the app imports only `firebase/app` and `firebase/auth`), and `@hey-api/openapi-ts` 0.99.0 (3 critical, 2 high: Windows-only cross-spawn and js-yaml slowdowns in a dev-only generator that reads the committed YAML). Audit's suggested fixes for these are downgrades.
     - Task 8 records `npm --prefix web audit` and `npm --prefix web audit --omit=dev` totals in the evidence.
+17. **D17: gitleaks allowlist for web/ (added during execution, human decision 2026-12-05: "Narrow allowlist (Recommended)").**
+    - The Task 8 gitleaks scan flagged 4 lines under `property-password-literal`. Three are the TypeScript annotation `password: string` and one is the empty form default `password: ['', Validators.required]`. None contains a credential.
+    - `.gitleaks.toml` gains one `[[rules.allowlists]]` entry scoped to `^web/src/.*\.ts$` that skips only a matched value of exactly `string` (with trailing `)`, `,`, `;` or `:`) or `['',`. Every other literal stays flagged; a probe file with a fake literal in `web/src` is still reported.
+    - Task 8 records the scan result and the probe in the security pass.
 
 ## Global Constraints
 
@@ -2527,7 +2531,7 @@ Spec §8 asks for a security check before each gate. Check each item and record 
   - `tar -xf /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw2-scan/web.tar -C /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw2-scan`
   - `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock docker run --rm -v /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw2-scan:/repo ghcr.io/gitleaks/gitleaks:v8.28.0 dir /repo --config /repo/.gitleaks.toml --redact --exit-code 1` (sandbox off)
 
-  Expected: `no leaks found`. If it finds anything, stop and report it by path:line. Never add an allowlist entry.
+  Expected: `no leaks found` with the D17 allowlist entry in place. If it finds anything, stop and report it by path:line. Never add another allowlist entry.
 
 - [ ] **Step 4: Run the gate build**
 

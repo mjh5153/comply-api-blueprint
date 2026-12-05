@@ -24,3 +24,12 @@ condition = "AND"
 paths = ['''\.tf$''']
 regexTarget = "secret"
 regexes = ['''^(?:(?:var|local|each|module|data)\.\S+|google_[a-z0-9_]+\.\S+)$''']
+
+# Human decision 2026-12-05 (RGW-2 D17): TypeScript type annotations and empty form defaults in web/ are not literals.
+# Only a matched value of exactly `string` (with trailing `)`, `,`, `;` or `:`) or `['',` is skipped; every other literal stays flagged.
+[[rules.allowlists]]
+description = "TypeScript type annotations and empty form defaults in web/src (human decision 2026-12-05, D17)"
+condition = "AND"
+paths = ['''^web/src/.*\.ts$''']
+regexTarget = "secret"
+regexes = ['''^string[),;:]*$''', '''^\[\x27\x27,?$''']
