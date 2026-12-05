@@ -127,4 +127,33 @@ class CiWorkflowTest {
         // No long-lived key: no secrets are read by this job.
         assertThat(images).doesNotContain("secrets.");
     }
+
+    @Test
+    @Tag("RGW-WEB-01")
+    void RGWWEB01_webJobChecksTypesLintsTestsBuildsAndRunsTheImageTests() throws Exception {
+        String workflow = Files.readString(RepoPaths.repoRoot().resolve(CI));
+        String web = job(workflow, "web");
+
+        assertThat(web).isNotEmpty().contains(
+                "# implements: RGW-WEB-01",
+                "contents: read",
+                "working-directory: web",
+                "actions/setup-node@v4",
+                "node-version-file: web/.nvmrc",
+                "cache-dependency-path: web/package-lock.json");
+        // Every check runs, in this order: types are current before lint, unit tests before the image.
+        List<String> runs = web.lines().map(String::strip).filter(line -> line.startsWith("run: ")).toList();
+        assertThat(runs).containsExactly(
+                "run: npm ci",
+                "run: npm run api:check",
+                "run: npm run lint",
+                "run: npm run lint:rules",
+                "run: npm test",
+                "run: npm run build",
+                "run: npm run e2e:image",
+                "run: npx playwright install --with-deps chromium",
+                "run: npm run e2e");
+        // The web job reads no secrets, gets no identity token and pushes nothing.
+        assertThat(web).doesNotContain("secrets.", "id-token", "docker push", "needs:");
+    }
 }

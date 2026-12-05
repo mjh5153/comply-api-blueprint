@@ -158,3 +158,58 @@ jobs:
             cosign sign --yes "${image}@${digest}"
             cosign attest --yes --type cyclonedx --predicate platform/target/bom.json "${image}@${digest}"
           done
+
+  web:
+    # implements: RGW-WEB-01
+    # The operator web app (web/): exact install, generated-type check, lint, lint-rule proof, unit tests, build, then
+    # Playwright against the locally built nginx image with every network call faked. Nothing is pushed (RGW-5).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Generated API types are current
+        run: npm run api:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Lint rules reject raw HTML
+        run: npm run lint:rules
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Build the image
+        run: npm run e2e:image
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright
+        run: npm run e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          if-no-files-found: ignore
