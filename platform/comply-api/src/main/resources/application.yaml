@@ -58,6 +58,9 @@ comply:
   # tenant call is refused.
   identity:
     project-id: ${COMPLY_IDP_PROJECT_ID:}
+  # Exact browser origins allowed to call /v1 (RGW-API-08), comma-separated. Empty refuses every cross-origin request.
+  web:
+    origins: ${COMPLY_WEB_ORIGINS:}
   publisher-pool-size: 2
   relay-pool-size: 1
   disposer-pool-size: 1
