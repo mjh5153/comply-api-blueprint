@@ -45,5 +45,15 @@ class ReadCursorTest {
         assertThatThrownBy(() -> ReadCursor.proposalKey(b64.encodeToString(
                 ("p1|" + UUID.randomUUID() + "|").getBytes(StandardCharsets.UTF_8))))
                 .isInstanceOf(AdminCatalogDraftController.InvalidRequest.class);
+
+        for (String unit : List.of("😀", "é")) {
+            ProposalKey longest = new ProposalKey(unit.repeat(512), UUID.randomUUID());
+            String encoded = ReadCursor.proposal(longest);
+            assertThat(encoded.length()).as(unit).isLessThanOrEqualTo(2784);
+            assertThat(ReadCursor.proposalKey(encoded)).isEqualTo(longest);
+            String tooLong = ReadCursor.proposal(new ProposalKey(unit.repeat(513), UUID.randomUUID()));
+            assertThatThrownBy(() -> ReadCursor.proposalKey(tooLong)).as(unit)
+                    .isInstanceOf(AdminCatalogDraftController.InvalidRequest.class);
+        }
     }
 }

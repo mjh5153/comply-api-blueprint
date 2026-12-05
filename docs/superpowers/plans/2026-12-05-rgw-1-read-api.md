@@ -135,7 +135,7 @@ Run from the worktree root; never `cd`. Check `pgrep -fl java | grep plexus-clas
   - `/v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}`
 - Limits: `DEFAULT_LIMIT = 25`, `MAX_LIMIT = 100`; the repository is asked for `limit + 1` rows.
 - Draft order: `created_at desc, draft_id desc`. Proposal order: `unit_locator, proposal_id`.
-- Cursor: base64url without padding of `d1|<Instant.toString()>|<draftId>` or `p1|<proposalId>|<unitLocator>`; at most 1024 characters.
+- Cursor: base64url without padding of `d1|<Instant.toString()>|<draftId>` or `p1|<proposalId>|<unitLocator>`; at most 2784 characters (40-byte prefix + 512 code points × 4 UTF-8 bytes, base64url).
 - Statements per read (counted on the connection): draft page 2 (1 when empty), draft detail 3, proposal page 2, proposal detail 3 (1 when not found).
 - Every 200 from a new read and every problem from the two read controllers: `Cache-Control: no-store`.
 - CORS: setting `comply.web.origins: ${COMPLY_WEB_ORIGINS:}`; filter order `HIGHEST_PRECEDENCE + 15`; URL pattern `/v1/*`; methods `GET`, `POST`; headers `Authorization`, `Content-Type`; no credentials; max age 600 seconds; origin pattern `^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?$|^http://localhost(:[0-9]{1,5})?$`.
@@ -1883,7 +1883,7 @@ Expected: FAIL to compile (`ReadCursor` does not exist).
 /** Opaque keyset cursors: base64url (no padding) of "d1|instant|draftId" or "p1|proposalId|unitLocator". */
 @Implements({"RGW-API-01", "RGW-API-03"})
 public final class ReadCursor {
-    static final int MAX_LENGTH = 1024;
+    static final int MAX_LENGTH = 2784;
     private static final int MAX_LOCATOR = 512;
 
     private ReadCursor() {
@@ -2298,7 +2298,7 @@ In `openapi/admin-catalog.yaml`:
 5. Under `components.parameters`, after `proposalId`, add:
 
 ```yaml
-    cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 1024, pattern: '^[A-Za-z0-9_-]+$'}}
+    cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 2784, pattern: '^[A-Za-z0-9_-]+$'}}
     limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
 ```
 
@@ -2349,7 +2349,7 @@ In `openapi/admin-catalog.yaml`:
       required: [items, nextCursor]
       properties:
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DraftSummary'}}
-        nextCursor: {type: [string, "null"], maxLength: 1024}
+        nextCursor: {type: [string, "null"], maxLength: 2784}
     Decision:
       type: object
       additionalProperties: false
@@ -2394,7 +2394,7 @@ In `openapi/admin-catalog.yaml`:
       properties:
         draftId: {type: string, format: uuid}
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ProposalSummary'}}
-        nextCursor: {type: [string, "null"], maxLength: 1024}
+        nextCursor: {type: [string, "null"], maxLength: 2784}
     CitedUnit:
       type: object
       additionalProperties: false

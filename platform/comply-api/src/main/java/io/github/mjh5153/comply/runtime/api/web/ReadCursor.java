@@ -12,7 +12,8 @@ import java.util.UUID;
 /** Opaque keyset cursors: base64url (no padding) of "d1|instant|draftId" or "p1|proposalId|unitLocator". */
 @Implements({"RGW-API-01", "RGW-API-03"})
 public final class ReadCursor {
-    static final int MAX_LENGTH = 1024;
+    /** Worst case: 40-byte "p1|uuid|" prefix + 512 code points x 4 UTF-8 bytes = 2088 bytes = 2784 base64url chars. */
+    static final int MAX_LENGTH = 2784;
     private static final int MAX_LOCATOR = 512;
 
     private ReadCursor() {
@@ -46,7 +47,8 @@ public final class ReadCursor {
             return null;
         }
         String[] parts = decode(cursor).split("\\|", 3);
-        if (parts.length != 3 || !parts[0].equals("p1") || parts[2].isEmpty() || parts[2].length() > MAX_LOCATOR) {
+        if (parts.length != 3 || !parts[0].equals("p1") || parts[2].isEmpty() 
+                || parts[2].codePointCount(0, parts[2].length()) > MAX_LOCATOR) {
             throw new AdminCatalogDraftController.InvalidRequest();
         }
         return new ProposalKey(parts[2], uuid(parts[1]));
