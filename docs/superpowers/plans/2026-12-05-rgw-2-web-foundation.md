@@ -53,7 +53,7 @@
 - RGW-1 carry items: `docs/superpowers/evidence/RGW-1-gate.md` §9, "Carried to RGW-2".
 - The Gate B decisions below amend the RGW spec once approved.
 
-**Status:** Awaiting Gate B.
+**Status:** Approved at Gate B (human, 2026-12-05, "Approve", on f17428c), with D1–D15 as written.
 
 ## Decisions for Gate B
 
