@@ -1,0 +1,46 @@
+{
+  "name": "comply-web",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "npm@11.17.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test --watch=false",
+    "lint": "ng lint",
+    "lint:rules": "node scripts/check-lint-rules.mjs",
+    "api:generate": "openapi-ts -f openapi-ts.config.mjs",
+    "api:check": "node scripts/check-api.mjs",
+    "e2e:image": "docker build -t comply-web:e2e .",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@angular/cdk": "22.3.2",
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/material": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "firebase": "13.4.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "@eslint/js": "10.0.1",
+    "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.65.2",
+    "angular-eslint": "22.8.0",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vitest": "5.1.2"
+  }
+}
