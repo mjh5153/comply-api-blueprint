@@ -1,3 +1,4 @@
+// implements: RGW-WEB-02
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Problem } from '../api/generated';
 
