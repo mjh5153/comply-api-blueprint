@@ -1,9 +1,36 @@
-# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05
+# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05, RGW-API-01, RGW-API-02, RGW-API-03, RGW-API-04, RGW-API-07
 openapi: 3.1.0
 info:
   title: Comply admin catalog review
   version: "1"
 paths:
+  /v1/admin/catalog-drafts:
+    get:
+      operationId: listDrafts
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema: {enum: [DRAFT_PARSED, DRAFT_AI_PROPOSED, VALIDATED, HUMAN_APPROVED, PUBLISHED, SUPERSEDED, WITHDRAWN, REJECTED]}
+        - {$ref: '#/components/parameters/cursor'}
+        - {$ref: '#/components/parameters/limit'}
+      responses:
+        "200": {description: Drafts, newest first, content: {application/json: {schema: {$ref: '#/components/schemas/DraftPage'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}:
+    get:
+      operationId: getDraft
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses:
+        "200": {description: Draft with its decisions, content: {application/json: {schema: {$ref: '#/components/schemas/DraftDetail'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
   /v1/admin/catalog-drafts/{draftId}/validate:
     post:
       operationId: validateDraft
@@ -48,9 +75,19 @@ paths:
         "503": {$ref: '#/components/responses/Problem'}
     get:
       operationId: listAiProposals
-      parameters: [{$ref: '#/components/parameters/draftId'}]
+      parameters:
+        - {$ref: '#/components/parameters/draftId'}
+        - {name: view, in: query, required: false, schema: {const: summary}}
+        - {name: status, in: query, required: false, schema: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}}
+        - {$ref: '#/components/parameters/cursor'}
+        - {$ref: '#/components/parameters/limit'}
       responses:
-        "200": {description: Proposals, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalListResponse'}}}}
+        "200":
+          description: Without view, every proposal with its document; with view=summary, a page of summaries
+          content:
+            application/json:
+              schema:
+                oneOf: [{$ref: '#/components/schemas/ProposalListResponse'}, {$ref: '#/components/schemas/ProposalSummaryPage'}]
         "400": {$ref: '#/components/responses/Problem'}
         "401": {$ref: '#/components/responses/Problem'}
         "403": {$ref: '#/components/responses/Problem'}
@@ -76,12 +113,25 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/RejectRequest'}}}
       responses: *decisionResponses
+  /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}:
+    get:
+      operationId: getAiProposal
+      parameters: [{$ref: '#/components/parameters/draftId'}, {$ref: '#/components/parameters/proposalId'}]
+      responses:
+        "200": {description: Proposal with evidence and provenance, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalDetail'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
   parameters:
     draftId: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
     proposalId: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+    cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 1024, pattern: '^[A-Za-z0-9_-]+$'}}
+    limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
   responses:
     Problem:
       description: RFC 9457 problem
@@ -153,14 +203,14 @@ components:
               proposal: {type: object}
               findings:
                 type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [code, locator]
-                  properties:
-                    code: {enum: [NOT_ENTAILED, MISSING_CONDITION, LOGIC_ERROR, OVERGENERALIZED, CONFLICT,
-                                  CITATION_WRONG, SOURCE_STALE]}
-                    locator: {type: string}
+                items: {$ref: '#/components/schemas/ProposalFinding'}
+    ProposalFinding:
+      type: object
+      additionalProperties: false
+      required: [code, locator]
+      properties:
+        code: {enum: [NOT_ENTAILED, MISSING_CONDITION, LOGIC_ERROR, OVERGENERALIZED, CONFLICT, CITATION_WRONG, SOURCE_STALE]}
+        locator: {type: string}
     ProposalDecisionResponse:
       type: object
       additionalProperties: false
@@ -168,4 +218,107 @@ components:
       properties:
         proposalId: {type: string, format: uuid}
         status: {enum: [ACCEPTED, REJECTED]}
+    ProposalCounts:
+      type: object
+      additionalProperties: false
+      required: [aiProposed, verifierFailed, accepted, rejected]
+      properties:
+        aiProposed: {type: integer, minimum: 0}
+        verifierFailed: {type: integer, minimum: 0}
+        accepted: {type: integer, minimum: 0}
+        rejected: {type: integer, minimum: 0}
+    DraftSummary:
+      type: object
+      additionalProperties: false
+      required: [draftId, state, version, createdAt, sourceId, requestKey, parserId, unitCount, sourcePublished,
+                 editionNote, proposalCounts]
+      properties:
+        draftId: {type: string, format: uuid}
+        state: {enum: [DRAFT_PARSED, DRAFT_AI_PROPOSED, VALIDATED, HUMAN_APPROVED, PUBLISHED, SUPERSEDED, WITHDRAWN, REJECTED]}
+        version: {type: integer, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        sourceId: {type: string}
+        requestKey: {type: string}
+        parserId: {type: string}
+        unitCount: {type: integer, minimum: 0}
+        sourcePublished: {type: [string, "null"], format: date-time}
+        editionNote: {type: [string, "null"]}
+        proposalCounts: {$ref: '#/components/schemas/ProposalCounts'}
+    DraftPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DraftSummary'}}
+        nextCursor: {type: [string, "null"], maxLength: 1024}
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [action, outcome, role, subjectRef, reason, findings, decidedAt]
+      properties:
+        action: {type: string}
+        outcome: {enum: [SUCCEEDED, FAILED]}
+        role: {type: [string, "null"]}
+        subjectRef: {type: string}
+        reason: {type: [string, "null"]}
+        findings: {type: array, items: {type: string}}
+        decidedAt: {type: string, format: date-time}
+    DraftDetail:
+      type: object
+      additionalProperties: false
+      required: [draft, latestValidation, history]
+      properties:
+        draft: {$ref: '#/components/schemas/DraftSummary'}
+        latestValidation: {oneOf: [{type: "null"}, {$ref: '#/components/schemas/Decision'}]}
+        history: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+    ProposalSummary:
+      type: object
+      additionalProperties: false
+      required: [proposalId, unitLocator, status, confidence, findingCount, stagedAt]
+      properties:
+        proposalId: {type: string, format: uuid}
+        unitLocator: {type: string, minLength: 1, maxLength: 512}
+        status: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}
+        confidence:
+          type: object
+          additionalProperties: false
+          required: [predicate, citation]
+          properties:
+            predicate: {enum: [null, LOW, MEDIUM, HIGH]}
+            citation: {enum: [null, LOW, MEDIUM, HIGH]}
+        findingCount: {type: integer, minimum: 0}
+        stagedAt: {type: string, format: date-time}
+    ProposalSummaryPage:
+      type: object
+      additionalProperties: false
+      required: [draftId, items, nextCursor]
+      properties:
+        draftId: {type: string, format: uuid}
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ProposalSummary'}}
+        nextCursor: {type: [string, "null"], maxLength: 1024}
+    CitedUnit:
+      type: object
+      additionalProperties: false
+      required: [locator, kind, body]
+      properties:
+        locator: {type: string}
+        kind: {type: [string, "null"]}
+        body: {type: [object, "null"]}
+    ProposalDetail:
+      type: object
+      additionalProperties: false
+      required: [proposalId, draftId, unitLocator, status, proposal, findings, citedUnits, history, modelId,
+                 promptVersion, stagedAt]
+      properties:
+        proposalId: {type: string, format: uuid}
+        draftId: {type: string, format: uuid}
+        unitLocator: {type: string, minLength: 1, maxLength: 512}
+        status: {enum: [AI_PROPOSED, VERIFIER_FAILED, ACCEPTED, REJECTED]}
+        proposal: {type: object}
+        findings: {type: array, items: {$ref: '#/components/schemas/ProposalFinding'}}
+        citedUnits: {type: array, maxItems: 11, items: {$ref: '#/components/schemas/CitedUnit'}}
+        history: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+        modelId: {type: [string, "null"]}
+        promptVersion: {type: [string, "null"]}
+        stagedAt: {type: string, format: date-time}
 security: [{bearer: []}]

@@ -14,11 +14,21 @@ import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
 import io.github.mjh5153.comply.review.application.ProposalDecisionResult;
 import io.github.mjh5153.comply.review.application.ProposalReviewService;
 import io.github.mjh5153.comply.review.application.ReviewActor;
+import io.github.mjh5153.comply.review.application.ReviewReadService;
+import io.github.mjh5153.comply.review.application.read.CitedUnit;
+import io.github.mjh5153.comply.review.application.read.Page;
+import io.github.mjh5153.comply.review.application.read.ProposalDetail;
+import io.github.mjh5153.comply.review.application.read.ProposalKey;
+import io.github.mjh5153.comply.review.application.read.ProposalSummary;
+import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewException;
+import io.github.mjh5153.comply.runtime.api.dto.DecisionResponse;
 import io.github.mjh5153.comply.runtime.api.dto.ProposalDecisionResponse;
+import io.github.mjh5153.comply.runtime.api.dto.ProposalDetailResponse;
 import io.github.mjh5153.comply.runtime.api.dto.ProposalListResponse;
+import io.github.mjh5153.comply.runtime.api.dto.ProposalSummaryPageResponse;
 import io.github.mjh5153.comply.runtime.api.dto.RejectRequest;
 import io.github.mjh5153.comply.runtime.api.dto.StartRunResponse;
 import io.github.mjh5153.comply.runtime.api.security.OperatorAccess;
@@ -39,12 +49,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** AI rule proposals for one draft. Off unless COMPLY_AI_PROPOSALS_ENABLED (NG-05). */
 @RestController
 @RequestMapping("/v1/admin/catalog-drafts/{draftId}/ai-proposals")
-@Implements({"FR-06", "NG-05", "OBS-27", "DATA-17"})
+@Implements({"FR-06", "NG-05", "OBS-27", "DATA-17", "RGW-API-03", "RGW-API-04", "RGW-API-05", "RGW-API-07"})
 public class AdminAiProposalController {
     private static final Logger LOG = LoggerFactory.getLogger(AdminAiProposalController.class);
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -54,10 +65,12 @@ public class AdminAiProposalController {
     private final JdbcProposalDecisionRepository proposals;
     private final AgentTelemetry telemetry;
     private final OperatorAccess operators;
+    private final ReviewReadService reads;
 
     public AdminAiProposalController(@Value("${comply.ai.proposals.enabled:false}") boolean enabled,
             AgentWorkflow workflow, ProposalReviewService reviews, JdbcProposalDecisionRepository proposals,
-            AgentTelemetry telemetry, OperatorAccess operators) {
+            AgentTelemetry telemetry, OperatorAccess operators, ReviewReadService reads) {
+        this.reads = reads;
         this.enabled = enabled;
         this.workflow = workflow;
         this.reviews = reviews;
@@ -84,6 +97,44 @@ public class AdminAiProposalController {
                     tree(v.bodyJson()), findings(v.findingsJson())));
         }
         return new ProposalListResponse(id.toString(), items);
+    }
+
+    /** The proposal queue: summaries by unitLocator, paged (RGW-API-03). The flag first, then identity (D4). */
+    @GetMapping(params = "view")
+    public ResponseEntity<ProposalSummaryPageResponse> summaries(@PathVariable String draftId,
+            @RequestParam String view, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String cursor, @RequestParam(required = false) String limit) {
+        ReviewActor actor = actor();
+        actor.requireReader();
+        if (!"summary".equals(view)) {
+            throw new AdminCatalogDraftController.InvalidRequest();
+        }
+        UUID id = AdminCatalogDraftController.id(draftId);
+        ProposalStatus filter = ReadParams.enumValue(ProposalStatus.class, status);
+        ProposalKey after = ReadCursor.proposalKey(cursor);
+        int size = ReadParams.limit(limit);
+        Page<ProposalSummary, ProposalKey> page = reads.proposals(actor, id, filter, after, size);
+        return ReadParams.ok(new ProposalSummaryPageResponse(id.toString(),
+                page.items().stream().map(ProposalSummaryPageResponse.Item::of).toList(),
+                page.next() == null ? null : ReadCursor.proposal(page.next())));
+    }
+
+    /** One proposal with its cited units, history and model provenance (RGW-API-04); one 404 for any miss (D6). */
+    @GetMapping("/{proposalId}")
+    public ResponseEntity<ProposalDetailResponse> detail(@PathVariable String draftId,
+            @PathVariable String proposalId) {
+        ReviewActor actor = actor();
+        actor.requireReader();
+        ProposalDetail d = reads.proposal(actor, AdminCatalogDraftController.id(draftId),
+                AdminCatalogDraftController.id(proposalId));
+        List<ProposalDetailResponse.CitedUnit> units = new ArrayList<>();
+        for (CitedUnit u : d.citedUnits()) {
+            units.add(new ProposalDetailResponse.CitedUnit(u.locator(), u.kind(),
+                    u.bodyJson() == null ? null : tree(u.bodyJson())));
+        }
+        return ReadParams.ok(new ProposalDetailResponse(d.proposalId().toString(), d.draftId().toString(),
+                d.unitLocator(), d.status().name(), tree(d.bodyJson()), findings(d.findingsJson()), units,
+                DecisionResponse.list(d.history()), d.modelId(), d.promptVersion(), d.stagedAt().toString()));
     }
 
     @PostMapping("/{proposalId}/accept")
@@ -155,12 +206,12 @@ public class AdminAiProposalController {
 
     @ExceptionHandler(ReviewException.class)
     ResponseEntity<Map<String, Object>> reviewFailed(ReviewException e) {
-        return AdminProblems.of(e.code());
+        return ReadParams.noStore(AdminProblems.of(e.code()));
     }
 
     @ExceptionHandler({AdminCatalogDraftController.InvalidRequest.class, HttpMessageNotReadableException.class})
     ResponseEntity<Map<String, Object>> invalid(Exception e) {
-        return AdminProblems.invalidRequest();
+        return ReadParams.noStore(AdminProblems.invalidRequest());
     }
 
     /**
@@ -171,6 +222,6 @@ public class AdminAiProposalController {
     ResponseEntity<Map<String, Object>> unexpected(RuntimeException e) {
         LOG.error("ai proposal request failed", kv("event", "ai_proposal_error"),
                 kv("error_type", e.getClass().getSimpleName()));
-        return AdminProblems.of(ReviewErrorCode.UNAVAILABLE);
+        return ReadParams.noStore(AdminProblems.of(ReviewErrorCode.UNAVAILABLE));
     }
 }

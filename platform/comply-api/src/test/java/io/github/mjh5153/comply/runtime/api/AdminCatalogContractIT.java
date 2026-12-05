@@ -111,7 +111,7 @@ class AdminCatalogContractIT {
         for (ResponseEntity<String> response : responses) {
             assertMatches(document, response);
         }
-        assertThat(document.at("/paths").size()).isEqualTo(7);
+        assertThat(document.at("/paths").size()).isEqualTo(10);
         for (String action : List.of("validate", "approve", "reject", "publish")) {
             assertThat(document.at("/paths/~1v1~1admin~1catalog-drafts~1{draftId}~1" + action + "/post").isMissingNode())
                     .as(action).isFalse();
