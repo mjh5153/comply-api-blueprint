@@ -1,0 +1,21 @@
+.spacer {
+  flex: 1 1 auto;
+}
+
+.who {
+  margin-right: 0.5rem;
+  font-size: 0.875rem;
+}
+
+main {
+  padding: 1rem 1.5rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: -10000px;
+}
+
+.skip-link:focus {
+  position: static;
+}

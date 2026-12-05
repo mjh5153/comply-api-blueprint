@@ -1,8 +1,10 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
 import { App } from './app/app';
+import { appConfig } from './app/app.config';
+import { loadAppConfig } from './app/core/config/app-config';
 
-bootstrapApplication(App, appConfig)
-  .catch((err: unknown) => {
-    throw err;
+loadAppConfig()
+  .then((config) => bootstrapApplication(App, appConfig(config)))
+  .catch(() => {
+    document.body.textContent = 'Comply could not start. Try again later.';
   });
