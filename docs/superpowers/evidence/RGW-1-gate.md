@@ -200,4 +200,4 @@ Spec §8 check, read-only, against HEAD 82796cd. Every item passes.
 
 ## 10. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-05 ("Approve RGW-1 gate"), on eb95449.
