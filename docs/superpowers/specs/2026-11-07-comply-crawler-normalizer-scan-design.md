@@ -1561,14 +1561,14 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| RGW-API-01 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-02 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-03 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-04 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-05 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-06 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-07 | RGW-1 | (session decision) | RGW | T | PLANNED |
-| RGW-API-08 | RGW-1 | (session decision) | RGW | T | PLANNED |
+| RGW-API-01 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-02 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-03 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-04 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-05 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-06 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-07 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-API-08 | RGW-1 | (session decision) | RGW | T | IMPLEMENTED |
 | RGW-WEB-01 | RGW-2 | (session decision) | RGW | P | PLANNED |
 | RGW-WEB-02 | RGW-2 | (session decision) | RGW | P | PLANNED |
 | RGW-WEB-03 | RGW-2 | (session decision) | RGW | P | PLANNED |
@@ -1579,4 +1579,4 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 | RGW-UX-05 | RGW-4 | (session decision) | RGW | P | PLANNED |
 | RGW-TF-01 | RGW-5 | (session decision) | RGW | T | PLANNED |
 | RGW-OPS-01 | RGW-5 | (session decision) | RGW | P | PLANNED |
-| DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | PLANNED |
+| DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | IMPLEMENTED |
