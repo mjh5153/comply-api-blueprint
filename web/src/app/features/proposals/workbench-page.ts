@@ -1,4 +1,4 @@
-// implements: RGW-UX-02, RGW-UX-03
+// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-05
 import { DatePipe, JsonPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -21,7 +21,7 @@ import { RouterLink } from '@angular/router';
 import type { RejectReason } from '../../core/api/comply-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { DecisionHistory } from '../../shared/ui/decision-history';
-import { DRAFT_STATE_LABELS, FINDING_LABELS, PROPOSAL_STATUS_LABELS, REJECT_REASONS } from '../../shared/ui/labels';
+import { FINDING_LABELS, REJECT_REASONS, draftStateLabel, proposalStatusLabel } from '../../shared/ui/labels';
 import { PredicateTree } from './predicate-tree';
 import { type ReviewCommand, ReviewStore } from './review-store';
 import { readProposal, unitText } from './rule-proposal';
@@ -51,19 +51,34 @@ export class WorkbenchPage {
   protected readonly rawOpen = signal(false);
   protected readonly reason = signal<RejectReason | null>(null);
   private readonly resultRegion = viewChild<ElementRef<HTMLElement>>('result');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private opened = false;
 
   protected readonly view = computed(() => {
     const proposal = this.store.proposal();
     return proposal === null ? null : readProposal(proposal.proposal);
   });
-  protected readonly units = computed(() =>
-    (this.store.proposal()?.citedUnits ?? []).map((unit) => ({ unit, text: unitText(unit) })),
-  );
+  /** The proposal's own unit first, found by its locator, then the supporting units; each group gets one heading. */
+  protected readonly units = computed(() => {
+    const proposal = this.store.proposal();
+    if (proposal === null) {
+      return [];
+    }
+    const entries = proposal.citedUnits.map((unit) => ({
+      unit,
+      text: unitText(unit),
+      own: unit.locator === proposal.unitLocator,
+    }));
+    const ordered = [...entries.filter((entry) => entry.own), ...entries.filter((entry) => !entry.own)];
+    return ordered.map((entry, index) => {
+      const groupStart = index === 0 || ordered[index - 1].own !== entry.own;
+      return { ...entry, heading: groupStart ? (entry.own ? 'This unit' : 'Supporting units') : null };
+    });
+  });
+  protected readonly isReviewer = computed(() => this.auth.me()?.roles.includes('CATALOG_REVIEWER') ?? false);
   /** Only a reviewer can decide, and only while the draft is still collecting AI proposals. */
   private readonly canDecide = computed(
-    () =>
-      (this.auth.me()?.roles.includes('CATALOG_REVIEWER') ?? false) &&
-      this.store.draft()?.draft.state === 'DRAFT_AI_PROPOSED',
+    () => this.isReviewer() && this.store.draft()?.draft.state === 'DRAFT_AI_PROPOSED',
   );
   protected readonly showAccept = computed(() => this.canDecide() && this.store.proposal()?.status === 'AI_PROPOSED');
   protected readonly showReject = computed(() => {
@@ -71,8 +86,8 @@ export class WorkbenchPage {
     return this.canDecide() && (status === 'AI_PROPOSED' || status === 'VERIFIER_FAILED');
   });
 
-  protected readonly statusLabels = PROPOSAL_STATUS_LABELS;
-  protected readonly draftStateLabels = DRAFT_STATE_LABELS;
+  protected readonly statusLabel = proposalStatusLabel;
+  protected readonly stateLabel = draftStateLabel;
   protected readonly findingLabels = FINDING_LABELS;
   protected readonly rejectReasons = REJECT_REASONS;
 
@@ -85,12 +100,20 @@ export class WorkbenchPage {
         this.rawOpen.set(false);
         this.reason.set(null);
         void this.store.open(draftId, proposalId);
+        // Moving to another proposal keeps this page, so focus would fall to the body; the heading takes it instead.
+        if (this.opened) {
+          afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+        }
+        this.opened = true;
       });
     });
   }
 
+  /** Accept stays focusable while disabled so its hint is announced; a click then does nothing. */
   protected accept(): void {
-    void this.run({ kind: 'accept' });
+    if (this.sourceOpen() && !this.store.busy()) {
+      void this.run({ kind: 'accept' });
+    }
   }
 
   protected reject(): void {

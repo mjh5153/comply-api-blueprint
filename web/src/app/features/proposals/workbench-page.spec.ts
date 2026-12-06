@@ -71,7 +71,11 @@ describe('WorkbenchPage', () => {
   let backend: HttpTestingController;
   const me = signal<Me | null>(operator(['CATALOG_REVIEWER']));
 
-  async function render(status: ProposalDetail['status'], state: DraftSummary['state'] = 'DRAFT_AI_PROPOSED') {
+  async function render(
+    status: ProposalDetail['status'],
+    state: DraftSummary['state'] = 'DRAFT_AI_PROPOSED',
+    answer: ProposalDetail = proposal(status),
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -87,7 +91,7 @@ describe('WorkbenchPage', () => {
     fixture.componentRef.setInput('proposalId', 'p-1');
     await fixture.whenStable();
     backend.expectOne(DRAFT).flush(detail(state));
-    backend.expectOne(`${DRAFT}/ai-proposals/p-1`).flush(proposal(status));
+    backend.expectOne(`${DRAFT}/ai-proposals/p-1`).flush(answer);
     await settle();
     await fixture.whenStable();
     expect(text()).toContain('Proposed rule');
@@ -107,10 +111,23 @@ describe('WorkbenchPage', () => {
     me.set(operator(['CATALOG_REVIEWER']));
   });
 
-  it('RGWUX02 keeps accept disabled until the source text is opened', async () => {
+  /** Accept is disabled with aria-disabled and stays in the tab order, so its hint is announced (RGW-UX-05). */
+  function acceptDisabled(): boolean {
+    const accept = button('Accept proposal');
+    expect(accept?.disabled).toBe(false);
+    return accept?.getAttribute('aria-disabled') === 'true';
+  }
+
+  it('RGWUX02 RGWUX05 keeps accept disabled until the source text is opened, focusable with its hint', async () => {
     await render('AI_PROPOSED');
-    expect(button('Accept proposal')?.disabled).toBe(true);
+    expect(acceptDisabled()).toBe(true);
     expect(text()).toContain('Open the source text before accepting.');
+    expect(button('Accept proposal')?.getAttribute('aria-describedby')).toBe('accept-hint');
+    button('Accept proposal')?.focus();
+    expect(document.activeElement).toBe(button('Accept proposal'));
+    button('Accept proposal')?.click();
+    await fixture.whenStable();
+    backend.expectNone(`${DRAFT}/ai-proposals/p-1/accept`);
 
     const toggle = button('Show source text');
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
@@ -118,7 +135,7 @@ describe('WorkbenchPage', () => {
     await fixture.whenStable();
 
     expect(button('Hide source text')?.getAttribute('aria-expanded')).toBe('true');
-    expect(button('Accept proposal')?.disabled).toBe(false);
+    expect(acceptDisabled()).toBe(false);
   });
 
   it('RGWUX02 shows source text as text, never as markup', async () => {
@@ -167,6 +184,57 @@ describe('WorkbenchPage', () => {
     expect(button('Accept proposal')).toBeUndefined();
     expect(button('Reject proposal')).toBeUndefined();
     expect(text()).toContain('No decision can be made here');
+  });
+
+  it('RGWUX02 names the proposal\'s own unit by its locator, not by its position', async () => {
+    const own = proposal('AI_PROPOSED');
+    const supporting = { locator: 'ecfr:45/164/C/164.308', kind: 'SECTION', body: { heading: 'Administrative safeguards.' } };
+    await render('AI_PROPOSED', 'DRAFT_AI_PROPOSED', { ...own, citedUnits: [supporting, ...own.citedUnits] });
+    const element: HTMLElement = fixture.nativeElement;
+    const sequence = [...element.querySelectorAll('#source-text h3, #source-text article > p:first-child code')].map(
+      (node) => node.textContent?.trim(),
+    );
+    expect(sequence).toEqual([
+      'This unit',
+      'ecfr:45/164/C/164.308(a)(1)(i)',
+      'Supporting units',
+      'ecfr:45/164/C/164.308',
+    ]);
+  });
+
+  it('RGWUX04 tells an operator without the reviewer role which role deciding needs', async () => {
+    me.set(operator(['CATALOG_PUBLISHER']));
+    await render('AI_PROPOSED');
+    expect(text()).toContain('No decision can be made here: Awaiting review, draft AI proposed.');
+    expect(text()).toContain('Accepting and rejecting proposals need the catalog reviewer role.');
+    TestBed.resetTestingModule();
+
+    me.set(operator(['CATALOG_REVIEWER']));
+    await render('ACCEPTED');
+    expect(text()).not.toContain('need the catalog reviewer role');
+  });
+
+  it('RGWUX03 RGWUX05 moving to another proposal resets the accept guard and the reason and focuses the heading', async () => {
+    await render('AI_PROPOSED');
+    const element: HTMLElement = fixture.nativeElement;
+    button('Show source text')?.click();
+    element.querySelector<HTMLInputElement>('input[type="radio"][value="LOGIC_ERROR"]')?.click();
+    await fixture.whenStable();
+    expect(acceptDisabled()).toBe(false);
+    expect(button('Reject proposal')?.disabled).toBe(false);
+
+    fixture.componentRef.setInput('proposalId', 'p-2');
+    await fixture.whenStable();
+    backend.expectOne(DRAFT).flush(detail('DRAFT_AI_PROPOSED'));
+    backend.expectOne(`${DRAFT}/ai-proposals/p-2`).flush({ ...proposal('AI_PROPOSED'), proposalId: 'p-2' });
+    await settle();
+    await fixture.whenStable();
+
+    expect(acceptDisabled()).toBe(true);
+    expect(button('Show source text')?.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
+    expect(button('Reject proposal')?.disabled).toBe(true);
+    expect(document.activeElement).toBe(element.querySelector('h1'));
   });
 
   it('RGWUX03 leaving the page during a command sends nothing more and throws nothing', async () => {

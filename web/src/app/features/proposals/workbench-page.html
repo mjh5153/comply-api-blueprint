@@ -1,7 +1,7 @@
 <p>
   <a [routerLink]="['/drafts', draftId(), 'proposals']">Back to the proposals</a>
 </p>
-<h1>Review proposal</h1>
+<h1 #heading tabindex="-1">Review proposal</h1>
 
 @if (store.loadError(); as error) {
   <p class="error" role="alert">{{ error.message }}</p>
@@ -10,8 +10,8 @@
 @if (store.proposal(); as proposal) {
   @if (store.draft(); as detail) {
     <p class="context">
-      <code>{{ proposal.unitLocator }}</code> · {{ statusLabels[proposal.status] }} · draft of {{ detail.draft.sourceId }},
-      {{ draftStateLabels[detail.draft.state] }}
+      <code>{{ proposal.unitLocator }}</code> · {{ statusLabel(proposal.status) }} · draft of {{ detail.draft.sourceId }},
+      {{ stateLabel(detail.draft.state) }}
     </p>
 
     @if (proposal.status === 'VERIFIER_FAILED') {
@@ -41,11 +41,9 @@
           {{ sourceOpen() ? 'Hide source text' : 'Show source text' }}
         </button>
         <div id="source-text" [hidden]="!sourceOpen()">
-          @for (entry of units(); track entry.unit.locator; let first = $first) {
-            @if (first) {
-              <h3>This unit</h3>
-            } @else if ($index === 1) {
-              <h3>Supporting units</h3>
+          @for (entry of units(); track entry.unit.locator) {
+            @if (entry.heading; as heading) {
+              <h3>{{ heading }}</h3>
             }
             <article>
               <p><code>{{ entry.unit.locator }}</code></p>
@@ -142,6 +140,7 @@
                 mat-flat-button
                 type="button"
                 [disabled]="!sourceOpen() || store.busy()"
+                disabledInteractive
                 [attr.aria-describedby]="sourceOpen() ? null : 'accept-hint'"
                 (click)="accept()"
               >
@@ -167,7 +166,10 @@
           }
         </div>
       } @else {
-        <p>No decision can be made here: {{ statusLabels[proposal.status] }}, draft {{ draftStateLabels[detail.draft.state] }}.</p>
+        <p>No decision can be made here: {{ statusLabel(proposal.status) }}, draft {{ stateLabel(detail.draft.state) }}.</p>
+        @if (!isReviewer()) {
+          <p>Accepting and rejecting proposals need the catalog reviewer role.</p>
+        }
       }
 
       @if (store.busy()) {
@@ -181,6 +183,7 @@
               <p><a [routerLink]="['/drafts', draftId(), 'proposals', next]">Next proposal to review</a></p>
             } @else {
               <p>All proposals in this draft are decided.</p>
+              <p><a [routerLink]="['/drafts', draftId()]">Back to the draft</a></p>
             }
           }
         }

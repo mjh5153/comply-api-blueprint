@@ -1,6 +1,9 @@
 <p><a [routerLink]="['/drafts', draftId()]">Back to the draft</a></p>
 <h1>AI proposals</h1>
-@if (draft.value(); as detail) {
+@if (draftError(); as error) {
+  <p class="error" role="alert">{{ error.message }}</p>
+}
+@if (detail(); as detail) {
   <p class="context">Draft of {{ detail.draft.sourceId }} · {{ detail.draft.editionNote ?? 'edition not stated' }}</p>
 }
 
@@ -14,7 +17,7 @@
           [attr.aria-current]="filter() === option.value ? 'page' : null"
         >
           {{ option.label }}
-          @if (draft.value(); as detail) {
+          @if (detail(); as detail) {
             @let count = option.count(detail.draft.proposalCounts);
             @if (count !== null) {
               ({{ count }})
@@ -26,7 +29,7 @@
   </ul>
 </nav>
 
-<p class="hint">Press j and k to move between proposals; Enter opens one.</p>
+<p class="hint">In the list, press j and k to move between proposals; Enter opens one.</p>
 
 @if (proposals.error(); as error) {
   <p class="error" role="alert">{{ error.message }}</p>
@@ -55,7 +58,7 @@
               <code>{{ item.unitLocator }}</code>
             </a>
           </th>
-          <td>{{ statusLabels[item.status] }}</td>
+          <td>{{ statusLabel(item.status) }}</td>
           <td>{{ item.confidence.predicate }}</td>
           <td>{{ item.confidence.citation }}</td>
           <td>{{ item.findingCount }}</td>

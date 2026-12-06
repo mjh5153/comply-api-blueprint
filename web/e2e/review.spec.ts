@@ -22,8 +22,14 @@ test('RGWUX01 RGWUX02 RGWUX03 an operator reviews a draft from the list to the l
   await expect(page).toHaveURL(/\/drafts\/d-hipaa-0001\/proposals\?status=AI_PROPOSED$/);
   const rows = page.getByRole('table', { name: 'Proposals' }).getByRole('link');
   await expect(rows).toHaveText(['ecfr:45/164/C/164.308(a)(1)(i)', 'ecfr:45/164/C/164.308(a)(1)(ii)(A)']);
+  // j and k act only inside the list (WCAG 2.1.4): from a filter link they move nothing.
+  await page.getByRole('link', { name: 'Awaiting review (2)' }).focus();
   await page.keyboard.press('j');
+  await expect(page.getByRole('link', { name: 'Awaiting review (2)' })).toBeFocused();
+  await rows.nth(0).focus();
   await expect(rows.nth(0)).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press('j');
   await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press('k');
@@ -47,6 +53,7 @@ test('RGWUX01 RGWUX02 RGWUX03 an operator reviews a draft from the list to the l
   await page.getByRole('link', { name: 'Next proposal to review' }).click();
 
   await expect(page).toHaveURL(`${HIPAA}/proposals/p-0002`);
+  await expect(page.getByRole('heading', { name: 'Review proposal' })).toBeFocused();
   await page.getByRole('radio', { name: 'The logic is wrong' }).check();
   await page.getByRole('button', { name: 'Reject proposal' }).click();
   await expect(page.getByText('Proposal rejected.')).toBeVisible();
@@ -58,8 +65,9 @@ test('RGWUX01 RGWUX02 RGWUX03 an operator reviews a draft from the list to the l
   await page.getByRole('radio', { name: 'The source does not support this rule' }).check();
   await page.getByRole('button', { name: 'Reject proposal' }).click();
   await expect(page.getByText('All proposals in this draft are decided.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to the draft' })).toHaveAttribute('href', HIPAA);
 
-  expect(fakes.commands).toEqual([
+  await expect.poll(() => fakes.commands).toEqual([
     { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0001/accept`, body: null },
     { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0002/reject`, body: { reason: 'LOGIC_ERROR' } },
     { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0003/reject`, body: { reason: 'NOT_ENTAILED' } },
@@ -80,7 +88,7 @@ test('RGWUX03 commands are disabled while in flight and nothing shows as decided
   await expect(page.getByRole('button', { name: 'Reject proposal' })).toBeDisabled();
   await expect(page.locator('.context')).toContainText('Awaiting review');
   await expect(page.getByText('Proposal accepted.')).toHaveCount(0);
-  expect(fakes.commands).toHaveLength(1);
+  await expect.poll(() => fakes.commands).toHaveLength(1);
 
   fakes.releaseCommands();
   await expect(page.getByText('Proposal accepted.')).toBeVisible();
@@ -112,6 +120,7 @@ test('RGWUX03 an operator without the reviewer role sees no commands', async ({ 
   await signIn(page, `${HIPAA}/proposals/p-0001`);
 
   await expect(page.getByText('No decision can be made here: Awaiting review, draft AI proposed.')).toBeVisible();
+  await expect(page.getByText('Accepting and rejecting proposals need the catalog reviewer role.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Accept proposal' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reject proposal' })).toHaveCount(0);
 });

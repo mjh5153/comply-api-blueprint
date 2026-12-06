@@ -1,4 +1,4 @@
-// implements: RGW-UX-01
+// implements: RGW-UX-01, RGW-UX-05
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -15,9 +15,10 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { ComplyApi } from '../../core/api/comply-api';
+import { toUiError } from '../../core/errors/ui-error';
 import type { ProposalSummary } from '../../core/api/generated';
 import { PagedList } from '../../shared/data/paged-list';
-import { PROPOSAL_STATUS_LABELS } from '../../shared/ui/labels';
+import { proposalStatusLabel } from '../../shared/ui/labels';
 import { QUEUE_FILTERS, queueStep, toQueueFilter } from './queue-filter';
 
 /**
@@ -30,7 +31,7 @@ import { QUEUE_FILTERS, queueStep, toQueueFilter } from './queue-filter';
   templateUrl: './queue-page.html',
   styleUrl: './proposals.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'onKey($event)' },
+  host: { '(keydown)': 'onKey($event)' },
 })
 export class QueuePage {
   private readonly api = inject(ComplyApi);
@@ -41,11 +42,14 @@ export class QueuePage {
 
   protected readonly filter = computed(() => toQueueFilter(this.status()));
   protected readonly filters = QUEUE_FILTERS;
-  protected readonly statusLabels = PROPOSAL_STATUS_LABELS;
+  protected readonly statusLabel = proposalStatusLabel;
   protected readonly draft = rxResource({
     params: () => this.draftId(),
     stream: ({ params }) => this.api.getDraft(params),
   });
+  /** The draft, or null while loading or after a failed read; reading an errored resource's value would throw. */
+  protected readonly detail = computed(() => (this.draft.hasValue() ? this.draft.value() : null));
+  protected readonly draftError = computed(() => (this.draft.status() === 'error' ? toUiError(this.draft.error()) : null));
   protected readonly proposals = new PagedList<ProposalSummary>((cursor) => {
     const filter = this.filter();
     return this.api.listProposals(this.draftId(), {
@@ -64,15 +68,15 @@ export class QueuePage {
     });
   }
 
+  /** j and k act only while a proposal link has focus, so they never fire elsewhere on the page (WCAG 2.1.4). */
   protected onKey(event: KeyboardEvent): void {
     const step = queueStep(event);
     const links = this.rowLinks().map((ref) => ref.nativeElement);
-    if (step === null || links.length === 0) {
+    const current = links.findIndex((link) => link === event.target);
+    if (step === null || current === -1) {
       return;
     }
     event.preventDefault();
-    const current = links.findIndex((link) => link === document.activeElement);
-    const next = current === -1 ? 0 : Math.min(Math.max(current + step, 0), links.length - 1);
-    links[next].focus();
+    links[Math.min(Math.max(current + step, 0), links.length - 1)].focus();
   }
 }
