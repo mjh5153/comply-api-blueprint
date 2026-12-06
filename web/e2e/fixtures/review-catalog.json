@@ -1,0 +1,449 @@
+{
+  "drafts": [
+    {
+      "draft": {
+        "draftId": "d-hipaa-0001",
+        "state": "DRAFT_AI_PROPOSED",
+        "version": 3,
+        "createdAt": "2026-12-01T08:00:00Z",
+        "sourceId": "ecfr-title45-hipaa",
+        "requestKey": "e2e-hipaa",
+        "parserId": "ecfr-full-xml",
+        "unitCount": 412,
+        "sourcePublished": "2026-11-19",
+        "editionNote": "eCFR Title 45 as amended through 2026-11-19"
+      },
+      "latestValidation": null,
+      "history": [],
+      "proposals": [
+        {
+          "proposalId": "p-0001",
+          "unitLocator": "ecfr:45/164/C/164.308(a)(1)(i)",
+          "status": "AI_PROPOSED",
+          "proposal": {
+            "schemaVersion": "rule-proposal/1",
+            "operation": "propose",
+            "unitLocator": "ecfr:45/164/C/164.308(a)(1)(i)",
+            "predicate": {
+              "schemaVersion": "predicate/1",
+              "root": {
+                "op": "all",
+                "of": [
+                  {
+                    "op": "fact.in",
+                    "fact": "entity.kind",
+                    "values": [
+                      "covered_entity",
+                      "business_associate"
+                    ]
+                  },
+                  {
+                    "op": "fact.equals",
+                    "fact": "entity.handles_ephi",
+                    "value": true
+                  }
+                ]
+              }
+            },
+            "requiredFacts": [
+              "entity.handles_ephi",
+              "entity.kind"
+            ],
+            "ambiguities": [
+              "Whether <b>security violations</b> include attempted violations is not stated."
+            ],
+            "confidence": {
+              "predicate": "HIGH",
+              "citation": "MEDIUM"
+            },
+            "supportingLocators": [
+              "ecfr:45/164/C/164.308(a)(1)(i)",
+              "ecfr:45/164/C/164.308"
+            ]
+          },
+          "findings": [],
+          "citedUnits": [
+            {
+              "locator": "ecfr:45/164/C/164.308(a)(1)(i)",
+              "kind": "REQUIREMENT",
+              "body": {
+                "designator": "(i)",
+                "heading": "Standard: Security management process.",
+                "text": "Standard: Security management process. Implement policies and procedures to prevent, detect, contain, and correct security violations."
+              }
+            },
+            {
+              "locator": "ecfr:45/164/C/164.308",
+              "kind": "SECTION",
+              "body": {
+                "heading": "§ 164.308 Administrative safeguards.",
+                "section": "164.308"
+              }
+            }
+          ],
+          "history": [],
+          "modelId": "gemini-e2e",
+          "promptVersion": "rule-proposal/1",
+          "stagedAt": "2026-12-01T08:10:00Z"
+        },
+        {
+          "proposalId": "p-0002",
+          "unitLocator": "ecfr:45/164/C/164.308(a)(1)(ii)(A)",
+          "status": "AI_PROPOSED",
+          "proposal": {
+            "schemaVersion": "rule-proposal/1",
+            "operation": "propose",
+            "unitLocator": "ecfr:45/164/C/164.308(a)(1)(ii)(A)",
+            "predicate": {
+              "schemaVersion": "predicate/1",
+              "root": {
+                "op": "exception",
+                "locator": "ecfr:45/164/C/164.308(a)(1)(ii)(A)",
+                "unless": {
+                  "op": "fact.exists",
+                  "fact": "entity.risk_analysis_date"
+                }
+              }
+            },
+            "requiredFacts": [
+              "entity.risk_analysis_date"
+            ],
+            "ambiguities": [],
+            "confidence": {
+              "predicate": "MEDIUM",
+              "citation": "HIGH"
+            },
+            "supportingLocators": [
+              "ecfr:45/164/C/164.308(a)(1)(ii)(A)"
+            ]
+          },
+          "findings": [],
+          "citedUnits": [
+            {
+              "locator": "ecfr:45/164/C/164.308(a)(1)(ii)(A)",
+              "kind": "REQUIREMENT",
+              "body": {
+                "designator": "(A)",
+                "heading": "Risk analysis (Required).",
+                "text": "Risk analysis (Required). Conduct an accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of electronic protected health information held by the covered entity or business associate."
+              }
+            }
+          ],
+          "history": [],
+          "modelId": "gemini-e2e",
+          "promptVersion": "rule-proposal/1",
+          "stagedAt": "2026-12-01T08:11:00Z"
+        },
+        {
+          "proposalId": "p-0003",
+          "unitLocator": "ecfr:45/164/C/164.308(a)(3)(i)",
+          "status": "VERIFIER_FAILED",
+          "proposal": {
+            "schemaVersion": "rule-proposal/1",
+            "operation": "propose",
+            "unitLocator": "ecfr:45/164/C/164.308(a)(3)(i)",
+            "predicate": {
+              "schemaVersion": "predicate/1",
+              "root": {
+                "op": "fact.atLeast",
+                "fact": "entity.workforce_count",
+                "min": 1
+              }
+            },
+            "requiredFacts": [
+              "entity.workforce_count"
+            ],
+            "ambiguities": [
+              "The paragraph does not set a workforce size."
+            ],
+            "confidence": {
+              "predicate": "LOW",
+              "citation": "LOW"
+            },
+            "supportingLocators": [
+              "ecfr:45/164/C/164.308(a)(3)(i)"
+            ]
+          },
+          "findings": [
+            {
+              "code": "NOT_ENTAILED",
+              "locator": "ecfr:45/164/C/164.308(a)(3)(i)"
+            }
+          ],
+          "citedUnits": [
+            {
+              "locator": "ecfr:45/164/C/164.308(a)(3)(i)",
+              "kind": "REQUIREMENT",
+              "body": {
+                "designator": "(i)",
+                "heading": "Standard: Workforce security.",
+                "text": "Standard: Workforce security. Implement policies and procedures to ensure that all members of its workforce have appropriate access to electronic protected health information, as provided under paragraph (a)(4) of this section, and to prevent those workforce members who do not have access under paragraph (a)(4) of this section from obtaining access to electronic protected health information."
+              }
+            }
+          ],
+          "history": [],
+          "modelId": "gemini-e2e",
+          "promptVersion": "rule-proposal/1",
+          "stagedAt": "2026-12-01T08:12:00Z"
+        }
+      ]
+    },
+    {
+      "draft": {
+        "draftId": "d-nist-0001",
+        "state": "VALIDATED",
+        "version": 5,
+        "createdAt": "2026-11-28T08:00:00Z",
+        "sourceId": "nist-sp-800-53-r5-oscal",
+        "requestKey": "e2e-nist",
+        "parserId": "oscal-catalog-json",
+        "unitCount": 1189,
+        "sourcePublished": null,
+        "editionNote": null
+      },
+      "latestValidation": {
+        "action": "VALIDATE",
+        "outcome": "SUCCEEDED",
+        "role": "CATALOG_REVIEWER",
+        "subjectRef": "reviewer-2",
+        "reason": null,
+        "findings": [],
+        "decidedAt": "2026-12-02T10:00:00Z"
+      },
+      "history": [
+        {
+          "action": "VALIDATE",
+          "outcome": "SUCCEEDED",
+          "role": "CATALOG_REVIEWER",
+          "subjectRef": "reviewer-2",
+          "reason": null,
+          "findings": [],
+          "decidedAt": "2026-12-02T10:00:00Z"
+        }
+      ],
+      "proposals": [
+        {
+          "proposalId": "p-0101",
+          "unitLocator": "nist:ac-2/ac-2_smt.a",
+          "status": "ACCEPTED",
+          "proposal": {
+            "schemaVersion": "rule-proposal/1",
+            "operation": "propose",
+            "unitLocator": "nist:ac-2/ac-2_smt.a",
+            "predicate": {
+              "schemaVersion": "predicate/1",
+              "root": {
+                "op": "scope.includes",
+                "locator": "nist:ac-2"
+              }
+            },
+            "requiredFacts": [],
+            "ambiguities": [],
+            "confidence": {
+              "predicate": "HIGH",
+              "citation": "HIGH"
+            },
+            "supportingLocators": [
+              "nist:ac-2/ac-2_smt.a",
+              "nist:ac-2"
+            ]
+          },
+          "findings": [],
+          "citedUnits": [
+            {
+              "locator": "nist:ac-2/ac-2_smt.a",
+              "kind": "PART",
+              "body": {
+                "id": "ac-2_smt.a",
+                "name": "item",
+                "props": [
+                  {
+                    "name": "label",
+                    "value": "a."
+                  }
+                ],
+                "prose": "Define and document the types of accounts allowed and specifically prohibited for use within the system;"
+              }
+            },
+            {
+              "locator": "nist:ac-2",
+              "kind": "CONTROL",
+              "body": {
+                "class": "SP800-53",
+                "group": "ac",
+                "id": "ac-2",
+                "links": [
+                  {
+                    "href": "#2956e175-f674-43f4-b1b9-e074ad9fc39c",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "#388a3aa2-5d85-4bad-b8a3-77db80d63c4f",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "#53df282b-8b3f-483a-bad1-6a8b8ac00114",
+                    "rel": "reference"
+                  },
+                  {
+                    "href": "#ac-3",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-5",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-6",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-17",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-18",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-20",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ac-24",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#au-2",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#au-12",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#cm-5",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ia-2",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ia-4",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ia-5",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ia-8",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ma-3",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ma-5",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#pe-2",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#pl-4",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ps-2",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ps-4",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ps-5",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#ps-7",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#pt-2",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#pt-3",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#sc-7",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#sc-12",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#sc-13",
+                    "rel": "related"
+                  },
+                  {
+                    "href": "#sc-37",
+                    "rel": "related"
+                  }
+                ],
+                "props": [
+                  {
+                    "class": "zero-padded",
+                    "name": "label",
+                    "value": "AC-02"
+                  },
+                  {
+                    "name": "label",
+                    "value": "AC-2"
+                  },
+                  {
+                    "class": "sp800-53a",
+                    "name": "label",
+                    "value": "AC-02"
+                  },
+                  {
+                    "name": "sort-id",
+                    "value": "ac-02"
+                  },
+                  {
+                    "name": "implementation-level",
+                    "ns": "http://csrc.nist.gov/ns/rmf",
+                    "value": "organization"
+                  }
+                ],
+                "title": "Account Management",
+                "withdrawn": false
+              }
+            }
+          ],
+          "history": [
+            {
+              "action": "ACCEPT_PROPOSAL",
+              "outcome": "SUCCEEDED",
+              "role": "CATALOG_REVIEWER",
+              "subjectRef": "reviewer-2",
+              "reason": null,
+              "findings": [],
+              "decidedAt": "2026-12-02T09:15:00Z"
+            }
+          ],
+          "modelId": "gemini-e2e",
+          "promptVersion": "rule-proposal/1",
+          "stagedAt": "2026-11-28T08:10:00Z"
+        }
+      ]
+    }
+  ]
+}
