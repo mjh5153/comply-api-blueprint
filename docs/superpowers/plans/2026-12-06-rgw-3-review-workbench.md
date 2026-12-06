@@ -46,7 +46,7 @@
 - RGW-2 carry items: `docs/superpowers/evidence/RGW-2-gate.md` §10, "Still open", items marked RGW-3. RGW-1 left none for RGW-3.
 - The Gate B decisions below amend the RGW spec once approved.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-12-06, "Subagent driven", on fa4c480), with D1–D12 as written.
 
 ## Decisions for Gate B
 
