@@ -136,7 +136,7 @@ These came out of a planning spike: the RGW-2 `web/` workspace copied to the ses
 ### Safety
 
 - **Network.**
-  - No test contacts any host other than `localhost`. Playwright fakes every external call with `page.route`. The fake API origin is `http://localhost:9`, which nothing listens on.
+  - No test contacts any host other than `localhost`. Playwright fakes the Identity Toolkit, Secure Token and API calls with `page.route`; there is no catch-all route. The control that stops any other request is the served CSP: `default-src 'self'`, and `connect-src` lists only the three hosts the fakes route. The fake API origin is `http://localhost:9`, which nothing listens on.
   - No live-authority crawling, and sources are never downloaded again. The fixture is built from committed golden files only.
 - **Cloud.** The P5b deploy approval does not cover this plan. No `terraform`, no `gcloud`, no GCP authentication, no image push, no deploy.
 - **Credentials.** Never print or use credential values; refer to them by path:line, SHA-256 prefix and length. Fakes are the literal strings `fake-api-key`, `operators-e2e`, `not-a-real-password` and generated fake JWTs. New gitleaks allowlist entries need a human decision.
@@ -4662,8 +4662,8 @@ Spec §8 asks for a security check before each gate. Check each item and record 
   - `lint:rules` passes.
   - The unit test `RGWUX02 shows source text as text, never as markup` passes. The Playwright journey shows the `<b>` ambiguity as text, and `main b` has a count of 0.
 - **No external links.** `grep -rn 'http' web/src/app/features web/src/app/shared` finds no URL in a template. Every link uses `routerLink`. The journey asserts that `main a[href^="http"]` has a count of 0.
-- **IDs in URLs.** `ComplyApi` encodes every ID (unit test `RGWUX01 encodes IDs so they cannot add a path segment or a query`).
-- **Commands.** Accept sends no body, and reject sends only `{reason}` (unit test `RGWUX03 accepts with no body and rejects with only the reason code`; the journey checks `fakes.commands`). No command is retried automatically.
+- **IDs in URLs.** `ComplyApi` encodes every ID (unit test `RGWUX01 encodes IDs so they cannot add a path segment or a query`). An ID of exactly `.` or `..` (for example from a crafted `/drafts/%2E%2E/...` link) is still a dot segment and removes one path segment; the effect is limited to a GET on the same API origin with the operator's token. Commands use IDs from the server's response, not from the URL. Record this as open.
+- **Commands.** Accept sends no body, and reject sends only `{reason}` (unit test `RGWUX03 accepts with no body and rejects with only the reason code`; the journey checks `fakes.commands`). No command is retried by the app itself. The interceptor sends any request, commands included, once more after a 401 and a token refresh; this is safe because the server refuses a 401 before it runs the command.
 - **Session.**
   - A failed refresh ends the session.
   - Concurrent 401s sign out once.
