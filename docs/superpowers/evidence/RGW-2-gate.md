@@ -211,4 +211,4 @@ Leak scan with gitleaks v8.28.0 over a copy of the `web/` working tree plus `.gi
 
 ## 11. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-05 ("Approve"), on e415ace.
