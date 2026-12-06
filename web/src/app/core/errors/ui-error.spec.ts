@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { toUiError } from './ui-error';
+import { changedMessage, toUiError } from './ui-error';
 
 function failure(status: number, body: unknown = null): HttpErrorResponse {
   return new HttpErrorResponse({ status, error: body });
@@ -40,5 +40,11 @@ describe('toUiError', () => {
     expect(toUiError(failure(401)).kind).toBe('signedOut');
     expect(toUiError(failure(422)).kind).toBe('invalid');
     expect(toUiError(new Error('boom')).kind).toBe('unavailable');
+  });
+
+  it('RGWUX03 names the state the item is in now', () => {
+    expect(changedMessage('Accepted (draft: Validated)')).toBe(
+      'This item changed since you opened it. It is now Accepted (draft: Validated).',
+    );
   });
 });

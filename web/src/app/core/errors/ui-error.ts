@@ -59,6 +59,11 @@ export function toUiError(error: unknown): UiError {
   return ui(byCode ?? byStatus(error.status));
 }
 
+/** The conflict message after the item was reloaded: names the state the server holds now (spec section 6). */
+export function changedMessage(now: string): string {
+  return `${MESSAGES.changed} It is now ${now}.`;
+}
+
 function problemCode(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) {
     return undefined;
