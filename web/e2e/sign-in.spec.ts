@@ -9,9 +9,12 @@ test('RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing 
 
   await signIn(page);
 
-  await expect(page.getByRole('heading', { name: 'Operator workspace' })).toBeVisible();
-  await expect(page.getByText('Signed in as operator-1.')).toBeVisible();
-  expect(fakes.apiAuthorizations).toEqual([expect.stringMatching(/^Bearer [\w-]+\.[\w-]+\.unsigned$/)]);
+  await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
+  await expect(page.locator('mat-toolbar .who')).toHaveText('operator-1');
+  await expect(page.getByText('No drafts yet.')).toBeVisible();
+  const bearer = expect.stringMatching(/^Bearer [\w-]+\.[\w-]+\.unsigned$/);
+  expect(fakes.meAuthorizations).toEqual([bearer]);
+  expect(fakes.apiAuthorizations).toEqual([bearer, bearer]);
   expect(violations).toEqual([]);
 
   const storage = await page.evaluate(async () => ({
@@ -48,11 +51,11 @@ test('RGWWEB02 the skip link moves focus to main without leaving the page', asyn
 test('RGWWEB02 a reload ends the session', async ({ page }) => {
   await installFakes(page);
   await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Operator workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
 
   await page.reload();
 
-  await expect(page).toHaveURL(/\/sign-in\?returnUrl=%2F$/);
+  await expect(page).toHaveURL(/\/sign-in\?returnUrl=%2Fdrafts$/);
 });
 
 test('RGWWEB02 a 401 refreshes the token once and retries', async ({ page }) => {
@@ -60,10 +63,10 @@ test('RGWWEB02 a 401 refreshes the token once and retries', async ({ page }) => 
 
   await signIn(page);
 
-  await expect(page.getByRole('heading', { name: 'Operator workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
   expect(fakes.refreshCount()).toBe(1);
-  expect(fakes.apiAuthorizations).toHaveLength(2);
-  expect(fakes.apiAuthorizations[0]).not.toBe(fakes.apiAuthorizations[1]);
+  expect(fakes.meAuthorizations).toHaveLength(2);
+  expect(fakes.meAuthorizations[0]).not.toBe(fakes.meAuthorizations[1]);
 });
 
 test('RGWWEB02 a second 401 keeps the operator on sign-in', async ({ page }) => {

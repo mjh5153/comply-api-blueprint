@@ -38,6 +38,21 @@ test('RGWWEB03 hashed build output is immutable and index.html has no inline scr
   }
 });
 
+test('RGWWEB03 lazy-loaded chunks are immutable too', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  const main = /src="(main-[A-Z0-9]{8}\.js)"/.exec(html)?.[1];
+  expect(main).toBeDefined();
+  const code = await (await request.get(`/${main}`)).text();
+  const chunks = [...new Set([...code.matchAll(/chunk-[A-Za-z0-9_-]{8}\.js/g)].map((m) => m[0]))];
+  expect(chunks.length).toBeGreaterThanOrEqual(4);
+  for (const chunk of chunks) {
+    const response = await request.get(`/${chunk}`);
+    expect(response.status(), chunk).toBe(200);
+    expect(response.headers()['cache-control'], chunk).toBe('public, max-age=31536000, immutable');
+    expectSecurityHeaders(response);
+  }
+});
+
 test('RGWWEB03 config.json comes from the environment and is never cached', async ({ request }) => {
   const response = await request.get('/config.json');
   expect(response.headers()['cache-control']).toBe('no-store');
@@ -53,6 +68,7 @@ test('RGWWEB03 config.json comes from the environment and is never cached', asyn
 test('RGWWEB03 missing files are 404, not the app shell', async ({ request }) => {
   const cacheByPath: Record<string, string> = {
     '/missing-ABCDEFGH.js': 'no-store',
+    '/chunk-abcdEF_h.js': 'no-store',
     '/missing.png': 'no-cache',
     '/.env': 'no-cache',
   };

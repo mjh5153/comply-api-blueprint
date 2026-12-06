@@ -31,8 +31,9 @@ server {
         sub_filter 'COMPLY_CSP_NONCE' '$request_id';
     }
 
-    # Build output named <name>-<8-character hash>.js|.css (outputHashing all) never changes.
-    location ~ "^/[A-Za-z0-9_-]+-[A-Z0-9]{8}\.(js|css)$" {
+    # Build output named <name>-<8-character hash>.js|.css (outputHashing all) never changes. Entry files use upper case
+    # and digits (main-YHQSMEII.js); lazy chunks use the base64url alphabet (chunk-B4IMO66_.js).
+    location ~ "^/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.(js|css)$" {
         include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control $comply_asset_cache always;
         try_files $uri =404;
