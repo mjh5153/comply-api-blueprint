@@ -576,9 +576,11 @@ module.exports = defineConfig([
 
 - [ ] **Step 6: Prove the rule fires, then restore**
 
-1. In `web/src/app/core/auth/sign-in-page.ts`, delete the line `changeDetection: ChangeDetectionStrategy.OnPush,`.
-2. Run `npm --prefix web run lint`. Expected: FAIL with `@angular-eslint/prefer-on-push-component-change-detection` on `sign-in-page.ts`.
-3. Run `git checkout -- web/src/app/core/auth/sign-in-page.ts`. This file has no other change in this task.
+In Angular 22, OnPush is the default when `changeDetection` is omitted. The rule flags a component that opts out with `ChangeDetectionStrategy.Eager` (or the deprecated `Default`).
+
+1. In `web/src/app/core/auth/sign-in-page.ts`, change `changeDetection: ChangeDetectionStrategy.OnPush,` to `changeDetection: ChangeDetectionStrategy.Eager,`.
+2. Run `npm --prefix web run lint`. Expected: FAIL with `@angular-eslint/prefer-on-push-component-change-detection` on `sign-in-page.ts` ("Components should not opt out of the default ChangeDetectionStrategy.OnPush change detection strategy").
+3. Edit the line back to `ChangeDetectionStrategy.OnPush`. `git diff -- web/src/app/core/auth/sign-in-page.ts` prints nothing.
 4. Run `npm --prefix web run lint`. Expected: "All files pass linting."
 
 Record the failing lint line in the task report.
