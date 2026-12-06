@@ -37,7 +37,7 @@
 - RGW-3 carry items: `docs/superpowers/evidence/RGW-3-gate.md` §8 and §11, "Still open", items marked RGW-4.
 - The Gate B decisions below amend the RGW spec once approved.
 
-**Status:** Draft for Gate B.
+**Status:** Approved at Gate B (human, 2026-12-06, "Approve gate b and build subagent-driven", on b5d1996), with D1–D12 as written.
 
 ## Decisions for Gate B
 
