@@ -1,12 +1,15 @@
 <p><a routerLink="/drafts">All drafts</a></p>
-@if (error(); as error) {
-  <h1>Draft</h1>
+@if (store.loadError(); as error) {
+  @if (store.draft() === null) {
+    <h1>Draft</h1>
+  }
   <p class="error" role="alert">{{ error.message }}</p>
-} @else if (detail.value(); as detail) {
+}
+@if (store.draft(); as detail) {
   <h1>Draft of {{ detail.draft.sourceId }}</h1>
   <dl>
     <dt>State</dt>
-    <dd>{{ stateLabels[detail.draft.state] }}</dd>
+    <dd>{{ stateLabel(detail.draft.state) }}</dd>
     <dt>Edition</dt>
     <dd>{{ detail.draft.editionNote ?? 'Not stated' }}</dd>
     <dt>Source published</dt>
@@ -54,7 +57,7 @@
     @if (validation.findings.length > 0) {
       <ul>
         @for (finding of validation.findings; track $index) {
-          <li><code>{{ finding }}</code></li>
+          <li>{{ findingLabel(finding) }} (<code>{{ finding }}</code>)</li>
         }
       </ul>
     }
@@ -62,9 +65,68 @@
     <p>Not validated yet.</p>
   }
 
+  <section aria-labelledby="commands-heading">
+    <h2 id="commands-heading">Review and publication</h2>
+    @if (actions(); as actions) {
+      @for (note of actions.notes; track note) {
+        <p>{{ note }}</p>
+      }
+      @if (anyAction()) {
+        <div class="actions">
+          @if (actions.validate) {
+            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="validate()">Validate draft</button>
+          }
+          @if (actions.approve) {
+            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="approve()">Approve draft</button>
+          }
+          @if (actions.publish) {
+            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="publish()">Publish draft…</button>
+          }
+          @if (actions.reject) {
+            <fieldset>
+              <legend id="draft-reject-legend">Reason for rejecting the draft</legend>
+              <mat-radio-group
+                [value]="reason()"
+                (change)="chooseReason($event.value)"
+                aria-labelledby="draft-reject-legend"
+              >
+                @for (option of rejectReasons; track option.code) {
+                  <mat-radio-button [value]="option.code">{{ option.label }}</mat-radio-button>
+                }
+              </mat-radio-group>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="reason() === null || store.busy()"
+                (click)="reject()"
+              >
+                Reject draft…
+              </button>
+            </fieldset>
+          }
+        </div>
+      }
+    }
+    @if (store.busy()) {
+      <p role="status">Sending…</p>
+    }
+    <div #result tabindex="-1" role="status" class="result">
+      @if (store.result(); as result) {
+        <p [class.error]="!result.ok">{{ result.message }}</p>
+        @if (result.findings.length > 0) {
+          <ul>
+            @for (finding of result.findings; track $index) {
+              <li>{{ findingLabel(finding) }} (<code>{{ finding }}</code>)</li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  </section>
+
   <h2>Decision history</h2>
   <app-decision-history [decisions]="detail.history" caption="Draft decision history" />
-} @else {
+} @else if (store.loadError() === null) {
   <h1>Draft</h1>
   <p role="status">Loading…</p>
 }
