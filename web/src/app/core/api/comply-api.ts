@@ -1,3 +1,4 @@
+// implements: RGW-WEB-02
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';

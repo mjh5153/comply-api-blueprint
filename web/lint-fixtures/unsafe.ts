@@ -7,4 +7,7 @@ export function sinks(element: HTMLElement, value: string): void {
   element.innerHTML = value; // unsafe: innerHTML
   element.insertAdjacentHTML('beforeend', value); // unsafe: insertAdjacentHTML
   document.write(value); // unsafe: document.write
+  document.writeln(value); // unsafe: document.writeln
+  element.setAttribute('innerHTML', value); // unsafe: innerHTML string literal
+  Object.assign(element, { ['outerHTML']: value }); // unsafe: outerHTML string literal
 }

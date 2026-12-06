@@ -20,10 +20,10 @@ const actual = results.flatMap((result) =>
 );
 const missing = expected.filter((hit) => !actual.includes(hit));
 const extra = actual.filter((hit) => !expected.includes(hit));
-if (expected.length !== 6 || missing.length > 0 || extra.length > 0 || actual.length !== expected.length) {
+if (expected.length !== 9 || missing.length > 0 || extra.length > 0 || actual.length !== expected.length) {
   console.error(`Lint rules did not match the fixtures. Missing: ${missing.join(', ') || 'none'}. ` +
-    `Unexpected: ${extra.join(', ') || 'none'}. Marked lines: ${expected.length} (want 6).`);
+    `Unexpected: ${extra.join(', ') || 'none'}. Marked lines: ${expected.length} (want 9).`);
   process.exitCode = 1;
 } else {
-  console.log('Lint rules reject all 6 raw-HTML sinks in lint-fixtures.');
+  console.log('Lint rules reject all 9 raw-HTML sinks in lint-fixtures.');
 }

@@ -31,6 +31,8 @@ module.exports = defineConfig([
         { selector: "Identifier[name=/^(innerHTML|outerHTML)$/]", message: UNSAFE_HTML_MESSAGE },
         { selector: "Identifier[name='insertAdjacentHTML']", message: UNSAFE_HTML_MESSAGE },
         { selector: "MemberExpression[property.name='write'][object.name='document']", message: UNSAFE_HTML_MESSAGE },
+        { selector: "Literal[value=/^(innerHTML|outerHTML)$/i]", message: UNSAFE_HTML_MESSAGE },
+        { selector: "MemberExpression[object.name='document'][property.name='writeln']", message: UNSAFE_HTML_MESSAGE },
       ],
     },
   },

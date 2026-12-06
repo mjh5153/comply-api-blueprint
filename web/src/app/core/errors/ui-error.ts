@@ -54,7 +54,8 @@ export function toUiError(error: unknown): UiError {
     return ui('unavailable');
   }
   const code = problemCode(error.error);
-  const byCode = code === undefined ? undefined : BY_CODE[code as NonNullable<Problem['code']>];
+  const byCode =
+    code !== undefined && Object.hasOwn(BY_CODE, code) ? BY_CODE[code as NonNullable<Problem['code']>] : undefined;
   return ui(byCode ?? byStatus(error.status));
 }
 

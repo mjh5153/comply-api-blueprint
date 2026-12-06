@@ -24,6 +24,15 @@ describe('toUiError', () => {
     );
   });
 
+  it('RGWWEB02 ignores codes that are object prototype keys', () => {
+    for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(toUiError(failure(409, { code }))).toEqual({
+        kind: 'changed',
+        message: 'This item changed since you opened it.',
+      });
+    }
+  });
+
   it('RGWWEB02 falls back to the status for unknown codes and never shows server text', () => {
     const mapped = toUiError(failure(503, { code: 'SOMETHING_NEW', detail: 'stack trace here' }));
     expect(mapped).toEqual({ kind: 'unavailable', message: 'The service is unavailable. Try again shortly.' });

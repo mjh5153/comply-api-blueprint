@@ -1,3 +1,4 @@
+// implements: RGW-WEB-02
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -14,6 +15,12 @@ import { AuthService } from './core/auth/auth.service';
 export class App {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /** The anchor's href resolves against <base href="/">, so following it would reload the page and sign the operator out. */
+  skipToMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main')?.focus();
+  }
 
   async signOut(): Promise<void> {
     await this.auth.signOut();

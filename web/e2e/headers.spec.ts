@@ -51,11 +51,23 @@ test('RGWWEB03 config.json comes from the environment and is never cached', asyn
 });
 
 test('RGWWEB03 missing files are 404, not the app shell', async ({ request }) => {
-  for (const path of ['/missing-ABCDEFGH.js', '/missing.png', '/.env']) {
+  const cacheByPath: Record<string, string> = {
+    '/missing-ABCDEFGH.js': 'no-store',
+    '/missing.png': 'no-cache',
+    '/.env': 'no-cache',
+  };
+  for (const [path, cacheControl] of Object.entries(cacheByPath)) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(404);
+    expect(response.headers()['cache-control'], path).toBe(cacheControl);
     expectSecurityHeaders(response);
   }
+});
+
+test('RGWWEB03 nginx error pages carry the security headers', async ({ request }) => {
+  const response = await request.get('/', { headers: { 'x-oversize': 'a'.repeat(16 * 1024) } });
+  expect(response.status()).toBe(400);
+  expectSecurityHeaders(response);
 });
 
 test('RGWWEB03 each app shell response carries a fresh style nonce that matches its CSP', async ({ request }) => {

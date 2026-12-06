@@ -1,10 +1,19 @@
 # implements: RGW-WEB-03
 # Rendered by the image's envsubst step at start; only ${COMPLY_*} names are substituted (NGINX_ENVSUBST_FILTER).
+# Hashed assets are immutable only when served; an error for an unknown hashed name must not be cached for a year.
+map $status $comply_asset_cache {
+    200 "public, max-age=31536000, immutable";
+    304 "public, max-age=31536000, immutable";
+    default "no-store";
+}
+
 server {
     listen 8080;
     server_name _;
     server_tokens off;
     root /usr/share/nginx/html;
+    # Reaches responses nginx makes itself (400 for an oversized header, a bad request line); locations include it too.
+    include /etc/nginx/conf.d/security-headers.inc;
 
     location = /config.json {
         include /etc/nginx/conf.d/security-headers.inc;
@@ -25,7 +34,7 @@ server {
     # Build output named <name>-<8-character hash>.js|.css (outputHashing all) never changes.
     location ~ "^/[A-Za-z0-9_-]+-[A-Z0-9]{8}\.(js|css)$" {
         include /etc/nginx/conf.d/security-headers.inc;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Cache-Control $comply_asset_cache always;
         try_files $uri =404;
     }
 

@@ -62,6 +62,18 @@ describe('authInterceptor', () => {
     await Promise.all([api, other]);
   });
 
+  it('RGWWEB02 sends no token to origins that only look like the API origin', async () => {
+    const lookalikes = [`${API}.evil.example.test/x`, 'http://api.example.test/x'];
+    const calls = lookalikes.map((url) => firstValueFrom(http.get(url)));
+    await flushMicrotasks();
+    for (const url of lookalikes) {
+      const request = backend.expectOne(url);
+      expect(request.request.headers.has('Authorization'), url).toBe(false);
+      request.flush({});
+    }
+    await Promise.all(calls);
+  });
+
   it('RGWWEB02 refreshes once on 401 and retries with the fresh token', async () => {
     const result = firstValueFrom(http.get(`${API}/v1/me`));
     await flushMicrotasks();

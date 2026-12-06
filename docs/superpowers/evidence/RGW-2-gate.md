@@ -23,30 +23,31 @@
 | 5 | 777644e | Add the operator shell, guarded routes and runtime-configured bootstrap |
 | 6 | 5cf2efb | Serve comply-web from unprivileged nginx with a nonce CSP and prove sign-in and headers in Playwright |
 | 7 | 0131560 | Add the CI web job: type check, lint, unit tests, build and Playwright against the image |
-| 8 | (this evidence commit) | Record the RGW-2 web foundation gate evidence |
+| 8 | 5f1c368 | Record the RGW-2 web foundation gate evidence |
+| Plan (D18) | dbaed08 | Record decision D18: apply the final-review fix wave before the RGW-2 gate |
+| Final-review fixes | (this commit) | Apply the RGW-2 final-review fixes: error-page headers and caching, skip link, stricter tests and lint, evidence corrections |
 
-The final whole-branch review runs after this record; if it produces a fix commit, this record is updated then.
+The whole-branch review found no critical issues; the fix wave (D18) is this commit.
 
 ## 2. What is now verified locally
 
 | Requirement | Component | Proof |
 |---|---|---|
 | RGW-WEB-01 | CI `web` job (`ci.yml`, appended) | `CiWorkflowTest#RGWWEB01_webJobChecksTypesLintsTestsBuildsAndRunsTheImageTests` |
-| RGW-WEB-01 | Raw-HTML lint rules | `npm --prefix web run lint:rules`: "Lint rules reject all 6 raw-HTML sinks in lint-fixtures." Removal proof (Task 2): with the `insertAdjacentHTML` selector removed the check failed with "Lint rules did not match the fixtures. Missing: lint-fixtures/unsafe.ts:8. Unexpected: none."; restored, it passed again. Before the config existed it listed all 6 lines missing |
+| RGW-WEB-01 | Raw-HTML lint rules | `npm --prefix web run lint:rules`: "Lint rules reject all 9 raw-HTML sinks in lint-fixtures." (D18: 6 became 9). Removal proof (Task 2): with the `insertAdjacentHTML` selector removed the check failed with "Lint rules did not match the fixtures. Missing: lint-fixtures/unsafe.ts:8. Unexpected: none."; restored, it passed again. Before the config existed it listed all 6 lines missing. D18 proof: with the new `Literal[value=...]` and `writeln` selectors removed, the check failed with "Missing: lint-fixtures/unsafe.ts:10, lint-fixtures/unsafe.ts:11, lint-fixtures/unsafe.ts:12"; restored, it passed |
 | RGW-WEB-01 | Generated API types are current | `npm --prefix web run api:check`: "Generated API types match admin-catalog.yaml." Drift proof (Task 3): with `// drift` appended it failed with "out of date: types.gen.ts"; after regenerating it matched. Before generation: "out of date: index.ts, types.gen.ts" |
-| RGW-WEB-02 | `core/config/app-config.spec.ts` (3) | `RGWWEB03 accepts https origins and localhost only`, `RGWWEB03 rejects malformed identifiers and non-objects`, `RGWWEB03 loads /config.json without the HTTP cache` |
-| RGW-WEB-02 | `core/auth/auth.interceptor.spec.ts` (4) | `RGWWEB02 sends the token to the API origin only`, `RGWWEB02 refreshes once on 401 and retries with the fresh token`, `RGWWEB02 signs out and opens sign-in after a second 401`, `RGWWEB02 passes other errors through without a retry` |
+| RGW-WEB-03 | `core/config/app-config.spec.ts` (3) | `RGWWEB03 accepts https origins and localhost only`, `RGWWEB03 rejects malformed identifiers and non-objects`, `RGWWEB03 loads /config.json without the HTTP cache` |
+| RGW-WEB-02 | `core/auth/auth.interceptor.spec.ts` (5) | `RGWWEB02 sends the token to the API origin only`, `RGWWEB02 sends no token to origins that only look like the API origin`, `RGWWEB02 refreshes once on 401 and retries with the fresh token`, `RGWWEB02 signs out and opens sign-in after a second 401`, `RGWWEB02 passes other errors through without a retry` |
 | RGW-WEB-02 | `core/auth/signed-in.guard.spec.ts` (1) | `RGWWEB02 keeps same-app paths and sends everything else home` |
 | RGW-WEB-02 | `core/auth/sign-in-page.spec.ts` (1) | `RGWWEB02 never says which part of the sign-in was wrong` |
-| RGW-WEB-02 | `core/errors/ui-error.spec.ts` (3) | `RGWWEB02 maps each conflict code to the changed message`, `RGWWEB02 maps separation of duties and feature disabled to the spec messages`, `RGWWEB02 falls back to the status for unknown codes and never shows server text` |
-| RGW-WEB-02 | Playwright `e2e/sign-in.spec.ts` (5) | `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored`, `RGWWEB02 a reload ends the session`, `RGWWEB02 a 401 refreshes the token once and retries`, `RGWWEB02 a second 401 keeps the operator on sign-in`, `RGWWEB02 a non-operator account is refused` |
-| RGW-WEB-03 | Playwright `e2e/headers.spec.ts` (5) | `RGWWEB03 the app shell and app routes are no-cache with security headers`, `RGWWEB03 hashed build output is immutable and index.html has no inline script`, `RGWWEB03 config.json comes from the environment and is never cached`, `RGWWEB03 missing files are 404, not the app shell`, `RGWWEB03 each app shell response carries a fresh style nonce that matches its CSP` |
-| RGW-WEB-03 | Unit config tests | the three `app-config.spec.ts` titles above |
+| RGW-WEB-02 | `core/errors/ui-error.spec.ts` (4) | `RGWWEB02 maps each conflict code to the changed message`, `RGWWEB02 ignores codes that are object prototype keys`, `RGWWEB02 maps separation of duties and feature disabled to the spec messages`, `RGWWEB02 falls back to the status for unknown codes and never shows server text` |
+| RGW-WEB-02 | Playwright `e2e/sign-in.spec.ts` (6) | `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored`, `RGWWEB02 the skip link moves focus to main without leaving the page`, `RGWWEB02 a reload ends the session`, `RGWWEB02 a 401 refreshes the token once and retries`, `RGWWEB02 a second 401 keeps the operator on sign-in`, `RGWWEB02 a non-operator account is refused` |
+| RGW-WEB-03 | Playwright `e2e/headers.spec.ts` (6) | `RGWWEB03 the app shell and app routes are no-cache with security headers`, `RGWWEB03 hashed build output is immutable and index.html has no inline script`, `RGWWEB03 config.json comes from the environment and is never cached`, `RGWWEB03 missing files are 404, not the app shell`, `RGWWEB03 nginx error pages carry the security headers`, `RGWWEB03 each app shell response carries a fresh style nonce that matches its CSP` |
 | RGW-WEB-03 | Start-up refusal (Task 6 Step 5) | With `COMPLY_API_ORIGIN` set to an http non-localhost origin the container printed `comply-web: COMPLY_API_ORIGIN is missing or malformed` and exited 1 (the value is not printed). `docker run ... id` printed `uid=101(nginx) gid=101(nginx)` |
 | RGW-API-08 | 401 to an allowed origin keeps `Access-Control-Allow-Origin` | `WebOriginsApiIT#RGWAPI08_anAllowedOriginsUnauthorizedResponseKeepsTheAllowOriginHeader` |
 | RGW-API-03 | OpenAPI says the summary-only parameters apply only with `view=summary` | `AdminCatalogContractIT#RGWAPI03_summaryOnlyParametersSayTheyApplyOnlyWithViewSummary` |
 
-Unit: 12 tests in 5 files. Playwright: 10 tests. No test contacts any host other than `localhost`; Playwright fakes every
+Unit: 14 tests in 5 files. Playwright: 12 tests. No test contacts any host other than `localhost`; Playwright fakes every
 external call with `page.route`, fake origins use `.example.test`, and the fake API origin is `http://localhost:9`.
 
 ## 3. Versions
@@ -87,16 +88,29 @@ Approved by the human on 2026-12-05 with the word "Approve", on f17428c; recorde
 - **D10:** the two RGW-1 carry items (tests and descriptions only).
 - **D11:** lint bans raw-HTML sinks and `console`; `lint:rules` proves it with fixtures.
 - **D12:** no web fonts. **D13:** no empty feature folders. **D14:** initial budget warns at 700 kB.
-- **D15:** the `web` CI job runs on every push and pull request.
+- **D15:** the `web` CI job runs on pushes and pull requests to main/master (it inherits the workflow-level branch filters; `ci.yml` is append-only).
 
 Added during execution, each a human decision on 2026-12-05:
 
 - **D16** ("Bump ts-eslint, record"): typescript-eslint 8.72.2 to 8.74.0 (ded0fa1) cleared the 7 moderate findings. The remaining audit findings are recorded in section 7.
 - **D17** ("Narrow allowlist (Recommended)"): the gitleaks scan of `web/` flagged 4 lines under `property-password-literal`: three `password: string` annotations (`web/src/app/core/auth/auth.service.ts:19`, `identity-client.ts:6`, `firebase-identity-client.ts:21`) and one empty form default (`sign-in-page.ts:27`). None holds a credential. 13f7249 added one `[[rules.allowlists]]` entry in `.gitleaks.toml`, scoped to `^web/src/.*\.ts$`, that skips only a matched value of exactly `string` (with trailing `)`, `,`, `;` or `:`) or `['',`.
+- **D18** ("All, incl. (a)(b)(c) (Recommended)", 2026-12-05, recorded at dbaed08): apply the final-review fix wave before the gate: (a) hashed-asset errors are not cached for a year, (b) the skip link no longer navigates, (c) a manual accessibility pass. Items F1 to F9 are in this commit.
 
 ## 6. PROC-04: changed assertions
 
-None: Tasks 1 and 7 only add tests. Checked in the task reports:
+None changed for Tasks 1 to 8. The D18 fix wave (this commit) added or tightened the assertions below; added only, none removed or loosened.
+
+D18 additions:
+
+- `headers.spec.ts` `RGWWEB03 missing files are 404, not the app shell`: tightened, three added assertions on `Cache-Control` (`no-store` for `/missing-ABCDEFGH.js`, `no-cache` for `/missing.png` and `/.env`).
+- `headers.spec.ts` `RGWWEB03 nginx error pages carry the security headers`: new (400 for a 16 KiB header, plus `expectSecurityHeaders`).
+- `sign-in.spec.ts` `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored`: tightened, added: every IndexedDB name is in the allowlist (`firebase-heartbeat-database`), no cookies, the fake token's `eyJ` header is in no console message and not in `page.url()`. Existing localStorage, sessionStorage and `firebaseLocalStorageDb` assertions kept.
+- `sign-in.spec.ts` `RGWWEB02 the skip link moves focus to main without leaving the page`: new.
+- `ui-error.spec.ts` `RGWWEB02 ignores codes that are object prototype keys`: new (four codes).
+- `auth.interceptor.spec.ts` `RGWWEB02 sends no token to origins that only look like the API origin`: new (suffix lookalike and http downgrade).
+- `lint-fixtures/unsafe.ts` and `scripts/check-lint-rules.mjs`: three more `unsafe:` lines; expected count raised from 6 to 9 (tightened).
+
+Earlier tasks. Checked in the task reports:
 
 - Task 1: "No existing assertion changed" (the diff's 5 deletions are 4 YAML lines and the old `@Implements` line, which gained `RGW-API-03`).
 - Task 7: one new test in `CiWorkflowTest`, no existing assertion changed; `.github/workflows/ci.yml` is +55 lines, 0 removed.
@@ -104,47 +118,61 @@ None: Tasks 1 and 7 only add tests. Checked in the task reports:
 
 ## 7. Security pass
 
-Spec §8 check, against HEAD 13f7249 (plus the uncommitted spec and README row edits). Every item passes.
+Spec §8 check, first against HEAD 13f7249, re-run for the D18 fix wave. Every item passes or is recorded.
 
 | Check | Result | Where |
 |---|---|---|
-| Token handling | Pass | `grep -rn 'localStorage\|sessionStorage\|indexedDB\|document.cookie\|console\.' web/src` prints only the doc comment at `web/src/app/core/auth/firebase-identity-client.ts:9`. `inMemoryPersistence` is used at `firebase-identity-client.ts:3,17`. Playwright `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored` passes |
-| Token scope | Pass | unit test `RGWWEB02 sends the token to the API origin only` passes |
+| Token handling | Pass: no token or session stored | `grep -rn 'localStorage\|sessionStorage\|indexedDB\|document.cookie\|console\.' web/src` prints only the doc comment at `web/src/app/core/auth/firebase-identity-client.ts:9`. `inMemoryPersistence` is used at `firebase-identity-client.ts:3,17`. Playwright `RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing stored` passes and (D18) asserts: localStorage and sessionStorage empty; IndexedDB holds only `firebase-heartbeat-database` (the name actually seen; it holds no token); `context.cookies()` is empty; the fake token's `eyJ` header is in no console message and not in the URL |
+| Token scope | Pass | unit tests `RGWWEB02 sends the token to the API origin only` and (D18) `RGWWEB02 sends no token to origins that only look like the API origin` pass |
 | Raw HTML | Pass | `grep -rn 'innerHTML\|outerHTML\|bypassSecurityTrust\|insertAdjacentHTML\|document.write' web/src` prints nothing; `lint:rules` passes and fails when a rule is removed (section 2) |
-| CSP | Pass | `grep -rn "unsafe-" web/nginx web/src` prints only `web/nginx/default.conf.template:17` (a comment saying there is none) and `web/src/app/core/config/app-config.spec.ts:13` (the input that proves such a value is refused). The Playwright CSP-violation watcher saw none, and `RGWWEB03 each app shell response carries a fresh style nonce that matches its CSP` passes |
+| CSP | Pass | `grep -rn "unsafe-" web/nginx web/src` prints only `web/nginx/default.conf.template:26` (a comment saying there is none) and `web/src/app/core/config/app-config.spec.ts:13` (the input that proves such a value is refused). The Playwright CSP-violation watcher saw none, and `RGWWEB03 each app shell response carries a fresh style nonce that matches its CSP` passes |
 | Configuration injection | Pass | the start-up script refuses a malformed value (section 2, Task 6 Step 5 output) |
 | Open redirect | Pass | unit test `RGWWEB02 keeps same-app paths and sends everything else home` (`safeReturnUrl` refuses `//host`, `/\host` and absolute URLs) |
 | Messages | Pass | unit test `RGWWEB02 falls back to the status for unknown codes and never shows server text`; `RGWWEB02 never says which part of the sign-in was wrong` |
-| Dependencies (D16) | Pass: only the expected families | `npm --prefix web audit`: 9 vulnerabilities (6 high, 3 critical). `npm --prefix web audit --omit=dev`: 4 high. The affected packages are `firebase`, `@firebase/firestore`, `@firebase/firestore-compat` and `@grpc/grpc-js` (Firestore and Node-only gRPC; the app imports only `firebase/app` and `firebase/auth`), and `@hey-api/openapi-ts`, `@hey-api/shared`, `@hey-api/json-schema-ref-parser`, `cross-spawn` and `js-yaml` (dev-only generator reading the committed YAML). Audit's suggested fixes are downgrades |
-| Image | Pass | `web/nginx/default.conf.template:4` `listen 8080;` and `:6` `server_tokens off;`. `docker run ... id` gave uid 101 (Task 6). Both `FROM` lines in `web/Dockerfile` carry `@sha256:` digests. `ENV NGINX_ENVSUBST_FILTER=^COMPLY_` |
+| Dependencies (D16) | Accepted, recorded (D16): only the expected families | `npm --prefix web audit`: 9 vulnerabilities (6 high, 3 critical). `npm --prefix web audit --omit=dev`: 4 high. The affected packages are `firebase`, `@firebase/firestore`, `@firebase/firestore-compat` and `@grpc/grpc-js` (Firestore and Node-only gRPC; the app imports only `firebase/app` and `firebase/auth`), and `@hey-api/openapi-ts`, `@hey-api/shared`, `@hey-api/json-schema-ref-parser`, `cross-spawn` and `js-yaml` (dev-only generator reading the committed YAML). Audit's suggested fixes are downgrades |
+| Image | Pass | `web/nginx/default.conf.template:11` `listen 8080;` and `:13` `server_tokens off;`. `docker run ... id` gave uid 101 (Task 6). Both `FROM` lines in `web/Dockerfile` carry `@sha256:` digests. `ENV NGINX_ENVSUBST_FILTER=^COMPLY_` |
 | Secrets | Pass | The committed `web/` tree and `.gitleaks.toml` were exported with `git archive HEAD` (13f7249) and scanned with gitleaks v8.28.0 (`dir .` from `-w /repo`, `--config /repo/.gitleaks.toml --redact --exit-code 1`): `no leaks found`, with the D17 allowlist entry in place. Before D17 the same scan reported the 4 lines in section 5. The controller's probe (a scratch `web/src/probe.ts` with `password: string` on line 1 and a fake literal on line 2) reported `leaks found: 1`, on line 2 only, so real literals in `web/src` stay flagged |
+
+### Accessibility pass (manual, D18c)
+
+Checked against the code; the axe scan stays deferred (D9, RGW-4).
+
+| Item | Result |
+|---|---|
+| Every form control has a visible label | Pass. `sign-in-page.html`: Email and Password are `mat-form-field` with `mat-label`; Playwright finds both with `getByLabel` |
+| Errors use `role="alert"` | Pass. `sign-in-page.html` `<p class="error" role="alert">`; Playwright asserts `getByRole('alert')` text |
+| Skip link works | Pass after F4. `href="#main"` resolved to `/#main` and reloaded the page, which signs the operator out. It now calls `skipToMain` (preventDefault, focus `#main`, which has `tabindex="-1"`). Test `RGWWEB02 the skip link moves focus to main without leaving the page` (RED: navigated to `/#main`, main not focused; GREEN after the fix) |
+| Visible focus and focus order | Pass by inspection. No stylesheet sets `outline: none`; Material form fields and buttons keep their focus indicators; `.skip-link:focus` shows the link. Order on sign-in: skip link, email, password, button. In the shell: skip link, sign-out button, then main. Not measured with a screen reader or axe |
+| `templateAccessibility` lint rules enabled | Pass. `eslint.config.js` extends `angular.configs.templateAccessibility` for `**/*.html`; `npm --prefix web run lint` is clean |
+| axe scan | Deferred (D9, RGW-4) |
 
 ## 8. Web checks
 
-From a clean `npm --prefix web ci`, from the worktree root, on 2026-12-05:
+From a clean `npm --prefix web ci`, from the worktree root, on 2026-12-05 (after the D18 fixes):
 
 | Command | Result |
 |---|---|
 | `npm --prefix web ci` | installed; audit notice and the allow-scripts warning only (no install script approved) |
 | `npm --prefix web run api:check` | "Generated API types match admin-catalog.yaml." |
 | `npm --prefix web run lint` | "All files pass linting." |
-| `npm --prefix web run lint:rules` | "Lint rules reject all 6 raw-HTML sinks in lint-fixtures." |
-| `npm --prefix web test` | Test Files 5 passed (5); Tests 12 passed (12) |
-| `npm --prefix web run build` | initial total 548.47 kB raw (main 540.01 kB, styles 8.46 kB), 127.87 kB transfer; no budget warning |
+| `npm --prefix web run lint:rules` | "Lint rules reject all 9 raw-HTML sinks in lint-fixtures." |
+| `npm --prefix web test` | Test Files 5 passed (5); Tests 14 passed (14) |
+| `npm --prefix web run build` | initial total 548.63 kB raw (main 540.16 kB, styles 8.46 kB), 127.85 kB transfer; no budget warning |
 | `npm --prefix web run e2e:image` | image `comply-web:e2e` built |
-| `npm --prefix web run e2e` | 10 passed (15.4s) |
+| `npm --prefix web run e2e` | 12 passed (18.0s), on a freshly built image. RED before the fixes on the old image: 3 failed, 9 passed (missing-files `Cache-Control`, error-page headers, skip link) |
+
+Leak scan with gitleaks v8.28.0 over a copy of the `web/` working tree plus `.gitleaks.toml` (the tree this commit holds): `no leaks found`.
 
 ## 9. Gate build
 
 - Command: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=RGW-2 -Dcomply.gate=true`
-- Commit: 13f7249, plus the uncommitted edits to the spec (section A.24, RGW-WEB-01..03 now IMPLEMENTED) and `platform/README.md`, and this evidence file (all committed with this record).
-- Result: BUILD SUCCESS (all 8 modules; the traceability check ran with `-Dcomply.gate=true`, so every row due at RGW-2 is verified; P5b and RGW-3..RGW-5 rows are pending).
-- Finish time: 2026-12-05T18:53:34-05:00 (started about 18:41).
-- Total time: 12:26 min.
+- Commit: dbaed08 plus the D18 fix wave (this commit; the build ran on the working tree that this commit records).
+- Result: BUILD SUCCESS (all 8 modules; the traceability check ran with `-Dcomply.gate=true`, so every row due at RGW-2 is verified; P5b and RGW-3..RGW-5 rows are pending). A first run at 19:31 failed in `RepositoryHygieneTest` (`SEC18_...noPlaintextPasswordLiteralsInTrackedConfigOrDocs`) on this evidence file, because a line of mine began with the word "Secrets:" followed by text; the line was reworded (no test or allowlist changed) and the full build re-run.
+- Finish time: 2026-12-05T19:54:59-05:00 (started 19:43:48).
+- Total time: 11:07 min.
 - Tests: 865 run, 0 failures, 0 errors, 0 skipped. Counted by summing the `tests`, `failures`, `errors` and `skipped`
   attributes of the `<testsuite>` element in all 224 `platform/*/target/{surefire,failsafe}-reports/TEST-*.xml` files.
-  Unit (surefire) 537, integration (failsafe) 328. Against RGW-1 (536 and 326): +1 unit (`CiWorkflowTest`) and +2
-  integration (`WebOriginsApiIT`, `AdminCatalogContractIT`).
+  Unit (surefire) 537, integration (failsafe) 328, unchanged from the Task 8 gate build (this wave changes no Java).
 
   | Module | Unit | Integration |
   |---|---|---|
@@ -163,6 +191,20 @@ From a clean `npm --prefix web ci`, from the worktree root, on 2026-12-05:
 - The real Firebase API key and operator tenant ID are set only in RGW-5.
 - `/v1/me` is not in an OpenAPI document; `Me` is hand-typed (D7).
 - A reload signs the operator out (D5).
+- No OnPush lint rule (all components use OnPush); add `@angular-eslint/prefer-on-push-component-change-detection` in RGW-3.
+- `ui-error.spec` does not cover the 403/404 fallbacks or malformed JSON. The behaviour is correct by inspection. F3 adds a 409 fallback case.
+- `ORIGIN_PATTERN` is loose but blocks every injection character; RGW-5 sets the value via Terraform.
+- No unit tests for AuthService's `/me` refusal or the guard's UrlTree. Playwright covers both.
+- A `getIdToken(true)` error does not sign out, and concurrent 401s each call sign-out, which is idempotent. Handle this in the interceptor in RGW-3.
+- A `signOut()` rejection is unhandled. Fix in RGW-3.
+- `watchCspViolations` runs in only the first sign-in test.
+- Playwright has no catch-all route for unknown hosts; the CSP already confines the page.
+- `05-comply-config.sh` has no automated test (manual refusal proof only). It relies on BuildKit `--chmod`. The production pattern accepts `http://localhost`.
+- The RGWWEB01 CI test uses substring checks over the job text. The ordered `run:` check carries the weight.
+- The `web` CI job runs on pushes and pull requests to main/master only (D15 wording corrected). It has been proven locally only; its first real run is after a push.
+- RGW-5: if Identity Platform enforces reCAPTCHA Enterprise for email and password, the CSP must allow its hosts.
+- RGW-5: the base image's `/usr/share/nginx/html/50x.html` is still served. This is trivial.
+- The accessibility pass above is by inspection; the axe scan is deferred (D9, RGW-4).
 
 ## 11. PROC-08
 
