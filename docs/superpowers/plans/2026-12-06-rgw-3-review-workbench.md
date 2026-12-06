@@ -1589,7 +1589,7 @@ git commit -m "Add the draft and proposal reads, the accept and reject commands,
     - `actionLabel(action: string): string`, `rejectReasonLabel(code: string): string`.
   - `DecisionHistory` (`app-decision-history`): inputs `decisions: readonly Decision[]` (required) and `caption` (default "Decision history").
   - `PagedList<T>`:
-    - `interface Page<T> { items: readonly T[]; nextCursor?: string | null }`;
+    - `interface Page<T> { readonly items: readonly T[]; readonly nextCursor: string | null }`;
     - `new PagedList<T>(fetch: (cursor: string | undefined) => Observable<Page<T>>)`;
     - signals `items`, `nextCursor`, `loading`, `loaded`, `error`;
     - `start()` and `more()`.
