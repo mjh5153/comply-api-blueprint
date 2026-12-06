@@ -1,0 +1,40 @@
+<h1>Drafts</h1>
+@if (drafts.error(); as error) {
+  <p class="error" role="alert">{{ error.message }}</p>
+}
+@if (drafts.loaded() && drafts.items().length === 0) {
+  <p>No drafts yet. A draft appears here after a source is ingested.</p>
+}
+@if (drafts.items().length > 0) {
+  <table>
+    <caption class="visually-hidden">Drafts</caption>
+    <thead>
+      <tr>
+        <th scope="col">Source</th>
+        <th scope="col">Edition</th>
+        <th scope="col">State</th>
+        <th scope="col">Awaiting review</th>
+        <th scope="col">Verifier failed</th>
+        <th scope="col">Created (UTC)</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (draft of drafts.items(); track draft.draftId) {
+        <tr>
+          <th scope="row"><a [routerLink]="['/drafts', draft.draftId]">{{ draft.sourceId }}</a></th>
+          <td>{{ draft.editionNote ?? draft.sourcePublished ?? 'Not stated' }}</td>
+          <td>{{ stateLabels[draft.state] }}</td>
+          <td>{{ draft.proposalCounts.aiProposed }}</td>
+          <td>{{ draft.proposalCounts.verifierFailed }}</td>
+          <td>{{ draft.createdAt | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+@if (drafts.nextCursor() !== null) {
+  <button mat-stroked-button type="button" (click)="drafts.more()" [disabled]="drafts.loading()">Load more drafts</button>
+}
+@if (drafts.loading()) {
+  <p role="status">Loading…</p>
+}

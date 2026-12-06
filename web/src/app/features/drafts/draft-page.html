@@ -1,0 +1,70 @@
+<p><a routerLink="/drafts">All drafts</a></p>
+@if (error(); as error) {
+  <h1>Draft</h1>
+  <p class="error" role="alert">{{ error.message }}</p>
+} @else if (detail.value(); as detail) {
+  <h1>Draft of {{ detail.draft.sourceId }}</h1>
+  <dl>
+    <dt>State</dt>
+    <dd>{{ stateLabels[detail.draft.state] }}</dd>
+    <dt>Edition</dt>
+    <dd>{{ detail.draft.editionNote ?? 'Not stated' }}</dd>
+    <dt>Source published</dt>
+    <dd>{{ detail.draft.sourcePublished ?? 'Not stated' }}</dd>
+    <dt>Units</dt>
+    <dd>{{ detail.draft.unitCount }}</dd>
+    <dt>Parser</dt>
+    <dd><code>{{ detail.draft.parserId }}</code></dd>
+    <dt>Created (UTC)</dt>
+    <dd>{{ detail.draft.createdAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</dd>
+    <dt>Draft ID</dt>
+    <dd><code>{{ detail.draft.draftId }}</code></dd>
+  </dl>
+
+  <h2>AI proposals</h2>
+  <ul class="counts">
+    <li>
+      <a [routerLink]="['/drafts', detail.draft.draftId, 'proposals']" [queryParams]="{ status: 'AI_PROPOSED' }">
+        Awaiting review: {{ detail.draft.proposalCounts.aiProposed }}
+      </a>
+    </li>
+    <li>
+      <a [routerLink]="['/drafts', detail.draft.draftId, 'proposals']" [queryParams]="{ status: 'VERIFIER_FAILED' }">
+        Verifier failed: {{ detail.draft.proposalCounts.verifierFailed }}
+      </a>
+    </li>
+    <li>
+      <a [routerLink]="['/drafts', detail.draft.draftId, 'proposals']" [queryParams]="{ status: 'ACCEPTED' }">
+        Accepted: {{ detail.draft.proposalCounts.accepted }}
+      </a>
+    </li>
+    <li>
+      <a [routerLink]="['/drafts', detail.draft.draftId, 'proposals']" [queryParams]="{ status: 'REJECTED' }">
+        Rejected: {{ detail.draft.proposalCounts.rejected }}
+      </a>
+    </li>
+  </ul>
+
+  <h2>Latest validation</h2>
+  @if (detail.latestValidation; as validation) {
+    <p>
+      {{ validation.outcome === 'SUCCEEDED' ? 'Passed' : 'Failed' }} on
+      {{ validation.decidedAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }} UTC.
+    </p>
+    @if (validation.findings.length > 0) {
+      <ul>
+        @for (finding of validation.findings; track $index) {
+          <li><code>{{ finding }}</code></li>
+        }
+      </ul>
+    }
+  } @else {
+    <p>Not validated yet.</p>
+  }
+
+  <h2>Decision history</h2>
+  <app-decision-history [decisions]="detail.history" caption="Draft decision history" />
+} @else {
+  <h1>Draft</h1>
+  <p role="status">Loading…</p>
+}

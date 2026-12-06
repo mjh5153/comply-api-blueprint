@@ -1,0 +1,75 @@
+<p><a [routerLink]="['/drafts', draftId()]">Back to the draft</a></p>
+<h1>AI proposals</h1>
+@if (draft.value(); as detail) {
+  <p class="context">Draft of {{ detail.draft.sourceId }} · {{ detail.draft.editionNote ?? 'edition not stated' }}</p>
+}
+
+<nav aria-label="Filter proposals by status">
+  <ul class="filters">
+    @for (option of filters; track option.value) {
+      <li>
+        <a
+          [routerLink]="[]"
+          [queryParams]="{ status: option.value }"
+          [attr.aria-current]="filter() === option.value ? 'page' : null"
+        >
+          {{ option.label }}
+          @if (draft.value(); as detail) {
+            @let count = option.count(detail.draft.proposalCounts);
+            @if (count !== null) {
+              ({{ count }})
+            }
+          }
+        </a>
+      </li>
+    }
+  </ul>
+</nav>
+
+<p class="hint">Press j and k to move between proposals; Enter opens one.</p>
+
+@if (proposals.error(); as error) {
+  <p class="error" role="alert">{{ error.message }}</p>
+}
+@if (proposals.loaded() && proposals.items().length === 0) {
+  <p>No proposals match this filter.</p>
+}
+@if (proposals.items().length > 0) {
+  <table>
+    <caption class="visually-hidden">Proposals</caption>
+    <thead>
+      <tr>
+        <th scope="col">Unit</th>
+        <th scope="col">Status</th>
+        <th scope="col">Predicate confidence</th>
+        <th scope="col">Citation confidence</th>
+        <th scope="col">Findings</th>
+        <th scope="col">Staged (UTC)</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of proposals.items(); track item.proposalId) {
+        <tr>
+          <th scope="row">
+            <a #rowLink [routerLink]="['/drafts', draftId(), 'proposals', item.proposalId]">
+              <code>{{ item.unitLocator }}</code>
+            </a>
+          </th>
+          <td>{{ statusLabels[item.status] }}</td>
+          <td>{{ item.confidence.predicate }}</td>
+          <td>{{ item.confidence.citation }}</td>
+          <td>{{ item.findingCount }}</td>
+          <td>{{ item.stagedAt | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+@if (proposals.nextCursor() !== null) {
+  <button mat-stroked-button type="button" (click)="proposals.more()" [disabled]="proposals.loading()">
+    Load more proposals
+  </button>
+}
+@if (proposals.loading()) {
+  <p role="status">Loading…</p>
+}
