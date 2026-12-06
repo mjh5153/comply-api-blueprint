@@ -1,0 +1,197 @@
+<p>
+  <a [routerLink]="['/drafts', draftId(), 'proposals']">Back to the proposals</a>
+</p>
+<h1>Review proposal</h1>
+
+@if (store.loadError(); as error) {
+  <p class="error" role="alert">{{ error.message }}</p>
+}
+
+@if (store.proposal(); as proposal) {
+  @if (store.draft(); as detail) {
+    <p class="context">
+      <code>{{ proposal.unitLocator }}</code> · {{ statusLabels[proposal.status] }} · draft of {{ detail.draft.sourceId }},
+      {{ draftStateLabels[detail.draft.state] }}
+    </p>
+
+    @if (proposal.status === 'VERIFIER_FAILED') {
+      <p class="banner" role="note">
+        The independent verifier found problems with this proposal. It can be rejected but not accepted.
+      </p>
+    }
+
+    <div class="panels">
+      <section aria-labelledby="source-heading">
+        <h2 id="source-heading">Source</h2>
+        <dl>
+          <dt>Source</dt>
+          <dd>{{ detail.draft.sourceId }}</dd>
+          <dt>Edition</dt>
+          <dd>{{ detail.draft.editionNote ?? 'Not stated' }}</dd>
+          <dt>Published</dt>
+          <dd>{{ detail.draft.sourcePublished ?? 'Not stated' }}</dd>
+        </dl>
+        <button
+          mat-stroked-button
+          type="button"
+          aria-controls="source-text"
+          [attr.aria-expanded]="sourceOpen()"
+          (click)="sourceOpen.set(!sourceOpen())"
+        >
+          {{ sourceOpen() ? 'Hide source text' : 'Show source text' }}
+        </button>
+        <div id="source-text" [hidden]="!sourceOpen()">
+          @for (entry of units(); track entry.unit.locator; let first = $first) {
+            @if (first) {
+              <h3>This unit</h3>
+            } @else if ($index === 1) {
+              <h3>Supporting units</h3>
+            }
+            <article>
+              <p><code>{{ entry.unit.locator }}</code></p>
+              @if (entry.unit.body === null) {
+                <p>The source text for this unit is not stored.</p>
+              } @else {
+                @if (entry.text.heading; as heading) {
+                  <h4>{{ heading }}</h4>
+                }
+                @if (entry.text.text; as words) {
+                  <p class="unit-text">{{ words }}</p>
+                }
+              }
+            </article>
+          }
+        </div>
+      </section>
+
+      <section aria-labelledby="rule-heading">
+        <h2 id="rule-heading">Proposed rule</h2>
+        @if (view(); as rule) {
+          <h3>Applies when</h3>
+          <app-predicate-tree [predicate]="rule.predicate" />
+          <button
+            mat-button
+            type="button"
+            aria-controls="raw-ast"
+            [attr.aria-expanded]="rawOpen()"
+            (click)="rawOpen.set(!rawOpen())"
+          >
+            {{ rawOpen() ? 'Hide raw AST' : 'Show raw AST' }}
+          </button>
+          <pre id="raw-ast" [hidden]="!rawOpen()">{{ rule.predicate | json }}</pre>
+
+          <h3>Required facts</h3>
+          @if (rule.requiredFacts.length > 0) {
+            <ul>
+              @for (fact of rule.requiredFacts; track fact) {
+                <li><code>{{ fact }}</code></li>
+              }
+            </ul>
+          } @else {
+            <p>None.</p>
+          }
+
+          <h3>Ambiguities the model noted</h3>
+          @if (rule.ambiguities.length > 0) {
+            <ul>
+              @for (ambiguity of rule.ambiguities; track $index) {
+                <li>{{ ambiguity }}</li>
+              }
+            </ul>
+          } @else {
+            <p>None.</p>
+          }
+
+          <h3>Model confidence</h3>
+          <dl>
+            <dt>Predicate</dt>
+            <dd>{{ rule.predicateConfidence }}</dd>
+            <dt>Citation</dt>
+            <dd>{{ rule.citationConfidence }}</dd>
+            <dt>Model</dt>
+            <dd>{{ proposal.modelId ?? 'Not recorded' }}</dd>
+            <dt>Prompt version</dt>
+            <dd>{{ proposal.promptVersion ?? 'Not recorded' }}</dd>
+            <dt>Staged (UTC)</dt>
+            <dd>{{ proposal.stagedAt | date: 'yyyy-MM-dd HH:mm:ss' : 'UTC' }}</dd>
+          </dl>
+        }
+      </section>
+    </div>
+
+    <section aria-labelledby="decision-heading">
+      <h2 id="decision-heading">Decision</h2>
+      <h3>Verifier findings</h3>
+      @if (proposal.findings.length > 0) {
+        <ul>
+          @for (finding of proposal.findings; track $index) {
+            <li>
+              {{ findingLabels[finding.code] }} (<code>{{ finding.code }}</code>) at <code>{{ finding.locator }}</code>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>No findings.</p>
+      }
+
+      @if (showAccept() || showReject()) {
+        <div class="actions">
+          @if (showAccept()) {
+            <div>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="!sourceOpen() || store.busy()"
+                [attr.aria-describedby]="sourceOpen() ? null : 'accept-hint'"
+                (click)="accept()"
+              >
+                Accept proposal
+              </button>
+              @if (!sourceOpen()) {
+                <p id="accept-hint">Open the source text before accepting.</p>
+              }
+            </div>
+          }
+          @if (showReject()) {
+            <fieldset>
+              <legend id="reject-legend">Reason for rejecting</legend>
+              <mat-radio-group [value]="reason()" (change)="chooseReason($event.value)" aria-labelledby="reject-legend">
+                @for (option of rejectReasons; track option.code) {
+                  <mat-radio-button [value]="option.code">{{ option.label }}</mat-radio-button>
+                }
+              </mat-radio-group>
+              <button mat-stroked-button type="button" [disabled]="reason() === null || store.busy()" (click)="reject()">
+                Reject proposal
+              </button>
+            </fieldset>
+          }
+        </div>
+      } @else {
+        <p>No decision can be made here: {{ statusLabels[proposal.status] }}, draft {{ draftStateLabels[detail.draft.state] }}.</p>
+      }
+
+      @if (store.busy()) {
+        <p role="status">Sending…</p>
+      }
+      <div #result tabindex="-1" role="status" class="result">
+        @if (store.result(); as result) {
+          <p [class.error]="!result.ok">{{ result.message }}</p>
+          @if (result.next !== undefined) {
+            @if (result.next; as next) {
+              <p><a [routerLink]="['/drafts', draftId(), 'proposals', next]">Next proposal to review</a></p>
+            } @else {
+              <p>All proposals in this draft are decided.</p>
+            }
+          }
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="history-heading">
+      <h2 id="history-heading">Decision history</h2>
+      <app-decision-history [decisions]="proposal.history" caption="Proposal decision history" />
+    </section>
+  }
+} @else if (store.loadError() === null) {
+  <p role="status">Loading…</p>
+}
