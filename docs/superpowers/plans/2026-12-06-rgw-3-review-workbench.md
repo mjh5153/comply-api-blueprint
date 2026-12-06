@@ -4677,7 +4677,7 @@ Spec §8 asks for a security check before each gate. Check each item and record 
   - `mkdir -p /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan`
   - `git archive --format=tar -o /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan/web.tar HEAD web .gitleaks.toml`
   - `tar -xf /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan/web.tar -C /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan`
-  - `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock docker run --rm -v /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan:/repo ghcr.io/gitleaks/gitleaks:v8.28.0 dir /repo --config /repo/.gitleaks.toml --redact --exit-code 1` (sandbox off)
+  - `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock docker run --rm -v /private/tmp/claude-501/-Users-mickeyjoelhess-projects-comply-api-blueprint/3c8e9512-fa6d-43e4-95e7-bfeaa2891f58/scratchpad/rgw3-scan:/repo -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 dir . --config /repo/.gitleaks.toml --redact --exit-code 1` (sandbox off)
 
   Expected: `no leaks found`. If it finds anything, stop and report it by path:line. Never add an allowlist entry.
 
