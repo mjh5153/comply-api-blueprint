@@ -132,6 +132,19 @@ These came out of a planning spike: a full Angular 22 workspace built in the ses
     - The Task 8 gitleaks scan flagged 4 lines under `property-password-literal`. Three are the TypeScript annotation `password: string` and one is the empty form default `password: ['', Validators.required]`. None contains a credential.
     - `.gitleaks.toml` gains one `[[rules.allowlists]]` entry scoped to `^web/src/.*\.ts$` that skips only a matched value of exactly `string` (with trailing `)`, `,`, `;` or `:`) or `['',`. Every other literal stays flagged; a probe file with a fake literal in `web/src` is still reported.
     - Task 8 records the scan result and the probe in the security pass.
+18. **D18: final-review fix wave (added during execution, human decision 2026-12-05: "All, incl. (a)(b)(c) (Recommended)").**
+    - The final whole-branch review found no critical issues. One fix wave applies every item it ruled fix-before-gate, including three that depart from this plan's text:
+      - (a) The hashed-asset location sends `Cache-Control: no-store` on error responses instead of a year-long `immutable` (Task 6 block, hashed-asset `add_header`).
+      - (b) The skip link moves focus to `main` without navigating, so it never reloads the app (Task 5 `app.html`).
+      - (c) The gate evidence includes a short manual accessibility pass (spec §8), instead of deferring it all to RGW-4. The axe scan stays deferred (D9).
+    - Also in the wave:
+      - a server-level security-header include for nginx's own error pages
+      - `Object.hasOwn` in `toUiError`
+      - stronger "nothing stored" and token-scope tests
+      - `implements:` markers on the shell files
+      - lint selectors for string-literal `innerHTML`/`outerHTML` and `document.write`/`writeln`
+      - evidence corrections
+    - Tests are only added or tightened (PROC-04). Every other review finding is recorded as a known gap in the evidence.
 
 ## Global Constraints
 
