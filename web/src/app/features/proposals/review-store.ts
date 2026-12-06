@@ -1,5 +1,5 @@
 // implements: RGW-UX-02, RGW-UX-03
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { type Observable, firstValueFrom, forkJoin } from 'rxjs';
 import { ComplyApi, type RejectReason } from '../../core/api/comply-api';
 import type { DraftDetail, ProposalDetail } from '../../core/api/generated';
@@ -24,6 +24,11 @@ export interface ReviewResult {
 export class ReviewStore {
   private readonly api = inject(ComplyApi);
   private generation = 0;
+
+  constructor() {
+    // Leaving the page ends the store: a command still in flight stops at its generation checks and reads nothing more.
+    inject(DestroyRef).onDestroy(() => this.generation++);
+  }
 
   readonly draft = signal<DraftDetail | null>(null);
   readonly proposal = signal<ProposalDetail | null>(null);

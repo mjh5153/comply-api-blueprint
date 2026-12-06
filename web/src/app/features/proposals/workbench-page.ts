@@ -3,6 +3,7 @@ import { DatePipe, JsonPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   Injector,
   afterNextRender,
@@ -41,6 +42,7 @@ export class WorkbenchPage {
   protected readonly store = inject(ReviewStore);
   private readonly auth = inject(AuthService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   /** From the route (:draftId and :proposalId). */
   readonly draftId = input.required<string>();
   readonly proposalId = input.required<string>();
@@ -105,6 +107,10 @@ export class WorkbenchPage {
   /** Focus moves to the result once it is on screen, so a screen reader hears what happened. */
   private async run(command: ReviewCommand): Promise<void> {
     await this.store.decide(command);
+    // Nothing to focus when the page was left meanwhile, or when the command stopped without a result.
+    if (this.destroyRef.destroyed || this.store.result() === null) {
+      return;
+    }
     afterNextRender(() => this.resultRegion()?.nativeElement.focus(), { injector: this.injector });
   }
 }

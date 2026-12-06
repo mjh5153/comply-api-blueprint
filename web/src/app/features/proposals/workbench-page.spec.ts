@@ -168,4 +168,34 @@ describe('WorkbenchPage', () => {
     expect(button('Reject proposal')).toBeUndefined();
     expect(text()).toContain('No decision can be made here');
   });
+
+  it('RGWUX03 leaving the page during a command sends nothing more and throws nothing', async () => {
+    const errors: unknown[] = [];
+    const onRejection = (event: PromiseRejectionEvent) => {
+      event.preventDefault();
+      errors.push(event.reason);
+    };
+    const consoleError = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      errors.push(args);
+    });
+    window.addEventListener('unhandledrejection', onRejection);
+    try {
+      await render('AI_PROPOSED');
+      button('Show source text')?.click();
+      await fixture.whenStable();
+      button('Accept proposal')?.click();
+      const command = backend.expectOne(`${DRAFT}/ai-proposals/p-1/accept`);
+
+      fixture.destroy();
+      command.flush({});
+      await settle();
+      await settle();
+
+      backend.expectNone(() => true);
+      expect(errors).toEqual([]);
+    } finally {
+      window.removeEventListener('unhandledrejection', onRejection);
+      consoleError.mockRestore();
+    }
+  });
 });
