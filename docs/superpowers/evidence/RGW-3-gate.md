@@ -54,7 +54,7 @@ Unit: 46 tests in 12 files. Playwright: 18 tests (headers 7, review 5, sign-in 6
 
 ## 3. Bundle
 
-`npm --prefix web run build` (Task 6 table, re-run at Task 8; identical sizes, no budget warning at the 700 kB limit):
+`npm --prefix web run build` (re-run at Task 8 on 5732bd7; the raw initial total equals Task 6 (599.77 kB); the main and workbench chunks differ by at most 0.12 kB after the final-review fix 0f9173c; no budget warning at the 700 kB limit):
 
 | Chunk | Raw | Transfer |
 |---|---|---|
