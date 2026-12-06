@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { ComplyApi } from '../../core/api/comply-api';
 import type { DraftSummary } from '../../core/api/generated';
 import { PagedList } from '../../shared/data/paged-list';
-import { DRAFT_STATE_LABELS } from '../../shared/ui/labels';
+import { draftStateLabel } from '../../shared/ui/labels';
 
 /** Every draft, newest first as the server orders them, with what is left to review. */
 @Component({
@@ -19,7 +19,7 @@ import { DRAFT_STATE_LABELS } from '../../shared/ui/labels';
 export class DraftsPage {
   private readonly api = inject(ComplyApi);
   protected readonly drafts = new PagedList<DraftSummary>((cursor) => this.api.listDrafts({ cursor, limit: 25 }));
-  protected readonly stateLabels = DRAFT_STATE_LABELS;
+  protected readonly stateLabel = draftStateLabel;
 
   constructor() {
     this.drafts.start();

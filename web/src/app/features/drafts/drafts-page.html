@@ -23,7 +23,7 @@
         <tr>
           <th scope="row"><a [routerLink]="['/drafts', draft.draftId]">{{ draft.sourceId }}</a></th>
           <td>{{ draft.editionNote ?? draft.sourcePublished ?? 'Not stated' }}</td>
-          <td>{{ stateLabels[draft.state] }}</td>
+          <td>{{ stateLabel(draft.state) }}</td>
           <td>{{ draft.proposalCounts.aiProposed }}</td>
           <td>{{ draft.proposalCounts.verifierFailed }}</td>
           <td>{{ draft.createdAt | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</td>

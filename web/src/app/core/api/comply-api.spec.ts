@@ -72,4 +72,22 @@ describe('ComplyApi', () => {
     reject.flush({ proposalId: 'p-1', status: 'REJECTED' });
     await rejected;
   });
+
+  it('RGWUX04 sends validate, approve and publish with no body and draft reject with only the reason', async () => {
+    const answer = { draftId: 'd/1', state: 'VALIDATED', version: 3, outcome: 'SUCCEEDED', findings: [] };
+    const calls = [
+      { send: () => api.validateDraft('d/1'), path: 'validate', body: null },
+      { send: () => api.approveDraft('d/1'), path: 'approve', body: null },
+      { send: () => api.publishDraft('d/1'), path: 'publish', body: null },
+      { send: () => api.rejectDraft('d/1', 'SOURCE_DEFECT'), path: 'reject', body: { reason: 'SOURCE_DEFECT' } },
+    ];
+    for (const call of calls) {
+      const result = firstValueFrom(call.send());
+      const request = backend.expectOne(`${DRAFTS}/d%2F1/${call.path}`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual(call.body);
+      request.flush(answer);
+      await expect(result).resolves.toEqual(answer);
+    }
+  });
 });

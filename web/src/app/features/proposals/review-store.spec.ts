@@ -120,6 +120,20 @@ describe('ReviewStore', () => {
     expect(store.busy()).toBe(false);
   });
 
+  it('RGWUX04 names a state this release does not know by its code after a conflict', async () => {
+    await opened();
+    const done = store.decide({ kind: 'accept' });
+    backend
+      .expectOne(`${DRAFT}/ai-proposals/p-1/accept`)
+      .flush({ status: 409, code: 'ILLEGAL_TRANSITION' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    const unknown = { ...proposal('p-1'), status: 'ESCALATED' } as unknown as ProposalDetail;
+    await read(unknown, draft('ARCHIVED' as DraftSummary['state']));
+    await done;
+
+    expect(store.result()?.message).toBe('This item changed since you opened it. It is now ESCALATED (draft: ARCHIVED).');
+  });
+
   it('RGWUX03 falls back to verifier failures, then says when every proposal is decided', async () => {
     await opened();
     const done = store.decide({ kind: 'reject', reason: 'NOT_ENTAILED' });

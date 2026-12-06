@@ -1,5 +1,5 @@
-// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03
-import type { ProposalStatus, RejectReason } from '../../core/api/comply-api';
+// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03, RGW-UX-04
+import type { ProposalStatus, RejectReason, ValidationFinding } from '../../core/api/comply-api';
 import type { DraftSummary, ProposalFinding } from '../../core/api/generated';
 
 export type DraftState = DraftSummary['state'];
@@ -43,6 +43,28 @@ export const REJECT_REASONS: readonly { readonly code: RejectReason; readonly la
   { code: 'OTHER', label: 'Other' },
 ];
 
+/** The reasons the draft page offers for rejecting a whole draft (the server's catalog reasons). */
+export const DRAFT_REJECT_REASONS: readonly { readonly code: RejectReason; readonly label: string }[] = [
+  { code: 'SOURCE_DEFECT', label: 'The source document is defective' },
+  { code: 'PARSER_DEFECT', label: 'The source was parsed wrongly' },
+  { code: 'SUPERSEDED_BY_NEWER_DRAFT', label: 'A newer draft replaces this one' },
+  { code: 'OUT_OF_SCOPE', label: 'Out of scope' },
+  { code: 'OTHER', label: 'Other' },
+];
+
+/** Why a draft did not pass validation. The server returns the codes; these only explain them. */
+export const VALIDATION_FINDING_LABELS: Record<ValidationFinding, string> = {
+  RUN_NOT_SUCCEEDED: 'The normalization run did not succeed',
+  UNIT_SCHEMA_INVALID: 'A unit does not match the canonical schema',
+  LOCATOR_MISSING: 'A cited or parent unit is missing',
+  DUPLICATE_CITATION: 'Two units have the same locator',
+  CURRENT_CONFLICT: 'This run is already in the current catalog',
+  STALE_DRAFT: 'A newer run of this source is already published',
+  PROPOSAL_UNDECIDED: 'Some AI proposals are not decided yet',
+  PREDICATE_INVALID: 'An accepted rule has an invalid predicate',
+  FACT_UNDEFINED: 'An accepted rule uses a fact the catalog does not define',
+};
+
 const ACTION_LABELS: Record<string, string> = {
   VALIDATE: 'Validate draft',
   APPROVE: 'Approve draft',
@@ -52,11 +74,28 @@ const ACTION_LABELS: Record<string, string> = {
   REJECT_PROPOSAL: 'Reject proposal',
 };
 
-/** An action this release does not know is shown as its code. */
-export function actionLabel(action: string): string {
-  return Object.hasOwn(ACTION_LABELS, action) ? ACTION_LABELS[action] : action;
+/** A code this release does not know is shown as itself, never as "undefined". */
+function lookup(labels: Readonly<Record<string, string>>, code: string): string {
+  return Object.hasOwn(labels, code) ? labels[code] : code;
 }
 
+export function actionLabel(action: string): string {
+  return lookup(ACTION_LABELS, action);
+}
+
+export function draftStateLabel(state: string): string {
+  return lookup(DRAFT_STATE_LABELS, state);
+}
+
+export function proposalStatusLabel(status: string): string {
+  return lookup(PROPOSAL_STATUS_LABELS, status);
+}
+
+export function validationFindingLabel(code: string): string {
+  return lookup(VALIDATION_FINDING_LABELS, code);
+}
+
+/** Proposal and draft reasons share codes (OUT_OF_SCOPE, OTHER) with the same meaning, so either list names them. */
 export function rejectReasonLabel(code: string): string {
-  return REJECT_REASONS.find((reason) => reason.code === code)?.label ?? code;
+  return [...REJECT_REASONS, ...DRAFT_REJECT_REASONS].find((reason) => reason.code === code)?.label ?? code;
 }

@@ -1,10 +1,10 @@
-// implements: RGW-UX-02, RGW-UX-03
+// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { type Observable, firstValueFrom, forkJoin } from 'rxjs';
 import { ComplyApi, type RejectReason } from '../../core/api/comply-api';
 import type { DraftDetail, ProposalDetail } from '../../core/api/generated';
 import { type UiError, changedMessage, toUiError } from '../../core/errors/ui-error';
-import { DRAFT_STATE_LABELS, PROPOSAL_STATUS_LABELS } from '../../shared/ui/labels';
+import { draftStateLabel, proposalStatusLabel } from '../../shared/ui/labels';
 
 export type ReviewCommand = { readonly kind: 'accept' } | { readonly kind: 'reject'; readonly reason: RejectReason };
 
@@ -130,8 +130,6 @@ export class ReviewStore {
     if (proposal === null || draft === null) {
       return changedMessage('unknown');
     }
-    return changedMessage(
-      `${PROPOSAL_STATUS_LABELS[proposal.status]} (draft: ${DRAFT_STATE_LABELS[draft.draft.state]})`,
-    );
+    return changedMessage(`${proposalStatusLabel(proposal.status)} (draft: ${draftStateLabel(draft.draft.state)})`);
   }
 }

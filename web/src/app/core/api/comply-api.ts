@@ -1,10 +1,11 @@
-// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03
+// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03, RGW-UX-04
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import type {
   AcceptAiProposalData,
+  ApproveDraftData,
   DraftDetail,
   GetAiProposalData,
   GetDraftData,
@@ -14,13 +15,19 @@ import type {
   ProposalDecisionResponse,
   ProposalDetail,
   ProposalSummaryPage,
+  PublishDraftData,
   RejectAiProposalData,
+  RejectDraftData,
   RejectRequest,
+  ReviewResponse,
+  ValidateDraftData,
 } from './generated';
 import type { Me } from './me';
 
 export type ProposalStatus = ProposalSummaryPage['items'][number]['status'];
 export type RejectReason = RejectRequest['reason'];
+export type DraftState = ReviewResponse['state'];
+export type ValidationFinding = ReviewResponse['findings'][number];
 
 /** The summary view's filters; view=summary is always sent, so the server never returns whole documents here. */
 export type ProposalQuery = Omit<NonNullable<ListAiProposalsData['query']>, 'view'>;
@@ -69,6 +76,28 @@ export class ComplyApi {
     const path: RejectAiProposalData['url'] = '/v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/reject';
     const body: RejectAiProposalData['body'] = { reason };
     return this.http.post<ProposalDecisionResponse>(this.origin + expand(path, { draftId, proposalId }), body);
+  }
+
+  /** Answers 200 with outcome FAILED and the findings when the draft does not pass; the state is then unchanged. */
+  validateDraft(draftId: string): Observable<ReviewResponse> {
+    const path: ValidateDraftData['url'] = '/v1/admin/catalog-drafts/{draftId}/validate';
+    return this.http.post<ReviewResponse>(this.origin + expand(path, { draftId }), null);
+  }
+
+  approveDraft(draftId: string): Observable<ReviewResponse> {
+    const path: ApproveDraftData['url'] = '/v1/admin/catalog-drafts/{draftId}/approve';
+    return this.http.post<ReviewResponse>(this.origin + expand(path, { draftId }), null);
+  }
+
+  rejectDraft(draftId: string, reason: RejectReason): Observable<ReviewResponse> {
+    const path: RejectDraftData['url'] = '/v1/admin/catalog-drafts/{draftId}/reject';
+    const body: RejectDraftData['body'] = { reason };
+    return this.http.post<ReviewResponse>(this.origin + expand(path, { draftId }), body);
+  }
+
+  publishDraft(draftId: string): Observable<ReviewResponse> {
+    const path: PublishDraftData['url'] = '/v1/admin/catalog-drafts/{draftId}/publish';
+    return this.http.post<ReviewResponse>(this.origin + expand(path, { draftId }), null);
   }
 }
 
