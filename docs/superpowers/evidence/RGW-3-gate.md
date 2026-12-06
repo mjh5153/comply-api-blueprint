@@ -226,4 +226,4 @@ Carried unchanged from RGW-2 "Still open":
 
 ## 12. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-06 ("Approve"), on 394fb85.
