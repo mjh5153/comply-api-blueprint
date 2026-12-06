@@ -64,3 +64,7 @@ f0262bdb9475bccccd97adc9e9d5f9326db7a341:platform/comply-traceability-check/src/
 # This file: fingerprint lines for two ignored prototype documents. Human decision 2026-11-23.
 49a79e65ba89f8ff9ad8995dab8c789cca7309f9:.gitleaksignore:property-password-literal:26
 49a79e65ba89f8ff9ad8995dab8c789cca7309f9:.gitleaksignore:property-password-literal:28
+
+# RGW-2: gate evidence prose quoting a TypeScript type annotation, not a value (reworded in aaadf34). Human decision 2026-12-05 (D19).
+5f1c368a5abf4c0ac84ba8b6b0416230c2ece59b:docs/superpowers/evidence/RGW-2-gate.md:property-password-literal:95
+5f1c368a5abf4c0ac84ba8b6b0416230c2ece59b:docs/superpowers/evidence/RGW-2-gate.md:property-password-literal:120

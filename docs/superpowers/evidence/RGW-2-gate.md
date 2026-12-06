@@ -25,9 +25,11 @@
 | 7 | 0131560 | Add the CI web job: type check, lint, unit tests, build and Playwright against the image |
 | 8 | 5f1c368 | Record the RGW-2 web foundation gate evidence |
 | Plan (D18) | dbaed08 | Record decision D18: apply the final-review fix wave before the RGW-2 gate |
-| Final-review fixes | (this commit) | Apply the RGW-2 final-review fixes: error-page headers and caching, skip link, stricter tests and lint, evidence corrections |
+| Final-review fixes | cb8ebb3 | Apply the RGW-2 final-review fixes: error-page headers and caching, skip link, stricter tests and lint, evidence corrections |
+| Evidence wording | aaadf34 | Reword two evidence lines that quoted a type annotation the password-literal rule matches |
+| History-scan ignore (D19) | (this commit) | Ignore two historical evidence lines in the full-history secret scan (D19) and settle the gate evidence |
 
-The whole-branch review found no critical issues; the fix wave (D18) is this commit.
+The whole-branch review found no critical issues; the fix wave (D18) is cb8ebb3. A scoped re-review (opus) of dbaed08..aaadf34 found F1 to F9 fixed, no new Critical or Important issues and no PROC-04 violation.
 
 ## 2. What is now verified locally
 
@@ -94,11 +96,12 @@ Added during execution, each a human decision on 2026-12-05:
 
 - **D16** ("Bump ts-eslint, record"): typescript-eslint 8.72.2 to 8.74.0 (ded0fa1) cleared the 7 moderate findings. The remaining audit findings are recorded in section 7.
 - **D17** ("Narrow allowlist (Recommended)"): the gitleaks scan of `web/` flagged 4 lines under `property-password-literal`: three parameters named `password` with type `string` (`web/src/app/core/auth/auth.service.ts:19`, `identity-client.ts:6`, `firebase-identity-client.ts:21`) and one empty form default (`sign-in-page.ts:27`). None holds a credential. 13f7249 added one `[[rules.allowlists]]` entry in `.gitleaks.toml`, scoped to `^web/src/.*\.ts$`, that skips only a matched value of exactly `string` (with trailing `)`, `,`, `;` or `:`) or `['',`.
-- **D18** ("All, incl. (a)(b)(c) (Recommended)", 2026-12-05, recorded at dbaed08): apply the final-review fix wave before the gate: (a) hashed-asset errors are not cached for a year, (b) the skip link no longer navigates, (c) a manual accessibility pass. Items F1 to F9 are in this commit.
+- **D18** ("All, incl. (a)(b)(c) (Recommended)", 2026-12-05, recorded at dbaed08): apply the final-review fix wave before the gate: (a) hashed-asset errors are not cached for a year, (b) the skip link no longer navigates, (c) a manual accessibility pass. Items F1 to F9 are in cb8ebb3.
+- **D19** ("Add 2 fingerprints (Recommended)", 2026-12-05): CI's full-history secret scan would flag 2 lines of evidence prose at 5f1c368 (`RGW-2-gate.md:95` and `:120`), each quoting a type annotation, no value; aaadf34 reworded them in the current tree, and history is not rewritten. `.gitleaksignore` gains exactly those two fingerprints under a dated comment. Nothing else is skipped.
 
 ## 6. PROC-04: changed assertions
 
-None changed for Tasks 1 to 8. The D18 fix wave (this commit) added or tightened the assertions below; added only, none removed or loosened.
+None changed for Tasks 1 to 8. The D18 fix wave (cb8ebb3) added or tightened the assertions below; added only, none removed or loosened.
 
 D18 additions:
 
@@ -142,7 +145,7 @@ Checked against the code; the axe scan stays deferred (D9, RGW-4).
 | Every form control has a visible label | Pass. `sign-in-page.html`: Email and Password are `mat-form-field` with `mat-label`; Playwright finds both with `getByLabel` |
 | Errors use `role="alert"` | Pass. `sign-in-page.html` `<p class="error" role="alert">`; Playwright asserts `getByRole('alert')` text |
 | Skip link works | Pass after F4. `href="#main"` resolved to `/#main` and reloaded the page, which signs the operator out. It now calls `skipToMain` (preventDefault, focus `#main`, which has `tabindex="-1"`). Test `RGWWEB02 the skip link moves focus to main without leaving the page` (RED: navigated to `/#main`, main not focused; GREEN after the fix) |
-| Visible focus and focus order | Pass by inspection. No stylesheet sets `outline: none`; Material form fields and buttons keep their focus indicators; `.skip-link:focus` shows the link. Order on sign-in: skip link, email, password, button. In the shell: skip link, sign-out button, then main. Not measured with a screen reader or axe |
+| Visible focus and focus order | Pass by inspection. No stylesheet sets `outline: none`; Material form fields and buttons keep their focus indicators; `.skip-link:focus` shows the link. Order on sign-in: skip link, email, password, button. In the shell: skip link, sign-out button, then the page content (`main` has `tabindex="-1"`, so it takes focus only from the skip link). Not measured with a screen reader or axe |
 | `templateAccessibility` lint rules enabled | Pass. `eslint.config.js` extends `angular.configs.templateAccessibility` for `**/*.html`; `npm --prefix web run lint` is clean |
 | axe scan | Deferred (D9, RGW-4) |
 
@@ -161,13 +164,13 @@ From a clean `npm --prefix web ci`, from the worktree root, on 2026-12-05 (after
 | `npm --prefix web run e2e:image` | image `comply-web:e2e` built |
 | `npm --prefix web run e2e` | 12 passed (18.0s), on a freshly built image. RED before the fixes on the old image: 3 failed, 9 passed (missing-files `Cache-Control`, error-page headers, skip link) |
 
-Leak scan with gitleaks v8.28.0 over a copy of the `web/` working tree plus `.gitleaks.toml` (the tree this commit holds): `no leaks found`.
+Leak scan with gitleaks v8.28.0 over a copy of the `web/` working tree plus `.gitleaks.toml` (the tree cb8ebb3 holds): `no leaks found`. Controller re-scan at aaadf34 of the committed `web/`, `docs/superpowers/evidence/`, `docs/superpowers/plans/` and `.gitleaks.toml` (`dir .`): `no leaks found`. History scan as CI runs it (`git` mode over 1510baf..HEAD, with `.gitleaksignore`): before D19 it flagged 2 lines of evidence prose at 5f1c368 (`RGW-2-gate.md:95` and `:120`, each quoting a type annotation, no value); with the D19 fingerprints in place, 19 commits (1510baf..aaadf34) scanned: `no leaks found`; this commit's own changes (evidence, plan, `.gitleaksignore`) scanned in `dir` mode with no ignore file: no new findings (the only hits are the two pre-existing `.gitleaksignore` lines 26 and 28, already fingerprinted at 49a79e6).
 
 ## 9. Gate build
 
 - Command: `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=RGW-2 -Dcomply.gate=true`
-- Commit: dbaed08 plus the D18 fix wave (this commit; the build ran on the working tree that this commit records).
-- Result: BUILD SUCCESS (all 8 modules; the traceability check ran with `-Dcomply.gate=true`, so every row due at RGW-2 is verified; P5b and RGW-3..RGW-5 rows are pending). A first run at 19:31 failed in `RepositoryHygieneTest` (`SEC18_...noPlaintextPasswordLiteralsInTrackedConfigOrDocs`) on this evidence file, because a line of mine began with the word "Secrets:" followed by text; the line was reworded (no test or allowlist changed) and the full build re-run.
+- Commit: dbaed08 plus the D18 fix wave (the working tree that cb8ebb3 records). Later commits aaadf34 and the D19 commit change only this evidence file and `.gitleaksignore`; neither can affect a test (checked against the `RepositoryHygieneTest` ASSIGNMENT pattern, and the hygiene test re-run after D19), so the full build was not re-run.
+- Result: BUILD SUCCESS (all 8 modules; the traceability check ran with `-Dcomply.gate=true`, so every row due at RGW-2 is verified; P5b and RGW-3..RGW-5 rows are pending). A first run at 19:31 failed in `RepositoryHygieneTest` (`SEC18_...noPlaintextPasswordLiteralsInTrackedConfigOrDocs`) on this evidence file, because a line of this record began with the word "Secrets:" followed by text; the line was reworded (no test or allowlist changed) and the full build re-run.
 - Finish time: 2026-12-05T19:54:59-05:00 (started 19:43:48).
 - Total time: 11:07 min.
 - Tests: 865 run, 0 failures, 0 errors, 0 skipped. Counted by summing the `tests`, `failures`, `errors` and `skipped`

@@ -145,6 +145,9 @@ These came out of a planning spike: a full Angular 22 workspace built in the ses
       - lint selectors for string-literal `innerHTML`/`outerHTML` and `document.write`/`writeln`
       - evidence corrections
     - Tests are only added or tightened (PROC-04). Every other review finding is recorded as a known gap in the evidence.
+19. **D19: history-scan fingerprints (added during execution, human decision 2026-12-05: "Add 2 fingerprints (Recommended)").**
+    - CI's full-history gitleaks scan flags 2 lines of evidence prose at 5f1c368 (`docs/superpowers/evidence/RGW-2-gate.md:95` and `:120`). Each quotes a type annotation, not a value. aaadf34 reworded them in the current tree; history is not rewritten.
+    - `.gitleaksignore` gains exactly those two fingerprints under a dated comment. Nothing else is skipped.
 
 ## Global Constraints
 
