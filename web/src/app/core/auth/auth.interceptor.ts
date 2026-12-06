@@ -1,14 +1,13 @@
 // implements: RGW-WEB-02
-import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, type HttpInterceptorFn, type HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import { AuthService } from './auth.service';
 
 /**
- * Adds the ID token to calls to the API origin only. On a 401 it refreshes the token once and retries; a second 401
- * ends the session and opens sign-in.
+ * Adds the ID token to calls to the API origin only. On a 401 it refreshes the token once and retries. A second 401,
+ * or a refresh the identity provider refuses, ends the session and opens sign-in; the caller sees the 401.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const apiOrigin = inject(APP_CONFIG).apiOrigin;
@@ -16,29 +15,22 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
   const auth = inject(AuthService);
-  const router = inject(Router);
-  const send = (forceRefresh: boolean) =>
-    from(auth.idToken(forceRefresh)).pipe(
-      switchMap((token) =>
-        next(token === null ? request : request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })),
-      ),
-    );
-  return send(false).pipe(
+  const withToken = (token: string | null): HttpRequest<unknown> =>
+    token === null ? request : request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+  return from(auth.idToken(false)).pipe(
+    switchMap((token) => next(withToken(token))),
     catchError((first: unknown) => {
       if (!isUnauthorized(first)) {
         return throwError(() => first);
       }
-      return send(true).pipe(
+      return from(auth.idToken(true)).pipe(
+        switchMap((token) => next(withToken(token))),
         catchError((second: unknown) => {
-          if (isUnauthorized(second)) {
-            const returnUrl = router.url;
-            void auth.signOut().then(() =>
-              returnUrl.startsWith('/sign-in')
-                ? undefined
-                : router.navigate(['/sign-in'], { queryParams: { returnUrl } }),
-            );
+          if (second instanceof HttpErrorResponse && !isUnauthorized(second)) {
+            return throwError(() => second);
           }
-          return throwError(() => second);
+          void auth.endSession();
+          return throwError(() => (isUnauthorized(second) ? second : first));
         }),
       );
     }),
