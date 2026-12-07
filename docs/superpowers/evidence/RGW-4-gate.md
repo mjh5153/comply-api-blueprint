@@ -294,4 +294,4 @@ Every other RGW-3 "Still open" item not closed here is carried unchanged: the do
 
 ## 13. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-07 ("Approve"), on 6e87418.
