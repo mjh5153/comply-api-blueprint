@@ -7,6 +7,12 @@
     <button mat-button type="button" (click)="signOut()">Sign out</button>
   }
 </mat-toolbar>
+@if (updated()) {
+  <div class="updated" role="alert">
+    <p>Comply was updated since this page was opened. Reload the page to continue. You will need to sign in again.</p>
+    <button mat-flat-button type="button" (click)="reload()">Reload page</button>
+  </div>
+}
 <main id="main" tabindex="-1">
   <router-outlet />
 </main>
