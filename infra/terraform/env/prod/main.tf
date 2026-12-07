@@ -51,16 +51,20 @@ variable "notification_channels" {
 }
 
 variable "web_image" {
-  type = string
+  type        = string
+  description = "The comply-web image, pinned by digest"
 }
 
 variable "firebase_api_key" {
-  type      = string
+  type        = string
+  description = "The project's browser API key for Identity Platform sign-in; public in every page, never a secret"
+
   sensitive = true
 }
 
 variable "operator_idp_tenant_id" {
-  type = string
+  type        = string
+  description = "The operators' Identity Platform tenant ID (not the Comply operator_tenant_id UUID)"
 }
 
 provider "google" {

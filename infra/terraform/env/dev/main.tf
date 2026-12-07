@@ -46,36 +46,44 @@ variable "operator_tenant_id" {
 }
 
 variable "web_image" {
-  type = string
+  type        = string
+  description = "The comply-web image, pinned by digest"
 }
 
 variable "firebase_api_key" {
-  type      = string
+  type        = string
+  description = "The project's browser API key for Identity Platform sign-in; public in every page, never a secret"
+
   sensitive = true
 }
 
 variable "operator_idp_tenant_id" {
-  type = string
+  type        = string
+  description = "The operators' Identity Platform tenant ID (not the Comply operator_tenant_id UUID)"
 }
 
 variable "ai_proposals_enabled" {
-  type    = bool
-  default = false
+  type        = bool
+  description = "Turns on the AI proposal endpoints and the API's Vertex AI access; each change is its own approved apply"
+  default     = false
 }
 
 variable "ai_model_id" {
-  type    = string
-  default = ""
+  type        = string
+  description = "The Vertex AI model ID for AI proposals; required when ai_proposals_enabled"
+  default     = ""
 }
 
 variable "ai_cost_input_micros_per_1k" {
-  type    = number
-  default = 300
+  type        = number
+  description = "Recorded cost per 1,000 input tokens, in micro-dollars"
+  default     = 300
 }
 
 variable "ai_cost_output_micros_per_1k" {
-  type    = number
-  default = 2500
+  type        = number
+  description = "Recorded cost per 1,000 output tokens, in micro-dollars"
+  default     = 2500
 }
 
 provider "google" {

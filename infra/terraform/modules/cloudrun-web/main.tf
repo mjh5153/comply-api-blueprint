@@ -9,16 +9,19 @@ terraform {
 }
 
 variable "project_id" {
-  type = string
+  type        = string
+  description = "The Google Cloud project that runs the service"
 }
 
 variable "region" {
-  type = string
+  type        = string
+  description = "The Cloud Run region"
 }
 
 variable "name" {
-  type    = string
-  default = "comply-web"
+  type        = string
+  default     = "comply-web"
+  description = "The Cloud Run service name"
 }
 
 variable "image" {
@@ -31,7 +34,8 @@ variable "image" {
 }
 
 variable "service_account_email" {
-  type = string
+  type        = string
+  description = "The service account the service runs as (it holds no roles)"
 }
 
 variable "origin" {
@@ -44,8 +48,9 @@ variable "origin" {
 }
 
 variable "max_instances" {
-  type    = number
-  default = 2
+  type        = number
+  default     = 2
+  description = "The most instances the service may scale to, 1 to 4"
   validation {
     condition     = var.max_instances >= 1 && var.max_instances <= 4
     error_message = "max_instances must be between 1 and 4."

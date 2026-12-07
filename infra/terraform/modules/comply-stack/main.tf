@@ -84,12 +84,20 @@ variable "ai_cost_input_micros_per_1k" {
   type        = number
   default     = 300
   description = "Recorded cost per 1,000 input tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+  validation {
+    condition     = var.ai_cost_input_micros_per_1k >= 0 && floor(var.ai_cost_input_micros_per_1k) == var.ai_cost_input_micros_per_1k
+    error_message = "ai_cost_input_micros_per_1k must be a whole number of micro-dollars, 0 or more."
+  }
 }
 
 variable "ai_cost_output_micros_per_1k" {
   type        = number
   default     = 2500
   description = "Recorded cost per 1,000 output tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+  validation {
+    condition     = var.ai_cost_output_micros_per_1k >= 0 && floor(var.ai_cost_output_micros_per_1k) == var.ai_cost_output_micros_per_1k
+    error_message = "ai_cost_output_micros_per_1k must be a whole number of micro-dollars, 0 or more."
+  }
 }
 
 variable "allow_sample_draft" {
