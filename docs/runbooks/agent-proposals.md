@@ -36,7 +36,7 @@ cost the budgets use; the bill is what Google charges.
 
 On Cloud Run, Terraform sets all of these from `modules/comply-stack` (RGW-5): the flag from `ai_proposals_enabled`,
 the project from `project_id`, the location from `region`, the model from `ai_model_id` and the rates from
-`ai_cost_input_micros_per_1k` and `ai_cost_output_micros_per_1k`. Only dev wires them; prod never sets them. While the
+`ai_cost_input_micros_per_1k` and `ai_cost_output_micros_per_1k`. Prod's API gets the same settings with the flag false and no model ID; only dev's approved apply turns the flag on. While the
 flag is on, and only then, the API's service account holds `roles/aiplatform.user`; Terraform refuses the flag without
 a model ID. Each change to these settings is its own approved apply.
 

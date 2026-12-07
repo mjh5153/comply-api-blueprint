@@ -389,7 +389,8 @@ serves the pages, but sign-in from it fails CORS: give operators only the `web_u
    its own yes. Read, approve, `terraform -chdir=infra/terraform/env/dev apply rgw5-web.tfplan`. The API applies the
    new migration at startup.
 3. **Sample draft.** Pick a HIPAA locator whose subtree holds 1 to 4 `REQUIREMENT` or `APPLICABILITY` units, then
-   `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=sample-draft,<locator> --wait`.
+   `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args='sample-draft,<locator>' --wait`
+   (quote the argument: HIPAA locators hold parentheses, such as `164.312(a)`, which zsh would read as a glob).
    The job's log line `sample|<draftId>|DRAFT_PARSED|<units>|<routed>` names the draft. The draft is permanent: it is
    a dev record with a synthetic content hash and no raw artifact of its own.
 4. **Sign-in from comply-web.** In Identity Platform, add the comply-web host (`comply-web-<project number>.us-central1.run.app`)
@@ -407,13 +408,19 @@ serves the pages, but sign-in from it fails CORS: give operators only the `web_u
    proposal, accepts or rejects every one, validates and approves the draft. `operator-publisher` then publishes it.
    Neither uses the API directly. Note each screen's result for the evidence.
 8. **Usage and cost.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=ai-usage,<draftId> --wait`,
-   save the execution's log as in the restore drill (`gcloud logging read ... > <scratchpad>/ai-usage.txt`), then
+   take the execution name that `--wait` prints and save only that execution's output, as in the restore drill:
+   `gcloud logging read 'resource.type="cloud_run_job" AND labels."run.googleapis.com/execution_name"="<execution>"' --project=$PROJECT --order=asc --format='value(textPayload)' > <scratchpad>/ai-usage.txt`
+   (without the execution filter, lines from earlier runs of the job break the parse), then
    `python3 -I ops/rgw5/cost_table.py < <scratchpad>/ai-usage.txt`. Set the billing report's Vertex AI cost for the
    day beside it once it appears (it lags by up to a day).
 9. **Apply 3: AI off.** Set `ai_proposals_enabled = false` and `ai_model_id = ""` in `$VARS`; plan to
-   `rgw5-ai-off.tfplan`. Expect the grant removed and a new API revision. Read, approve, apply.
-10. **Read back.** Run `web_check.py` again. `POST /v1/admin/catalog-drafts/<draftId>/ai-proposals` as
-    `operator-reviewer` now answers 404 `FEATURE_DISABLED`. A plan with the same `$VARS` shows no changes.
+   `rgw5-ai-off.tfplan`. Expect only the API's Vertex AI grant removed and a new API revision whose
+   `COMPLY_AI_PROPOSALS_ENABLED` is false and `COMPLY_AI_VERTEX_MODEL_ID` is empty. Read, approve, apply.
+10. **Read back.** Run `web_check.py` again. Then run `python3 -I ops/rgw5/ai_run.py <config> <draftId>` once more:
+    with the flag off it calls no model, prints `status=404 ... pass=False` and exits 1, and its result file records
+    `"code": "FEATURE_DISABLED"` (step 6's rule against a second run applies only while the flag is on). Do not make
+    the call by hand: a token on a command line ends up in shell history. A plan with the same `$VARS` shows no
+    changes. Then `unset TF_VAR_firebase_api_key`.
 
 ## What P5b still owes
 
