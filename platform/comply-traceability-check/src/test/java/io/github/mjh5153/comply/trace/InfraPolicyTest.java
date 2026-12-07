@@ -264,6 +264,107 @@ class InfraPolicyTest {
     }
 
     @Test
+    @Tag("RGW-TF-01")
+    void RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin() throws IOException {
+        String web = module("cloudrun-web");
+        String service = block(web, "resource \"google_cloud_run_v2_service\" \"this\"");
+        String stack = module("comply-stack");
+        String webModule = block(stack, "module \"web\"");
+        String webEnv = block(webModule, "env = {");
+
+        // The module: public static pages, 128 MiB, scales to zero, digest-pinned, no secrets, no VPC, no database.
+        assertSetting(service, "ingress", "\"INGRESS_TRAFFIC_ALL\"");
+        assertSetting(service, "invoker_iam_disabled", "true");
+        assertSetting(service, "service_account", "var.service_account_email");
+        assertSetting(block(service, "scaling {"), "min_instance_count", "0");
+        assertSetting(block(service, "scaling {"), "max_instance_count", "var.max_instances");
+        assertSetting(block(service, "limits = {"), "memory", "\"128Mi\"");
+        assertSetting(block(service, "ports {"), "container_port", "8080");
+        assertThat(web).contains("@sha256:[0-9a-f]{64}$", "var.max_instances >= 1 && var.max_instances <= 4")
+                .doesNotContain("secret_key_ref", "value_source", "vpc_access", "cloud_sql_instance", "volumes");
+        assertSetting(block(block(service, "lifecycle {"), "postcondition {"), "condition",
+                "contains(self.urls, var.origin)");
+        assertSetting(block(web, "output \"uri\""), "value",
+                "one([for url in google_cloud_run_v2_service.this.urls : url if url == var.origin])");
+
+        // The stack: its own keyless account with no roles, and the three page settings only.
+        assertSetting(webModule, "source", "\"../cloudrun-web\"");
+        assertSetting(webModule, "image", "var.web_image");
+        assertSetting(webModule, "service_account_email", "module.iam.emails[\"web\"]");
+        assertSetting(webModule, "origin", "local.web_origin");
+        assertSetting(webEnv, "COMPLY_API_ORIGIN", "module.api.uri");
+        assertSetting(webEnv, "COMPLY_FIREBASE_API_KEY", "var.firebase_api_key");
+        assertSetting(webEnv, "COMPLY_OPERATOR_TENANT_ID", "var.operator_idp_tenant_id");
+        assertThat(webEnv.lines().filter(l -> l.contains("="))).hasSize(3);
+        assertThat(webModule).doesNotContain("env_from_sm", "module.secrets", "cloudsql", "vpc");
+        assertSetting(module("iam"), "web", "[]");
+        assertThat(module("iam")).contains("toset([\"api\", \"ingestion\", \"scan\", \"web\"])");
+        assertThat(block(stack, "variable \"firebase_api_key\"")).contains("sensitive   = true");
+
+        // The API allows exactly that origin, and Terraform derives it before comply-web exists.
+        assertSetting(block(block(stack, "module \"api\""), "env = {"), "COMPLY_WEB_ORIGINS", "local.web_origin");
+        assertSetting(block(stack, "locals {"), "web_origin",
+                "\"https://comply-web-${data.google_project.this.number}.${var.region}.run.app\"");
+        assertThat(Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-api/src/main/resources/application.yaml")))
+                .contains("origins: ${COMPLY_WEB_ORIGINS:}");
+
+        assertSetting(block(stack, "output \"web_uri\""), "value", "module.web.uri");
+        for (String name : List.of("dev", "prod")) {
+            String env = env(name);
+            String stackBlock = block(env, "module \"stack\"");
+            assertSetting(stackBlock, "web_image", "var.web_image");
+            assertSetting(stackBlock, "firebase_api_key", "var.firebase_api_key");
+            assertSetting(stackBlock, "operator_idp_tenant_id", "var.operator_idp_tenant_id");
+            assertThat(block(env, "variable \"firebase_api_key\"")).contains("sensitive = true");
+            assertSetting(block(env, "output \"web_uri\""), "value", "module.stack.web_uri");
+        }
+    }
+
+    @Test
+    @Tag("RGW-TF-01")
+    void RGWTF01_aiProposalsAndTheSampleDraftStayOffUnlessAnApprovedDevApplyTurnsThemOn() throws IOException {
+        String stack = module("comply-stack");
+        String apiEnv = block(block(stack, "module \"api\""), "env = {");
+        String vertex = block(stack, "resource \"google_project_iam_member\" \"api_uses_vertex_ai\"");
+
+        assertSetting(block(stack, "variable \"ai_proposals_enabled\""), "default", "false");
+        assertSetting(block(stack, "variable \"ai_model_id\""), "default", "\"\"");
+        assertSetting(block(stack, "variable \"allow_sample_draft\""), "default", "false");
+        assertSetting(apiEnv, "COMPLY_AI_PROPOSALS_ENABLED", "tostring(var.ai_proposals_enabled)");
+        assertSetting(apiEnv, "COMPLY_AI_VERTEX_PROJECT", "var.project_id");
+        assertSetting(apiEnv, "COMPLY_AI_VERTEX_LOCATION", "var.region");
+        assertSetting(apiEnv, "COMPLY_AI_VERTEX_MODEL_ID", "var.ai_model_id");
+        assertSetting(apiEnv, "COMPLY_AI_COST_INPUT_MICROS_PER_1K", "tostring(var.ai_cost_input_micros_per_1k)");
+        assertSetting(apiEnv, "COMPLY_AI_COST_OUTPUT_MICROS_PER_1K", "tostring(var.ai_cost_output_micros_per_1k)");
+        assertThat(block(block(stack, "module \"scan_worker\""), "env = {")).doesNotContain("COMPLY_AI_");
+
+        // Only the API's account calls Vertex AI, and only while the flag is on and a model is named.
+        assertSetting(vertex, "count", "var.ai_proposals_enabled ? 1 : 0");
+        assertSetting(vertex, "role", "\"roles/aiplatform.user\"");
+        assertSetting(vertex, "member", "\"serviceAccount:${module.iam.emails[\"api\"]}\"");
+        assertSetting(block(vertex, "precondition {"), "condition", "var.ai_model_id != \"\"");
+        assertThat(allTerraform().split(Pattern.quote("roles/aiplatform"), -1).length - 1).isEqualTo(1);
+        assertThat(module("project-services")).contains("\"aiplatform.googleapis.com\"");
+
+        // The cost rates come from Terraform, with the old literals as defaults.
+        assertThat(Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-api/src/main/resources/application.yaml")))
+                .contains("input-micros-per-1k: ${COMPLY_AI_COST_INPUT_MICROS_PER_1K:300}",
+                        "output-micros-per-1k: ${COMPLY_AI_COST_OUTPUT_MICROS_PER_1K:2500}");
+
+        // The sample-draft step is allowed on dev only; prod never sets an AI or sample setting.
+        assertSetting(block(block(stack, "module \"bootstrap_job\""), "env = {"), "COMPLY_ALLOW_SAMPLE_DRAFT",
+                "tostring(var.allow_sample_draft)");
+        String dev = env("dev");
+        assertSetting(block(dev, "module \"stack\""), "allow_sample_draft", "true");
+        assertSetting(block(dev, "module \"stack\""), "ai_proposals_enabled", "var.ai_proposals_enabled");
+        assertSetting(block(dev, "variable \"ai_proposals_enabled\""), "default", "false");
+        assertSetting(block(dev, "variable \"ai_model_id\""), "default", "\"\"");
+        assertThat(env("prod")).doesNotContain("ai_proposals_enabled", "ai_model_id", "ai_cost_", "allow_sample_draft");
+    }
+
+    @Test
     @Tag("GCP-01")
     @Tag("GCP-09")
     void GCP01_GCP09_cloudRunServicesCanScaleToZeroAreBoundedAndRequireDigestPinnedImages() throws IOException {

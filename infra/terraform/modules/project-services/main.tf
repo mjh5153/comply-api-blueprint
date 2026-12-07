@@ -11,6 +11,7 @@ variable "project_id" {
 
 locals {
   services = [
+    "aiplatform.googleapis.com",
     "artifactregistry.googleapis.com",
     "cloudscheduler.googleapis.com",
     "cloudtrace.googleapis.com",

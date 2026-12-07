@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP, GCP-08
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP, GCP-08, RGW-TF-01, RGW-OPS-01
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -38,6 +38,64 @@ variable "operator_tenant_id" {
   type        = string
   default     = ""
   description = "The operator's Comply tenant ID; empty until its row exists (P5b deploy step 8)"
+}
+
+variable "web_image" {
+  type        = string
+  description = "The comply-web image (web/Dockerfile), pinned by digest"
+}
+
+variable "firebase_api_key" {
+  type        = string
+  sensitive   = true
+  description = "The project's browser API key for Identity Platform sign-in; public in every page, never a secret"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,128}$", var.firebase_api_key))
+    error_message = "firebase_api_key must match ^[A-Za-z0-9_-]{1,128}$ (web/nginx/05-comply-config.sh)."
+  }
+}
+
+variable "operator_idp_tenant_id" {
+  type        = string
+  description = "The operators' Identity Platform tenant ID (not the Comply operator_tenant_id UUID)"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,128}$", var.operator_idp_tenant_id))
+    error_message = "operator_idp_tenant_id must match ^[A-Za-z0-9_-]{1,128}$ (web/nginx/05-comply-config.sh)."
+  }
+}
+
+variable "ai_proposals_enabled" {
+  type        = bool
+  default     = false
+  description = "Turns on the AI proposal endpoints and the API's Vertex AI access; each change is its own approved apply"
+}
+
+variable "ai_model_id" {
+  type        = string
+  default     = ""
+  description = "The Vertex AI model ID for AI proposals; required when ai_proposals_enabled"
+  validation {
+    condition     = var.ai_model_id == "" || can(regex("^[a-z0-9][a-z0-9.-]{0,99}$", var.ai_model_id))
+    error_message = "ai_model_id must be empty or a Vertex AI model ID such as gemini-x.y-flash."
+  }
+}
+
+variable "ai_cost_input_micros_per_1k" {
+  type        = number
+  default     = 300
+  description = "Recorded cost per 1,000 input tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+}
+
+variable "ai_cost_output_micros_per_1k" {
+  type        = number
+  default     = 2500
+  description = "Recorded cost per 1,000 output tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+}
+
+variable "allow_sample_draft" {
+  type        = bool
+  default     = false
+  description = "Lets the comply-db-bootstrap job's sample-draft step run (dev only, RGW-5)"
 }
 
 variable "sql_tier" {
@@ -173,6 +231,16 @@ module "cloudsql" {
 # email. No role is bound to allUsers or allAuthenticatedUsers. The worker keeps its invoker check.
 # Actuator (health, info, prometheus) listens on the internal management port (COMPLY_MANAGEMENT_PORT, default 8081),
 # which Cloud Run does not route; the startup and liveness probes use /readyz and /livez on the serving port.
+data "google_project" "this" {
+  project_id = var.project_id
+}
+
+locals {
+  # Cloud Run's deterministic URL (<service>-<project number>.<region>.run.app), known before comply-web exists, so
+  # the API's CORS allow-list and the web service can be created in one apply; module.web checks it after apply.
+  web_origin = "https://comply-web-${data.google_project.this.number}.${var.region}.run.app"
+}
+
 module "api" {
   source                = "../cloudrun-service"
   project_id            = var.project_id
@@ -208,6 +276,15 @@ module "api" {
     # The publisher's own login (docs/runbooks/review-publish.md); its password is a secret reference below.
     COMPLY_PUBLISHER_DB_URL  = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_PUBLISHER_DB_USER = "comply_publisher"
+    # The workbench's origin, the only one CORS allows (RGW spec section 1 decision 2).
+    COMPLY_WEB_ORIGINS = local.web_origin
+    # AI proposals (RGW spec section 1 decision 3): off unless an approved apply turns them on.
+    COMPLY_AI_PROPOSALS_ENABLED         = tostring(var.ai_proposals_enabled)
+    COMPLY_AI_VERTEX_PROJECT            = var.project_id
+    COMPLY_AI_VERTEX_LOCATION           = var.region
+    COMPLY_AI_VERTEX_MODEL_ID           = var.ai_model_id
+    COMPLY_AI_COST_INPUT_MICROS_PER_1K  = tostring(var.ai_cost_input_micros_per_1k)
+    COMPLY_AI_COST_OUTPUT_MICROS_PER_1K = tostring(var.ai_cost_output_micros_per_1k)
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
@@ -220,6 +297,35 @@ module "api" {
     COMPLY_RELAY_DB_PASSWORD     = module.secrets.ids["comply-db-relay-credential"]
     COMPLY_DISPOSER_DB_PASSWORD  = module.secrets.ids["comply-db-disposer-credential"]
     COMPLY_PUBLISHER_DB_PASSWORD = module.secrets.ids["comply-db-publisher-credential"]
+  }
+}
+
+# The API calls Vertex AI as its own service account only while AI proposals are on.
+resource "google_project_iam_member" "api_uses_vertex_ai" {
+  count   = var.ai_proposals_enabled ? 1 : 0
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "serviceAccount:${module.iam.emails["api"]}"
+
+  lifecycle {
+    precondition {
+      condition     = var.ai_model_id != ""
+      error_message = "ai_proposals_enabled needs ai_model_id."
+    }
+  }
+}
+
+module "web" {
+  source                = "../cloudrun-web"
+  project_id            = var.project_id
+  region                = var.region
+  image                 = var.web_image
+  service_account_email = module.iam.emails["web"]
+  origin                = local.web_origin
+  env = {
+    COMPLY_API_ORIGIN         = module.api.uri
+    COMPLY_FIREBASE_API_KEY   = var.firebase_api_key
+    COMPLY_OPERATOR_TENANT_ID = var.operator_idp_tenant_id
   }
 }
 
@@ -294,6 +400,8 @@ module "bootstrap_job" {
   env = {
     COMPLY_DB_HOST = module.cloudsql.private_ip
     PGSSLMODE      = "require"
+    # Only the sample-draft step reads it (RGW-5, dev only).
+    COMPLY_ALLOW_SAMPLE_DRAFT = tostring(var.allow_sample_draft)
   }
   env_from_sm = {
     COMPLY_DB_ADMIN_PASSWORD     = module.secrets.ids["comply-db-admin-credential"]
@@ -505,6 +613,10 @@ module "operations_monitoring" {
 
 output "api_uri" {
   value = module.api.uri
+}
+
+output "web_uri" {
+  value = module.web.uri
 }
 
 output "dlq_subscription_id" {

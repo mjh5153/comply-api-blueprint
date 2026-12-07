@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08
+# implements: GCP-10, REL-09, TF-08, RGW-TF-01
 # Validate only (terraform init -backend=false && terraform validate). plan/apply require explicit human approval.
 terraform {
   required_version = ">= 1.6"
@@ -45,6 +45,39 @@ variable "operator_tenant_id" {
   default = ""
 }
 
+variable "web_image" {
+  type = string
+}
+
+variable "firebase_api_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "operator_idp_tenant_id" {
+  type = string
+}
+
+variable "ai_proposals_enabled" {
+  type    = bool
+  default = false
+}
+
+variable "ai_model_id" {
+  type    = string
+  default = ""
+}
+
+variable "ai_cost_input_micros_per_1k" {
+  type    = number
+  default = 300
+}
+
+variable "ai_cost_output_micros_per_1k" {
+  type    = number
+  default = 2500
+}
+
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -66,10 +99,26 @@ module "stack" {
   max_connections           = 50
   api_max_instances         = 1
   scan_worker_max_instances = 1
+
+  # comply-web (RGW-5)
+  web_image              = var.web_image
+  firebase_api_key       = var.firebase_api_key
+  operator_idp_tenant_id = var.operator_idp_tenant_id
+
+  # Each change to the four AI settings is its own approved apply (RGW-5).
+  ai_proposals_enabled         = var.ai_proposals_enabled
+  ai_model_id                  = var.ai_model_id
+  ai_cost_input_micros_per_1k  = var.ai_cost_input_micros_per_1k
+  ai_cost_output_micros_per_1k = var.ai_cost_output_micros_per_1k
+  allow_sample_draft           = true
 }
 
 output "api_uri" {
   value = module.stack.api_uri
+}
+
+output "web_uri" {
+  value = module.stack.web_uri
 }
 
 output "dlq_subscription_id" {

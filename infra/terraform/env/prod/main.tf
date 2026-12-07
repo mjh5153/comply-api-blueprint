@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08
+# implements: GCP-10, REL-09, TF-08, RGW-TF-01
 # Validate only (terraform init -backend=false && terraform validate). plan/apply require explicit human approval.
 terraform {
   required_version = ">= 1.6"
@@ -50,6 +50,19 @@ variable "notification_channels" {
   default = []
 }
 
+variable "web_image" {
+  type = string
+}
+
+variable "firebase_api_key" {
+  type      = string
+  sensitive = true
+}
+
+variable "operator_idp_tenant_id" {
+  type = string
+}
+
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -72,10 +85,19 @@ module "stack" {
   api_max_instances         = 3
   scan_worker_max_instances = 2
   notification_channels     = var.notification_channels
+
+  # comply-web (RGW-5)
+  web_image              = var.web_image
+  firebase_api_key       = var.firebase_api_key
+  operator_idp_tenant_id = var.operator_idp_tenant_id
 }
 
 output "api_uri" {
   value = module.stack.api_uri
+}
+
+output "web_uri" {
+  value = module.stack.web_uri
 }
 
 output "dlq_subscription_id" {
