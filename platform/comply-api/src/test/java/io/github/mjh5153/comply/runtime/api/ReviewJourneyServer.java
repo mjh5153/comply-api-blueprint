@@ -51,6 +51,7 @@ public final class ReviewJourneyServer {
                 "--server.port=" + API_PORT,
                 "--server.address=127.0.0.1",
                 "--COMPLY_MANAGEMENT_PORT=0",
+                "--management.server.address=127.0.0.1",
                 "--COMPLY_WEB_ORIGINS=" + WEB_ORIGIN,
                 "--comply.ai.proposals.enabled=true"));
         for (Map.Entry<String, Object> property : ApiTestDatabase.properties().entrySet()) {
