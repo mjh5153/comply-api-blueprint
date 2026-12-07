@@ -3,6 +3,9 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 
+/** The id of the consequence paragraph; the opener points aria-describedby at it so the consequence is announced. */
+export const CONFIRM_CONSEQUENCE_ID = 'confirm-consequence';
+
 /** What the dialog says: the item by name, what will happen, and the words on the confirming button. */
 export interface ConfirmData {
   readonly title: string;
@@ -20,7 +23,7 @@ export interface ConfirmData {
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
-      <p>{{ data.consequence }}</p>
+      <p [id]="consequenceId">{{ data.consequence }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
@@ -30,5 +33,6 @@ export interface ConfirmData {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmDialog {
+  protected readonly consequenceId = CONFIRM_CONSEQUENCE_ID;
   protected readonly data = inject<ConfirmData>(MAT_DIALOG_DATA);
 }

@@ -46,6 +46,7 @@ test('RGWUX04 RGWUX05 two operators take a draft from AI proposal to published b
   await reviewer.keyboard.press('Enter');
   await expect(reviewer.getByText('Proposal accepted.')).toBeVisible();
   await expect(reviewer.getByText('All proposals in this draft are decided.')).toBeVisible();
+  await expectNoAxeViolations(reviewer);
   await tabTo(reviewer, reviewer.getByRole('link', { name: 'Back to the draft' }));
   await reviewer.keyboard.press('Enter');
 
@@ -54,6 +55,7 @@ test('RGWUX04 RGWUX05 two operators take a draft from AI proposal to published b
   await reviewer.keyboard.press('Enter');
   await expect(reviewer.getByText('Draft validated.')).toBeVisible();
   await expect(reviewer.locator('.result')).toBeFocused();
+  await expectNoAxeViolations(reviewer);
   await tabTo(reviewer, reviewer.getByRole('button', { name: 'Approve draft' }));
   await reviewer.keyboard.press('Enter');
   await expect(reviewer.getByText('Draft approved.')).toBeVisible();
@@ -69,6 +71,7 @@ test('RGWUX04 RGWUX05 two operators take a draft from AI proposal to published b
   await publisher.keyboard.press('Enter');
   const dialog = publisher.getByRole('alertdialog', { name: 'Publish the draft of nist-sp-800-53-r5?' });
   await expect(dialog).toContainText('Publishing cannot be undone.');
+  await expect(dialog).toHaveAccessibleDescription(/cannot be undone/);
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expectNoAxeViolations(publisher);
   // Escape cancels, sends nothing and returns focus to the button that opened the dialog.
@@ -80,6 +83,11 @@ test('RGWUX04 RGWUX05 two operators take a draft from AI proposal to published b
   await publisher.keyboard.press('Enter');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await publisher.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Publish draft' })).toBeFocused();
+  // Tab stays inside the dialog: it wraps to Cancel and Shift+Tab comes back.
+  await publisher.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await publisher.keyboard.press('Shift+Tab');
   await expect(dialog.getByRole('button', { name: 'Publish draft' })).toBeFocused();
   await publisher.keyboard.press('Enter');
   await expect(publisher.getByText('Draft published.')).toBeVisible();
@@ -152,6 +160,7 @@ test('RGWUX04 RGWUX05 a reviewer rejects a draft by keyboard after a confirmatio
 
   const dialog = page.getByRole('alertdialog', { name: 'Reject the draft of nist-sp-800-53-r5?' });
   await expect(dialog).toContainText('The draft closes with the reason "The source document is defective" and can never be published.');
+  await expect(dialog).toHaveAccessibleDescription(/can never be published/);
   await expectNoAxeViolations(page);
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Reject draft' })).toBeFocused();

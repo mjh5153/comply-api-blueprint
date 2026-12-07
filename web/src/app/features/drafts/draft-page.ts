@@ -22,7 +22,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { RejectReason } from '../../core/api/comply-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { ConfirmDialog, type ConfirmData } from '../../shared/ui/confirm-dialog';
+import { CONFIRM_CONSEQUENCE_ID, ConfirmDialog, type ConfirmData } from '../../shared/ui/confirm-dialog';
 import { DecisionHistory } from '../../shared/ui/decision-history';
 import { DRAFT_REJECT_REASONS, draftStateLabel, rejectReasonLabel, validationFindingLabel } from '../../shared/ui/labels';
 import { draftActions } from './draft-actions';
@@ -123,6 +123,7 @@ export class DraftPage {
       autoFocus: 'first-tabbable',
       restoreFocus: true,
       role: 'alertdialog',
+      ariaDescribedBy: CONFIRM_CONSEQUENCE_ID,
     });
     return (await firstValueFrom(ref.afterClosed())) === true && !this.destroyRef.destroyed;
   }

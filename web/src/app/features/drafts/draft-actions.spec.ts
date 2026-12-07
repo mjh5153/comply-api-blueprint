@@ -83,4 +83,10 @@ describe('draftActions', () => {
     }
     expect(draftActions('VALIDATED', null, [])).toMatchObject({ validate: false, approve: false, reject: false });
   });
+
+  it('RGWUX04 shows no command and no role note before the session answers', () => {
+    const none = { validate: false, approve: false, reject: false, publish: false, notes: [] };
+    expect(draftActions('VALIDATED', null, [])).toEqual(none);
+    expect(draftActions('HUMAN_APPROVED', null, [])).toEqual(none);
+  });
 });

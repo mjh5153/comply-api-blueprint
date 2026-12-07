@@ -158,4 +158,25 @@ describe('PublicationStore', () => {
     await first;
     backend.expectNone(`${DRAFT}/reject`);
   });
+
+  it('RGWUX04 ignores a late answer once another draft has been opened', async () => {
+    await opened('VALIDATED');
+    const late = store.run({ kind: 'approve' });
+    const command = backend.expectOne(`${DRAFT}/approve`);
+
+    const next = store.open('d-2');
+    const other = { ...draft('DRAFT_PARSED'), draft: { ...draft('DRAFT_PARSED').draft, draftId: 'd-2' } };
+    backend.expectOne(`${API}/v1/admin/catalog-drafts/d-2`).flush(other);
+    await next;
+
+    command.flush(answer('HUMAN_APPROVED'));
+    await late;
+    await settle();
+
+    backend.expectNone(DRAFT);
+    expect(store.result()).toBeNull();
+    expect(store.draft()?.draft.draftId).toBe('d-2');
+    expect(store.draft()?.draft.state).toBe('DRAFT_PARSED');
+    expect(store.busy()).toBe(false);
+  });
 });

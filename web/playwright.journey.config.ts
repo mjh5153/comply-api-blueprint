@@ -26,7 +26,7 @@ export default defineConfig({
     },
     {
       command:
-        `docker run --rm --name comply-web-journey -p ${PORT}:8080` +
+        `docker run --rm --name comply-web-journey -p 127.0.0.1:${PORT}:8080` +
         ' -e COMPLY_API_ORIGIN=http://localhost:8092' +
         ' -e COMPLY_FIREBASE_API_KEY=fake-api-key' +
         ' -e COMPLY_OPERATOR_TENANT_ID=operators-e2e' +

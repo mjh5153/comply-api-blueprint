@@ -21,7 +21,7 @@ import { RouterLink } from '@angular/router';
 import type { RejectReason } from '../../core/api/comply-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { DecisionHistory } from '../../shared/ui/decision-history';
-import { FINDING_LABELS, REJECT_REASONS, draftStateLabel, proposalStatusLabel } from '../../shared/ui/labels';
+import { REJECT_REASONS, draftStateLabel, proposalFindingLabel, proposalStatusLabel } from '../../shared/ui/labels';
 import { PredicateTree } from './predicate-tree';
 import { type ReviewCommand, ReviewStore } from './review-store';
 import { readProposal, unitText } from './rule-proposal';
@@ -88,7 +88,7 @@ export class WorkbenchPage {
 
   protected readonly statusLabel = proposalStatusLabel;
   protected readonly stateLabel = draftStateLabel;
-  protected readonly findingLabels = FINDING_LABELS;
+  protected readonly findingLabel = proposalFindingLabel;
   protected readonly rejectReasons = REJECT_REASONS;
 
   constructor() {

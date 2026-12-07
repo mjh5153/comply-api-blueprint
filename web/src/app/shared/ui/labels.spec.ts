@@ -1,6 +1,7 @@
 import {
   actionLabel,
   draftStateLabel,
+  proposalFindingLabel,
   proposalStatusLabel,
   rejectReasonLabel,
   validationFindingLabel,
@@ -26,5 +27,10 @@ describe('labels', () => {
     expect(rejectReasonLabel('NOT_ENTAILED')).toBe('The source does not support this rule');
     expect(rejectReasonLabel('SOURCE_DEFECT')).toBe('The source document is defective');
     expect(rejectReasonLabel('SUPERSEDED_BY_NEWER_DRAFT')).toBe('A newer draft replaces this one');
+  });
+
+  it('RGWUX04 names a verifier finding and shows an unknown one as its code', () => {
+    expect(proposalFindingLabel('LOGIC_ERROR')).toBe('The logic is wrong');
+    expect(proposalFindingLabel('NEW_FINDING')).toBe('NEW_FINDING');
   });
 });

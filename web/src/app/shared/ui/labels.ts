@@ -91,6 +91,10 @@ export function proposalStatusLabel(status: string): string {
   return lookup(PROPOSAL_STATUS_LABELS, status);
 }
 
+export function proposalFindingLabel(code: string): string {
+  return lookup(FINDING_LABELS, code);
+}
+
 export function validationFindingLabel(code: string): string {
   return lookup(VALIDATION_FINDING_LABELS, code);
 }

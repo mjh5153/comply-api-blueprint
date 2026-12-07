@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
-import { ConfirmDialog, type ConfirmData } from './confirm-dialog';
+import { CONFIRM_CONSEQUENCE_ID, ConfirmDialog, type ConfirmData } from './confirm-dialog';
 
 const DATA: ConfirmData = {
   title: 'Publish the draft of nist-sp-800-53-r5?',
@@ -14,6 +14,7 @@ describe('ConfirmDialog', () => {
     const ref = TestBed.inject(MatDialog).open<ConfirmDialog, ConfirmData, boolean>(ConfirmDialog, {
       data: DATA,
       autoFocus: 'first-tabbable',
+      ariaDescribedBy: CONFIRM_CONSEQUENCE_ID,
     });
     await firstValueFrom(ref.afterOpened());
     return ref;
@@ -45,5 +46,14 @@ describe('ConfirmDialog', () => {
     const confirmResult = firstValueFrom(confirmed.afterClosed());
     buttons()[1].click();
     expect(await confirmResult).toBe(true);
+  });
+
+  it('RGWUX05 describes the dialog by the paragraph that holds the consequence', async () => {
+    await open();
+    const dialogs = document.querySelectorAll('mat-dialog-container');
+    const container = dialogs[dialogs.length - 1];
+    const described = container.getAttribute('aria-describedby');
+    expect(described).toBe(CONFIRM_CONSEQUENCE_ID);
+    expect(container.querySelector(`#${described}`)?.textContent?.trim()).toBe(DATA.consequence);
   });
 });

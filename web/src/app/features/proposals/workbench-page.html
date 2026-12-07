@@ -124,7 +124,7 @@
         <ul>
           @for (finding of proposal.findings; track $index) {
             <li>
-              {{ findingLabels[finding.code] }} (<code>{{ finding.code }}</code>) at <code>{{ finding.locator }}</code>
+              {{ findingLabel(finding.code) }} (<code>{{ finding.code }}</code>) at <code>{{ finding.locator }}</code>
             </li>
           }
         </ul>

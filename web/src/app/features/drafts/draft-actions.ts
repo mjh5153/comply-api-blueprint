@@ -19,6 +19,8 @@ const REVIEWER_STATES: readonly DraftState[] = ['DRAFT_PARSED', 'DRAFT_AI_PROPOS
  * Mirrors the server's rules only to decide what to offer; the server checks every command again (spec section 6).
  * Reviewer: validate a parsed or AI-proposed draft, approve a validated one, reject any draft not yet published.
  * Publisher: publish an approved draft, unless this operator approved it (separation of duties).
+ * Until /v1/me has answered (me is null) nothing is offered and no role note is shown, because both depend on roles;
+ * only the closed-draft note, which depends on the state alone, still appears.
  */
 export function draftActions(state: string, me: Me | null, history: readonly Decision[]): DraftActions {
   const roles = me?.roles ?? [];
@@ -31,10 +33,10 @@ export function draftActions(state: string, me: Me | null, history: readonly Dec
   if (!open && state !== 'HUMAN_APPROVED') {
     notes.push('This draft is closed; no command applies to it.');
   }
-  if (open && state !== 'HUMAN_APPROVED' && !reviewer) {
+  if (me !== null && open && state !== 'HUMAN_APPROVED' && !reviewer) {
     notes.push('Validating, approving and rejecting a draft need the catalog reviewer role.');
   }
-  if (state === 'HUMAN_APPROVED' && !publisher) {
+  if (me !== null && state === 'HUMAN_APPROVED' && !publisher) {
     notes.push('Publishing needs the catalog publisher role.');
   }
   if (ownApproval && publisher) {
