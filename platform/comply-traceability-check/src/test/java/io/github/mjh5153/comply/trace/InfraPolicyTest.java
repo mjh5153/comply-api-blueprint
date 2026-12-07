@@ -265,7 +265,7 @@ class InfraPolicyTest {
 
     @Test
     @Tag("RGW-TF-01")
-    void RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin() throws IOException {
+    void RGWTF01_complyWebRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin() throws IOException {
         String web = module("cloudrun-web");
         String service = block(web, "resource \"google_cloud_run_v2_service\" \"this\"");
         String stack = module("comply-stack");

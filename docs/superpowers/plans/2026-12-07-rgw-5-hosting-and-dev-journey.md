@@ -1272,7 +1272,7 @@ diff --git a/platform/comply-traceability-check/src/test/java/io/github/mjh5153/
  
      @Test
 +    @Tag("RGW-TF-01")
-+    void RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin() throws IOException {
++    void RGWTF01_complyWebRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin() throws IOException {
 +        String web = module("cloudrun-web");
 +        String service = block(web, "resource \"google_cloud_run_v2_service\" \"this\"");
 +        String stack = module("comply-stack");
@@ -2931,7 +2931,7 @@ Record each item's result:
 - **Storage:** `grep -rn 'localStorage\|sessionStorage\|indexedDB\|document.cookie\|console\.' web/src` prints only the doc comment in `firebase-identity-client.ts`, as at RGW-4.
 - **Reload:** the notice reloads only on the operator's click, and never for any error other than a stale module.
 - **CSP:** `git diff 42a0f9d -- web/nginx` is empty. `web_check.py` will check the served CSP on dev.
-- **comply-web account:** `InfraPolicyTest` `RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` passes. `grep -n "secret" infra/terraform/modules/cloudrun-web/main.tf` prints nothing.
+- **comply-web account:** `InfraPolicyTest` `RGWTF01_complyWebRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` passes. `grep -n "secret" infra/terraform/modules/cloudrun-web/main.tf` prints nothing.
 - **CORS:** `COMPLY_WEB_ORIGINS` is the one derived origin; `web_check.py` will check a foreign origin is refused.
 - **AI grant:** `RGWTF01_aiProposalsAndTheSampleDraftStayOffUnlessAnApprovedDevApplyTurnsThemOn` passes; prod passes no AI variable (`grep -n "ai_" infra/terraform/env/prod/main.tf` prints nothing).
 - **Bootstrap:** `sample-draft` refuses without the flag (exit 3) and refuses a bad locator (exit 2), both proven by the IT. `ai-usage` runs read only. Neither prints a password: the IT checks the output.
