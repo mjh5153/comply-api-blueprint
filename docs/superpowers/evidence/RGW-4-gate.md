@@ -100,18 +100,56 @@ RGW-3 initial total was 599.77 kB (main 591.19 kB). The lazy chunk split changed
 
 Approved by the human on 2026-12-06 with the words "Approve gate b and build subagent-driven", on b5d1996, with D1–D12 as written; recorded at 1c38ec8.
 
-- **D1: scope.** Draft validate, approve, reject and publish on the draft page; confirmation dialogs; separation-of-duties explanation; label fallbacks; the RGW-3 items tagged RGW-4; the real-API journey with axe; an appended CI job. Everything in the cloud is RGW-5. The server, OpenAPI and Java production code do not change (`api:check` passes).
-- **D2: which commands are offered.** `draftActions` mirrors the server only to decide what to show: reviewer validates `DRAFT_PARSED`/`DRAFT_AI_PROPOSED`, approves `VALIDATED`, rejects any open state; publisher publishes `HUMAN_APPROVED` unless they approved it; notes explain the rest. Reject reasons are radios with none checked.
-- **D3: results and conflicts.** One command at a time, no optimistic state, the draft read again after every command, late answers dropped; "Draft validated/approved/published/rejected."; a failed validation lists findings in words with codes; a conflict names the state now held; `403 SEPARATION_OF_DUTIES` shows "A different operator must publish this draft."
-- **D4: confirmation dialogs.** Publish and draft reject, `role="alertdialog"`, Cancel first and focused, Escape cancels and sends nothing, focus returns to the opener.
-- **D5: label fallbacks.** An unknown code is shown as the code itself.
-- **D6: RGW-3 accessibility items.** `j`/`k` only on a focused row; Accept focusable while disabled; focus to the heading after another proposal and to `main` after a lost link; 24px target size on count links; role note; own unit by locator; link back to the draft; queue alert.
-- **D7: real-API journey.** `ReviewJourneyServer` in comply-api test sources, started only by the `comply-journey` profile, with a seed endpoint on 127.0.0.1:8093 and the API on 127.0.0.1:8092; a scripted model, no Vertex call; the API does not verify a Firebase token here.
-- **D8: axe.** `@axe-core/playwright` 4.14.1 with the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, over the whole page.
-- **D9: CI.** A `web-journey` job appended to `ci.yml`; only added lines (64 insertions, 0 removals against 3b0b337 and 1c38ec8).
-- **D10: test layers.** New unit tests for the shell, `draftActions`, `PublicationStore`, `DraftPage`, `ConfirmDialog`, `QueuePage` and the labels; the drafts list stays Playwright-only.
-- **D11: PROC-04 changed assertions.** Listed in section 7.
-- **D12: commits.** Local commits per task on this branch.
+The decisions, copied verbatim from the plan's "Decisions for Gate B" (PROC-04 changes under D11 are listed in section 7):
+
+1. **D1: scope.**
+   - In: draft validate, approve, reject and publish on the draft page; the confirmation dialogs; the separation-of-duties explanation; the label fallbacks; the RGW-3 accessibility and carry items tagged RGW-4; the real-API Playwright journey with axe; an appended CI job for it.
+   - Out, to RGW-5: everything in the cloud (Terraform for `comply-web`, `COMPLY_WEB_ORIGINS`, image registry and signing, the dev deploy, the one dev AI run), and the RGW-5 hardening items (a tab left open across a deploy, reCAPTCHA hosts in the CSP).
+   - The server does not change. No Java production code, migration or OpenAPI change; `api:check` still passes.
+2. **D2: which draft commands are offered.** `draftActions` mirrors the server only to decide what to show; the server checks every command again.
+   - A reviewer (`CATALOG_REVIEWER`) may validate a `DRAFT_PARSED` or `DRAFT_AI_PROPOSED` draft, approve a `VALIDATED` one, and reject any of `DRAFT_PARSED`, `DRAFT_AI_PROPOSED`, `VALIDATED` and `HUMAN_APPROVED`.
+   - A publisher (`CATALOG_PUBLISHER`) may publish a `HUMAN_APPROVED` draft, unless the latest successful `APPROVE` in the draft's history is their own.
+   - Notes explain what is not offered: "This draft is closed; no command applies to it.", "Validating, approving and rejecting a draft need the catalog reviewer role.", "Publishing needs the catalog publisher role." and "You approved this draft. A different operator must publish it."
+   - Validate and approve need no confirmation (the spec asks for one only on publish and draft reject).
+   - Draft reject needs one of `SOURCE_DEFECT`, `PARSER_DEFECT`, `SUPERSEDED_BY_NEWER_DRAFT`, `OUT_OF_SCOPE` and `OTHER`, as radio buttons with none checked at first. "Reject draft…" stays disabled until one is chosen.
+3. **D3: results and conflicts.**
+   - As in the workbench: one command at a time, nothing shown as done before the answer, and the draft read again after every command, success or failure. A late answer after the page has moved on is dropped.
+   - Success: "Draft validated.", "Draft approved.", "Draft published." or "Draft rejected." Focus moves to the result.
+   - Validation that does not pass answers 200 with outcome `FAILED`. The page says "The draft did not pass validation and stays as it was." and lists each finding in words with its code.
+   - A conflict says "This item changed since you opened it. It is now <state label>." with the state just read.
+   - `403 SEPARATION_OF_DUTIES` shows the existing "A different operator must publish this draft."
+4. **D4: the confirmation dialogs.**
+   - Publish: title "Publish the draft of <source ID>?", text "It becomes a new version of the shared catalog with its accepted rules, and any earlier published draft of this source is superseded. Publishing cannot be undone.", button "Publish draft". The opening button is "Publish draft…".
+   - Draft reject: title "Reject the draft of <source ID>?", text "The draft closes with the reason "<reason label>" and can never be published.", button "Reject draft". The opening button is "Reject draft…".
+   - `role="alertdialog"`. Cancel comes first and takes focus, so Enter or Escape never confirms by accident. Escape cancels and sends nothing. Focus returns to the opening button.
+5. **D5: label fallbacks.** A draft state, proposal status or validation finding code this release does not know is shown as the code itself. This closes the RGW-3 "undefined" item.
+6. **D6: the RGW-3 accessibility items.**
+   - **`j`/`k` act only when a proposal row has focus** (WCAG 2.1.4, single-key shortcuts must be off or active only on focus). From anywhere else on the page they do nothing. This changes RGW-3 D4, where `j` from anywhere focused the first row; one Playwright assertion changes for it (D11).
+   - **Accept stays focusable while disabled** (`disabledInteractive`, so `aria-disabled="true"` instead of `disabled`). Its hint "Open the source text before accepting." is announced through `aria-describedby`, and a click sends nothing. One unit assertion changes for it (D11).
+   - **Focus after navigation.** Moving to another proposal focuses the workbench heading. When a pressed link leaves with its page and focus falls to `body`, the app shell moves focus to `main`, so Tab continues in the new page. It does not take focus on the first page, nor from an element that still has it.
+   - **Target size** (WCAG 2.5.8): the draft page's count links are at least 24px tall. axe found this in the spike.
+   - The workbench says "Accepting and rejecting proposals need the catalog reviewer role." when the role is missing; the own unit is found by locator, not position; the end of the queue links back to the draft (closes the RGW-3 D1 deviation); the queue shows an alert when the draft cannot be read.
+7. **D7: the real-API journey.**
+   - `ReviewJourneyServer` (comply-api test sources, `@Implements` RGW-UX-04 and RGW-UX-05, as `LoadHarness` is for the worker) starts one PostgreSQL container through `ApiTestDatabase`, and the API under the `test` profile on 127.0.0.1:8092 with `comply.ai.proposals.enabled=true`, `AiTestConfiguration` and `COMPLY_WEB_ORIGINS=http://localhost:8082`.
+   - `POST http://127.0.0.1:8093/drafts` makes a fresh NIST draft with `ReviewSeeds`, scripts `ScriptedModelGateway` (impact `NEW`, one proposal for `nist:ac-1`, verifier `PASS`) and runs the API's own `/ai-proposals` endpoint, so the proposal is a real `rule-proposal/1` record. It answers `{"draftId", "proposalId"}`. Seeds run one at a time. No Vertex call.
+   - The `comply-journey` profile binds `exec:java` to `test-compile` in comply-api only. Playwright cannot start it (Maven owns the classpath), so the first `webServer` entry only checks `/health`.
+   - The browser runs the real nginx image with `COMPLY_API_ORIGIN=http://localhost:8092`, so the served CSP and the API's CORS preflight are both real. Google sign-in is mocked by the existing identity fakes. Each API request is continued with the bearer replaced by the API test profile's `test:<tenant>:<subject>:<roles>`.
+   - Limit: the API does not verify a Firebase token here; that path is tested by the RGW-1 ITs and in the RGW-5 dev deploy.
+   - Six tests: the full journey by keyboard with two operators; a proposal decided meanwhile; a draft changed meanwhile; the approver cannot publish (the page says why and the API answers `403 SEPARATION_OF_DUTIES`); a keyboard draft reject; the sign-in page and the drafts list.
+8. **D8: axe.**
+   - New dev dependency `@axe-core/playwright` 4.14.1, exact (`axe-core` 4.14.1 with it; both MPL-2.0). It runs only in Playwright and is not in the image.
+   - Tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, over the whole page; the test fails on any violation and lists its rule and targets.
+   - Scanned: sign-in, the drafts list, the draft page in each state, the queue, the workbench with the source closed and open, and both dialogs.
+   - axe checks only what can be automated; the manual pass stays in the evidence.
+9. **D9: CI.** `.github/workflows/ci.yml` is append-only; a new job `web-journey` is appended after the last line and no existing line changes. It starts the journey API, builds the image, runs `e2e:journey` and uploads the report and the API log on failure. `permissions: contents: read`; everything binds to localhost; nothing is pushed. It cannot run until the branch is pushed; locally it is checked by parsing the YAML.
+10. **D10: test layers.**
+    - New unit tests: the app shell, `draftActions`, `PublicationStore`, `DraftPage`, `ConfirmDialog`, `QueuePage` and the label fallbacks. This closes the RGW-3 D12 gap for the queue; the drafts list is still covered by Playwright only.
+    - The fake Playwright suite stays at 18 tests; the real-API journey adds 6.
+11. **D11: PROC-04, changed assertions.** None is removed or loosened in intent; each is listed in Task 4 and in the evidence:
+    - `e2e/review.spec.ts`: the first `j` is pressed on the "Awaiting review (2)" filter link and must leave it focused; the first row is then focused directly (D6).
+    - `e2e/review.spec.ts`: `expect(fakes.commands)` becomes `await expect.poll(() => fakes.commands)` twice (the RGW-3 race).
+    - `workbench-page.spec.ts`: `button('Accept proposal')?.disabled` toBe `true`/`false` becomes `acceptDisabled()`, which requires the native `disabled` to be `false` and reads `aria-disabled` (D6).
+12. **D12: commits.** Seven tasks, one or more local commits each, on `worktree-comply-crawler-normalizer-scan`.
 
 ## 6. Plan deviations (human decisions)
 
@@ -140,7 +178,7 @@ All four are in the brief's list (D11). No other `expect` line was removed. The 
 Other findings:
 
 - `web/e2e/review.spec.ts:29-30` (`rows.nth(0).focus()` then `toBeFocused()`) cannot fail. It is plan-mandated D11, and the real check is the line before it (the filter link stays focused after `j`) together with the `j`/`k` moves that follow. (The final review cited lines 131-132; in the file as committed the pair is at lines 29-30.)
-- Fix wave (ec8f075): no existing assertion was changed. The only changed existing test lines are two import lines and one `ariaDescribedBy` option in the `open()` helper of `confirm-dialog.spec.ts`.
+- Fix wave (ec8f075): no existing assertion was changed. `git diff ec8f075~1 ec8f075` over the test files shows one changed import line in `confirm-dialog.spec.ts` (it now also imports `CONFIRM_CONSEQUENCE_ID`) and one added `ariaDescribedBy: CONFIRM_CONSEQUENCE_ID` line in its `open()` helper; in `labels.spec.ts` the import list gained one line (`proposalFindingLabel,`) and none was removed.
 - Task 6: `installIdentityFakes` was split out of `web/e2e/fakes.ts` with no assertion removed (0 removed lines containing `expect`; the removed lines are the function head and moved declarations).
 - Test-code changes that are not assertions: the title `RGWUX02 keeps accept disabled until the source text is opened` became `RGWUX02 RGWUX05 keeps accept disabled until the source text is opened, focusable with its hint`; the `render()` helper in `workbench-page.spec.ts` gained an `answer` parameter whose default is the old value.
 - Tasks 1 to 3: additions only.
@@ -165,7 +203,7 @@ Spec §8 check, run on 2026-12-06 against the tree at ec8f075.
 Open findings (not fixed; recorded for a human decision):
 
 - **PostgreSQL exposure.** The Testcontainers PostgreSQL port, with fixture logins, is published on every interface by default. This is true for every integration test and for the journey server while it runs.
-- **Test-jar placement.** `ReviewJourneyServer` is in test sources, but it lands in the comply-api test-jar. The plan's rule "not in any packaged jar" does not hold. Verified with `unzip -l` on the built test-jar (section 10).
+- **Test-jar placement.** `ReviewJourneyServer` is in test sources, but it lands in the comply-api test-jar. The plan's rule "not in any packaged jar" does not hold. Verified with `unzip -l` on the built test-jar (section 11).
 
 ## 9. Accessibility pass
 
@@ -220,6 +258,7 @@ Task 5 server checks (cef44eb, 3b0b337): `/health` on 8093 printed `{}`; two `PO
   | comply-scan-worker | 10 | 20 |
   | comply-traceability-check | 88 | 1 |
 
+- Built tree: the gate build ran on the working tree at ec8f075 plus the then-uncommitted evidence file, A.24 rows and README rows, which 5f0e665 then committed, so the built tree differs from 5f0e665 only in those docs.
 - Test-jar: `unzip -l platform/comply-api/target/comply-api-0.1.0-SNAPSHOT-tests.jar` lists `13309  12-06-2026 21:50   io/github/mjh5153/comply/runtime/api/ReviewJourneyServer.class`. The class is in the test-jar and not in the main jar (`unzip -l platform/comply-api/target/comply-api-0.1.0-SNAPSHOT.jar | grep -c ReviewJourney` printed 0). This contradicts the plan's rule "not in any packaged jar" (open finding, section 8).
 
 ## 12. Still open
