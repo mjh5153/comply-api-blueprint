@@ -1,5 +1,5 @@
 #!/bin/sh
-# implements: GCP-08, GCP-10, DEC-IDP
+# implements: GCP-08, GCP-10, DEC-IDP, RGW-OPS-01
 # comply-db-bootstrap: database logins and tenant rows, run inside the VPC as the Cloud Run job comply-db-bootstrap
 # (spec 2026-12-02-phase-5b-deployment-design.md, 4.4). One step per execution:
 #   pre-v1   as postgres:        comply_migrator LOGIN CREATEROLE, its password, CREATE on the database
@@ -7,11 +7,17 @@
 #   tenants  as comply_migrator: ACTIVE comply.tenant rows and comply.idp_tenant mappings from COMPLY_BOOTSTRAP_TENANTS
 #   drafts   as comply_migrator, read-only: open catalog drafts with their source (review-publish runbook)
 #   counts   as comply_migrator, read-only: row counts, checksums and latest scan time (DATA-43 restore drill)
+#   sample-draft <locator>  as comply_migrator, dev only (COMPLY_ALLOW_SAMPLE_DRAFT=true): copies one HIPAA unit and
+#            its descendants from the latest SUCCEEDED ecfr-title45-hipaa run into a new run (request key
+#            rgw5-sample) and a DRAFT_PARSED draft, for the one RGW-5 AI run. Runs once; a second run is refused.
+#   ai-usage <draft id>     as comply_migrator, read-only: the draft's agent runs, model calls, tokens, cost and
+#            proposal counts (RGW-5 cost table)
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
-# this script, its arguments or its output. Every step can be rerun.
+# this script, its arguments or its output. Every step except sample-draft can be rerun.
 set -eu
 
 step="${1:-}"
+arg="${2:-}"
 : "${COMPLY_DB_HOST:?COMPLY_DB_HOST is not set}"
 export PGHOST="$COMPLY_DB_HOST"
 export PGPORT="${PGPORT:-5432}"
@@ -140,7 +146,7 @@ SET default_transaction_read_only = on;
 SELECT 'draft|' || d.draft_id || '|' || d.state || '|' || r.source_id || '|' || r.request_key || '|'
        || to_char(d.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
   FROM comply.catalog_draft d JOIN comply.normalization_run r ON r.run_id = d.run_id
- WHERE d.state IN ('DRAFT_PARSED', 'VALIDATED', 'HUMAN_APPROVED')
+ WHERE d.state IN ('DRAFT_PARSED', 'DRAFT_AI_PROPOSED', 'VALIDATED', 'HUMAN_APPROVED')
  ORDER BY d.created_at;
 SQL
     ;;
@@ -181,8 +187,90 @@ COMMIT;
 SQL
     done
     ;;
+  sample-draft)
+    require COMPLY_MIGRATOR_PASSWORD
+    if [ "${COMPLY_ALLOW_SAMPLE_DRAFT:-}" != "true" ]; then
+      echo "db-bootstrap: sample-draft is for dev only and needs COMPLY_ALLOW_SAMPLE_DRAFT=true" >&2
+      exit 3
+    fi
+    if ! printf '%s\n' "$arg" | grep -Eqx 'ecfr:45/164/[A-Za-z0-9.()/-]{1,200}'; then
+      echo "db-bootstrap: sample-draft needs a HIPAA locator argument (ecfr:45/164/...)" >&2
+      exit 2
+    fi
+    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD -v root="$arg" <<'SQL'
+SET client_min_messages = warning;
+-- A volatile raise: a constant failing cast would be folded, and so raised, at plan time even when no row matches.
+CREATE FUNCTION pg_temp.fail(msg text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '%', msg; END $$;
+BEGIN;
+SELECT pg_temp.fail('a sample draft exists already')
+ WHERE EXISTS (SELECT 1 FROM comply.normalization_run
+                WHERE source_id = 'ecfr-title45-hipaa' AND request_key = 'rgw5-sample');
+CREATE TEMP TABLE sample_source ON COMMIT DROP AS
+SELECT * FROM comply.normalization_run
+ WHERE source_id = 'ecfr-title45-hipaa' AND status = 'SUCCEEDED' AND request_key <> 'rgw5-sample'
+ ORDER BY processed_at DESC, run_id LIMIT 1;
+SELECT pg_temp.fail('no SUCCEEDED ecfr-title45-hipaa run') WHERE NOT EXISTS (SELECT 1 FROM sample_source);
+CREATE TEMP TABLE sample_unit ON COMMIT DROP AS
+WITH RECURSIVE picked AS (
+  SELECT u.* FROM comply.normalized_unit u JOIN sample_source s ON s.run_id = u.run_id WHERE u.locator = :'root'
+  UNION ALL
+  SELECT c.* FROM comply.normalized_unit c JOIN picked p ON c.run_id = p.run_id AND c.parent_locator = p.locator
+)
+SELECT * FROM picked;
+SELECT count(*) AS units, count(*) FILTER (WHERE kind IN ('REQUIREMENT', 'APPLICABILITY')) AS routed
+  FROM sample_unit \gset
+-- 1 change-impact call plus at most 2 iterations x (proposal + verifier) per routed unit must fit RunBudget.DEFAULT
+-- (80 calls, 120 s); 4 routed units is at most 17 calls.
+SELECT pg_temp.fail('the locator must hold 1 to 4 REQUIREMENT or APPLICABILITY units, found ' || :routed)
+ WHERE :routed NOT BETWEEN 1 AND 4;
+SELECT gen_random_uuid() AS run_id, gen_random_uuid() AS draft_id \gset
+-- A synthetic content hash: the sample has no raw artifact of its own (no DATA-23 lineage; RGW-5 evidence).
+INSERT INTO comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id, parser_version,
+       canonical_schema_version, registry_hash, status, failure_reason, unit_count, source_published,
+       source_effective, edition_note, processed_at)
+SELECT :'run_id'::uuid, s.source_id, 'rgw5-sample',
+       'sha256:' || encode(sha256(convert_to(:'run_id', 'UTF8')), 'hex'), s.parser_id, s.parser_version,
+       s.canonical_schema_version, s.registry_hash, 'SUCCEEDED', NULL, :units, s.source_published,
+       s.source_effective, s.edition_note, now()
+  FROM sample_source s;
+INSERT INTO comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body)
+SELECT :'run_id'::uuid, u.locator, CASE WHEN u.locator = :'root' THEN NULL ELSE u.parent_locator END, u.ordinal,
+       u.kind, u.body
+  FROM sample_unit u;
+INSERT INTO comply.catalog_draft (draft_id, run_id, state, version, created_at)
+VALUES (:'draft_id'::uuid, :'run_id'::uuid, 'DRAFT_PARSED', 0, now());
+COMMIT;
+SELECT 'sample|' || :'draft_id' || '|DRAFT_PARSED|' || :units || '|' || :routed;
+SQL
+    ;;
+  ai-usage)
+    require COMPLY_MIGRATOR_PASSWORD
+    if ! printf '%s\n' "$arg" | grep -Eqx "$UUID_RE"; then
+      echo "db-bootstrap: ai-usage needs a draft id argument" >&2
+      exit 2
+    fi
+    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD -v draft="$arg" <<'SQL'
+SET default_transaction_read_only = on;
+SELECT 'draft|' || d.draft_id || '|' || d.state FROM comply.catalog_draft d WHERE d.draft_id = :'draft'::uuid;
+SELECT 'run|' || a.agent_run_id || '|' || a.state || '|' || coalesce(a.reason, '-') || '|' || a.iterations || '|'
+       || coalesce(a.budget_outcome, '-') || '|'
+       || coalesce(extract(epoch FROM a.ended_at - a.started_at)::bigint::text, '-')
+  FROM comply.agent_run a WHERE a.draft_id = :'draft'::uuid ORDER BY a.started_at;
+SELECT 'usage|' || i.model_id || '|' || i.stage || '|' || count(*) || '|' || sum(i.input_tokens) || '|'
+       || sum(i.output_tokens) || '|' || sum(i.cost_micros) || '|' || max(i.latency_ms)
+  FROM comply.inference_run i JOIN comply.agent_run a ON a.agent_run_id = i.agent_run_id
+ WHERE a.draft_id = :'draft'::uuid
+ GROUP BY i.model_id, i.stage ORDER BY i.model_id, i.stage;
+SELECT 'total|' || count(i.*) || '|' || coalesce(sum(i.input_tokens), 0) || '|'
+       || coalesce(sum(i.output_tokens), 0) || '|' || coalesce(sum(i.cost_micros), 0)
+  FROM comply.agent_run a LEFT JOIN comply.inference_run i ON i.agent_run_id = a.agent_run_id
+ WHERE a.draft_id = :'draft'::uuid;
+SELECT 'proposals|' || p.status || '|' || count(*)
+  FROM comply.rule_proposal p WHERE p.draft_id = :'draft'::uuid GROUP BY p.status ORDER BY p.status;
+SQL
+    ;;
   *)
-    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts or counts)" >&2
+    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft or ai-usage)" >&2
     exit 2
     ;;
 esac

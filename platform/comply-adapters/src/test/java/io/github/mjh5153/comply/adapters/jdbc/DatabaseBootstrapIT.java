@@ -32,7 +32,7 @@ import org.testcontainers.utility.MountableFile;
  * Runs infra/terraform/modules/comply-stack/db-bootstrap.sh inside a fresh postgres:16-alpine container, as the
  * comply-db-bootstrap Cloud Run job runs it: logins and passwords from the environment, never printed.
  */
-@Implements({"GCP-08", "GCP-10", "DEC-IDP"})
+@Implements({"GCP-08", "GCP-10", "DEC-IDP", "RGW-OPS-01"})
 // The login test runs first: it proves post-v1 refuses to run before Flyway V1 on the shared container.
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DatabaseBootstrapIT {
@@ -86,14 +86,24 @@ class DatabaseBootstrapIT {
     }
 
     static Container.ExecResult run(String step, Map<String, String> extra) throws Exception {
+        return run(List.of(step), extra);
+    }
+
+    /** A step with one argument (sample-draft, ai-usage), passed as its own word as gcloud --args passes it. */
+    static Container.ExecResult run(String step, String argument, Map<String, String> extra) throws Exception {
+        return run(List.of(step, argument), extra);
+    }
+
+    static Container.ExecResult run(List<String> arguments, Map<String, String> extra) throws Exception {
         List<String> command = new ArrayList<>(List.of("env", "COMPLY_DB_HOST=localhost", "PGSSLMODE=disable"));
         SECRETS.forEach((k, v) -> command.add(k + "=" + v));
         extra.forEach((k, v) -> command.add(k + "=" + v));
-        command.addAll(List.of("/bin/sh", IN_CONTAINER, step));
+        command.addAll(List.of("/bin/sh", IN_CONTAINER));
+        command.addAll(arguments);
         Container.ExecResult result = db.execInContainer(command.toArray(String[]::new));
         String output = result.getStdout() + result.getStderr();
         for (String value : SECRETS.values()) {
-            assertThat(output).as("%s output never holds a password", step).doesNotContain(value);
+            assertThat(output).as("%s output never holds a password", arguments.get(0)).doesNotContain(value);
         }
         return result;
     }
@@ -236,5 +246,178 @@ class DatabaseBootstrapIT {
         assertThat(result.getStdout() + result.getStderr()).doesNotContainIgnoringCase("password");
         assertThat(admin.sql("select count(*) from comply.catalog_draft").query(Long.class).single())
                 .as("read-only").isEqualTo(drafts);
+    }
+
+    /** Inserts one SUCCEEDED ecfr-title45-hipaa run with the given units, as the P5b ingestion would. */
+    static UUID hipaaRun(JdbcClient admin, String requestKey, String processedAt, List<String[]> units) {
+        UUID run = UUID.randomUUID();
+        admin.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count,
+                    edition_note, processed_at)
+                values (:run, 'ecfr-title45-hipaa', :key, :hash, 'ecfr-full-xml', 1, 'canonical/1', :registry,
+                    'SUCCEEDED', null, :count, 'eCFR edition', cast(:at as timestamptz))""")
+                .param("run", run).param("key", requestKey)
+                .param("hash", "sha256:" + run.toString().replace("-", "").repeat(2))
+                .param("registry", "sha256:" + "cd".repeat(32)).param("count", units.size()).param("at", processedAt)
+                .update();
+        int ordinal = 1;
+        for (String[] u : units) {
+            admin.sql("insert into comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body) "
+                    + "values (:run, :locator, :parent, :ordinal, :kind, cast(:body as jsonb))")
+                    .param("run", run).param("locator", u[0]).param("parent", u[1]).param("ordinal", ordinal++)
+                    .param("kind", u[2]).param("body", "{\"text\": \"" + u[0] + "\"}").update();
+        }
+        return run;
+    }
+
+    /** A unit row: locator, parent locator (or null) and kind. */
+    static String[] unit(String locator, String parent, String kind) {
+        return new String[] {locator, parent, kind};
+    }
+
+    /** RGW-5 needs one DRAFT_PARSED HIPAA draft for its one AI run; the P5b draft is published. */
+    @Test
+    @Order(4)
+    @Tag("RGW-OPS-01")
+    void RGWOPS01_theSampleDraftStepCopiesOneHipaaSubtreeIntoANewDraftOnceAndOnlyWhenAllowed() throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+        Map<String, String> allowed = Map.of("COMPLY_ALLOW_SAMPLE_DRAFT", "true");
+        String section = "ecfr:45/164/C/164.312";
+        String root = section + "(a)";
+
+        assertThat(run("sample-draft", root, Map.of()).getExitCode()).as("not allowed").isEqualTo(3);
+        assertThat(run("sample-draft", root, Map.of("COMPLY_ALLOW_SAMPLE_DRAFT", "TRUE")).getExitCode())
+                .as("only the exact value true").isEqualTo(3);
+        Container.ExecResult none = run("sample-draft", root, allowed);
+        assertThat(none.getExitCode()).as("no HIPAA run yet").isNotZero();
+        assertThat(none.getStderr()).contains("no SUCCEEDED ecfr-title45-hipaa run");
+
+        hipaaRun(admin, "title-45-old", "2026-11-01T00:00:00Z",
+                List.of(unit(section, "ecfr:45/164/C", "SECTION"), unit(root, section, "REQUIREMENT")));
+        List<String[]> units = new ArrayList<>(List.of(unit("ecfr:45/164", null, "PART"),
+                unit("ecfr:45/164/C", "ecfr:45/164", "SUBPART"), unit(section, "ecfr:45/164/C", "SECTION"),
+                unit(root, section, "REQUIREMENT"), unit(root + "(1)", root, "REQUIREMENT"),
+                unit(root + "(2)", root, "APPLICABILITY"), unit(root + "(2)(i)", root + "(2)", "REQUIREMENT"),
+                unit(root + "(note1)", root, "NOTE"), unit(section + "(b)", section, "REQUIREMENT"),
+                unit(section + "(c)", section, "REQUIREMENT")));
+        for (int i = 1; i <= 4; i++) {
+            units.add(unit(section + "(c)(" + i + ")", section + "(c)", "REQUIREMENT"));
+        }
+        UUID latest = hipaaRun(admin, "title-45", "2026-12-01T00:00:00Z", units);
+        long runs = admin.sql("select count(*) from comply.normalization_run").query(Long.class).single();
+
+        for (String bad : List.of("", "ecfr:45/160/A", root + ";x", "nist:ac-2", root + " " + root)) {
+            assertThat(run("sample-draft", bad, allowed).getExitCode()).as("[%s]", bad).isEqualTo(2);
+        }
+        assertThat(run("sample-draft", section + "(z)", allowed).getExitCode()).as("unknown locator").isNotZero();
+        Container.ExecResult tooMany = run("sample-draft", section + "(c)", allowed);
+        assertThat(tooMany.getExitCode()).as("5 routed units exceed the budget bound").isNotZero();
+        assertThat(tooMany.getStderr()).contains("1 to 4 REQUIREMENT or APPLICABILITY units, found 5");
+        assertThat(admin.sql("select count(*) from comply.normalization_run").query(Long.class).single())
+                .as("refusals write nothing").isEqualTo(runs);
+
+        Container.ExecResult made = run("sample-draft", root, allowed);
+
+        assertThat(made.getExitCode()).as(made.getStderr()).isZero();
+        List<String> lines = made.getStdout().lines().filter(l -> !l.isBlank()).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0)).matches("sample\\|[0-9a-f-]{36}\\|DRAFT_PARSED\\|5\\|4");
+        UUID draft = UUID.fromString(lines.get(0).split("\\|")[1]);
+        Map<String, Object> sample = admin.sql("""
+                select r.run_id, r.request_key, r.parser_id, r.status, r.unit_count, r.registry_hash, r.content_hash,
+                       d.state, d.version
+                  from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
+                 where d.draft_id = :d""").param("d", draft).query().singleRow();
+        assertThat(sample).containsEntry("request_key", "rgw5-sample").containsEntry("parser_id", "ecfr-full-xml")
+                .containsEntry("status", "SUCCEEDED").containsEntry("unit_count", 5)
+                .containsEntry("registry_hash", "sha256:" + "cd".repeat(32)).containsEntry("state", "DRAFT_PARSED")
+                .containsEntry("version", 0L);
+        assertThat((String) sample.get("content_hash")).matches("sha256:[0-9a-f]{64}");
+        assertThat(admin.sql("""
+                select s.locator || '|' || coalesce(s.parent_locator, '-') || '|' || s.ordinal || '|' || s.kind
+                       || '|' || (s.body = o.body)
+                  from comply.normalized_unit s
+                  join comply.normalized_unit o on o.run_id = :latest and o.locator = s.locator
+                 where s.run_id = :run order by s.ordinal""")
+                .param("latest", latest).param("run", sample.get("run_id")).query(String.class).list())
+                .containsExactly(root + "|-|4|REQUIREMENT|true", root + "(1)|" + root + "|5|REQUIREMENT|true",
+                        root + "(2)|" + root + "|6|APPLICABILITY|true",
+                        root + "(2)(i)|" + root + "(2)|7|REQUIREMENT|true", root + "(note1)|" + root + "|8|NOTE|true");
+
+        Container.ExecResult again = run("sample-draft", root, allowed);
+        assertThat(again.getExitCode()).as("runs once").isNotZero();
+        assertThat(again.getStderr()).contains("a sample draft exists already");
+        assertThat(admin.sql("select count(*) from comply.normalization_run where request_key = 'rgw5-sample'")
+                .query(Long.class).single()).isEqualTo(1L);
+        assertThat(run("drafts", Map.of()).getStdout())
+                .contains("draft|" + draft + "|DRAFT_PARSED|ecfr-title45-hipaa|rgw5-sample|");
+    }
+
+    /** The RGW-5 cost table reads the AI run's recorded calls, tokens and cost; the database is private. */
+    @Test
+    @Order(5)
+    @Tag("RGW-OPS-01")
+    void RGWOPS01_theAiUsageStepReportsOneDraftsCallsTokensCostAndProposalsReadOnly() throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+        String locator = "ecfr:45/164/C/164.312(d)";
+        UUID normalizationRun = hipaaRun(admin, "ai-usage-test", "2026-12-02T00:00:00Z",
+                List.<String[]>of(unit(locator, null, "REQUIREMENT")));
+        UUID draft = UUID.randomUUID();
+        admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_AI_PROPOSED', 1, now())").param("d", draft).param("r", normalizationRun)
+                .update();
+        UUID agentRun = UUID.randomUUID();
+        admin.sql("""
+                insert into comply.agent_run (agent_run_id, draft_id, scope_type, agent_type, agent_version,
+                    tool_policy_version, state, reason, iterations, budget_outcome, started_at, ended_at)
+                values (:a, :d, 'SHARED_CATALOG', 'RULE_PROPOSAL_WORKFLOW', 1, 'tool-policy/1', 'STAGED', null, 1,
+                    'WITHIN', timestamptz '2026-12-07T10:00:00Z', timestamptz '2026-12-07T10:00:42Z')""")
+                .param("a", agentRun).param("d", draft).update();
+        List<UUID> inferences = new ArrayList<>();
+        Object[][] calls = {{"CHANGE_IMPACT", null, 1000, 200, 900L}, {"RULE_PROPOSAL", locator, 3000, 800, 2900L},
+                {"VERIFIER", locator, 2000, 100, 850L}};
+        for (Object[] c : calls) {
+            UUID id = UUID.randomUUID();
+            inferences.add(id);
+            admin.sql("""
+                    insert into comply.inference_run (inference_id, agent_run_id, scope_type, stage, unit_locator,
+                        model_id, prompt_version, input_hash, output_hash, schema_name, validation, status, failure,
+                        input_tokens, output_tokens, latency_ms, cost_micros, recorded_at)
+                    values (:id, :a, 'SHARED_CATALOG', :stage, :locator, 'model-x', 'rule-proposal.v1', :hash, :hash,
+                        'rule-proposal/1', 'VALID', 'SUCCEEDED', null, :in, :out, 1500, :cost, now())""")
+                    .param("id", id).param("a", agentRun).param("stage", c[0]).param("locator", c[1])
+                    .param("hash", "sha256:" + "ef".repeat(32)).param("in", c[2]).param("out", c[3])
+                    .param("cost", c[4]).update();
+        }
+        admin.sql("""
+                insert into comply.rule_proposal (proposal_id, draft_id, agent_run_id, unit_locator, status, version,
+                    body, body_hash, findings, inference_ids, staged_at)
+                values (:p, :d, :a, :locator, 'AI_PROPOSED', 0, '{}'::jsonb, :hash, '[]'::jsonb,
+                    cast(:ids as uuid[]), now())""")
+                .param("p", UUID.randomUUID()).param("d", draft).param("a", agentRun).param("locator", locator)
+                .param("hash", "sha256:" + "ab".repeat(32))
+                .param("ids", "{" + inferences.get(1) + "," + inferences.get(2) + "}").update();
+        long inferenceRows = admin.sql("select count(*) from comply.inference_run").query(Long.class).single();
+
+        Container.ExecResult usage = run("ai-usage", draft.toString(), Map.of());
+
+        assertThat(usage.getExitCode()).as(usage.getStderr()).isZero();
+        assertThat(usage.getStdout().lines().filter(l -> !l.isBlank())).containsExactly(
+                "draft|" + draft + "|DRAFT_AI_PROPOSED",
+                "run|" + agentRun + "|STAGED|-|1|WITHIN|42",
+                "usage|model-x|CHANGE_IMPACT|1|1000|200|900|1500",
+                "usage|model-x|RULE_PROPOSAL|1|3000|800|2900|1500",
+                "usage|model-x|VERIFIER|1|2000|100|850|1500",
+                "total|3|6000|1100|4650",
+                "proposals|AI_PROPOSED|1");
+        assertThat(usage.getStdout() + usage.getStderr()).doesNotContainIgnoringCase("password");
+        assertThat(admin.sql("select count(*) from comply.inference_run").query(Long.class).single())
+                .as("read-only").isEqualTo(inferenceRows);
+        for (String bad : List.of("", "not-a-uuid", draft.toString().toUpperCase(Locale.ROOT))) {
+            assertThat(run("ai-usage", bad, Map.of()).getExitCode()).as("[%s]", bad).isEqualTo(2);
+        }
     }
 }
