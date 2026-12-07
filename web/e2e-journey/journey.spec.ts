@@ -4,10 +4,12 @@ import {
   PUBLISHER,
   REVIEWER,
   SECOND_REVIEWER,
+  WEB_ORIGIN,
   command,
   expectNoAxeViolations,
   operatorRoute,
   openAs,
+  preflight,
   seedDraft,
   tabTo,
 } from './journey';
@@ -170,4 +172,20 @@ test('RGWUX05 the sign-in page and the drafts list have no axe violations', asyn
   await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'nist-sp-800-53-r5' }).first()).toBeVisible();
   await expectNoAxeViolations(page);
+});
+
+test("RGWUX04 the API answers the browser's CORS preflight for the web origin and refuses any other", async () => {
+  // Pages with routes get their preflights answered by Playwright, so this sends the preflight to the real API itself.
+  const { draftId } = await seedDraft();
+  const allowed = await preflight(draftId, WEB_ORIGIN);
+  expect(allowed.status).toBe(200);
+  expect(allowed.headers.get('access-control-allow-origin')).toBe(WEB_ORIGIN);
+  expect((allowed.headers.get('access-control-allow-methods') ?? '').toUpperCase()).toContain('POST');
+  const headers = (allowed.headers.get('access-control-allow-headers') ?? '').toLowerCase();
+  expect(headers).toContain('authorization');
+  expect(headers).toContain('content-type');
+
+  const refused = await preflight(draftId, 'http://localhost:9999');
+  expect(refused.status).toBe(403);
+  expect(refused.headers.get('access-control-allow-origin')).toBeNull();
 });

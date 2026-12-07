@@ -50,10 +50,26 @@ export async function command(
   return { status: response.status, code: json.code };
 }
 
+/** The origin the web image is served from; the API's COMPLY_WEB_ORIGINS allows it. */
+export const WEB_ORIGIN = 'http://localhost:8082';
+
+/** The CORS preflight a browser would send for a publish command, sent straight to the API from this origin. */
+export async function preflight(draftId: string, origin: string): Promise<Response> {
+  return fetch(`${API}/v1/admin/catalog-drafts/${draftId}/publish`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'authorization,content-type',
+    },
+  });
+}
+
 /**
  * Opens a fresh browser context signed in as this operator at path. Google sign-in is mocked; every API call goes to
- * the real API with the operator's test bearer in place of the mocked Firebase token. The browser makes its own CORS
- * preflight, so the API's COMPLY_WEB_ORIGINS check is exercised for real.
+ * the real API with the operator's test bearer in place of the mocked Firebase token. Because the page has routes,
+ * Playwright answers the browser's CORS preflights itself; the browser's actual requests still check the API's
+ * Access-Control-Allow-Origin, and the preflight is tested directly in the spec's preflight test (see preflight).
  */
 export async function openAs(browser: Browser, operator: Operator, path: string): Promise<Page> {
   const context = await browser.newContext();
