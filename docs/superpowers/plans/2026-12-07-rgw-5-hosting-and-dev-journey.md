@@ -64,7 +64,7 @@
 - P5b: `docs/superpowers/specs/2026-12-02-phase-5b-deployment-design.md` and `docs/runbooks/operations.md` ("First deployment"). The P5b deploy approval (2026-12-02) does not cover this plan.
 - The Gate B decisions below amend the RGW spec once approved.
 
-**Status:** Awaiting Gate B.
+**Status:** Approved at Gate B (human, 2026-12-07, "Approve gate b", on 620493a), with D1–D18 as written. Task 8 steps each still need their own approval.
 
 ## Decisions for Gate B
 
