@@ -69,19 +69,11 @@ export interface Fakes {
 }
 
 /**
- * Mocks Identity Toolkit, Secure Token and the API. meStatuses lists the status /v1/me returns per call (the last
- * one repeats); a 200 returns the operator.
+ * Mocks Identity Toolkit and Secure Token only: sign-in for the operator tenant returns an unsigned token, and each
+ * refresh returns a new one. The review journey uses this with the real API; installFakes adds a mocked API.
  */
-export async function installFakes(page: Page, meStatuses: number[] = [200], options: FakeOptions = {}): Promise<Fakes> {
-  const apiAuthorizations: string[] = [];
-  const meAuthorizations: string[] = [];
-  const commands: { path: string; body: unknown }[] = [];
-  const drafts = options.catalog === true ? loadCatalog() : [];
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => (release = resolve));
+export async function installIdentityFakes(page: Page): Promise<{ readonly refreshCount: () => number }> {
   let refreshes = 0;
-  let meCalls = 0;
-
   await page.route('https://identitytoolkit.googleapis.com/**', async (route: Route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/accounts:signInWithPassword')) {
@@ -122,6 +114,23 @@ export async function installFakes(page: Page, meStatuses: number[] = [200], opt
       },
     });
   });
+  return { refreshCount: () => refreshes };
+}
+
+/**
+ * Mocks Identity Toolkit, Secure Token and the API. meStatuses lists the status /v1/me returns per call (the last
+ * one repeats); a 200 returns the operator.
+ */
+export async function installFakes(page: Page, meStatuses: number[] = [200], options: FakeOptions = {}): Promise<Fakes> {
+  const apiAuthorizations: string[] = [];
+  const meAuthorizations: string[] = [];
+  const commands: { path: string; body: unknown }[] = [];
+  const drafts = options.catalog === true ? loadCatalog() : [];
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let meCalls = 0;
+
+  const identity = await installIdentityFakes(page);
 
   await page.route(`${API}/**`, async (route: Route) => {
     const request = route.request();
@@ -232,7 +241,7 @@ export async function installFakes(page: Page, meStatuses: number[] = [200], opt
     apiAuthorizations,
     meAuthorizations,
     commands,
-    refreshCount: () => refreshes,
+    refreshCount: identity.refreshCount,
     releaseCommands: () => release(),
   };
 }

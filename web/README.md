@@ -14,6 +14,7 @@ Run from the repository root with `npm --prefix web <script>` (Node from `.nvmrc
 | `test` | Unit tests (Vitest through `ng test`) |
 | `run build` | Production build into `dist/web/browser` |
 | `run e2e:image` / `run e2e` | Build the nginx image `comply-web:e2e`; run Playwright against it with every network call faked |
+| `run e2e:journey` | Run the review journey against the real API, with Google sign-in mocked and an axe scan of each screen. Build the image first, and start the API from the repository root with `./platform/mvnw -B -f platform/pom.xml -pl comply-api -am -Pcomply-journey test-compile -DskipTests` (needs Docker; serves 127.0.0.1:8092 and seeds on 127.0.0.1:8093) |
 
 The image needs `COMPLY_API_ORIGIN`, `COMPLY_FIREBASE_API_KEY` and `COMPLY_OPERATOR_TENANT_ID`; it refuses to start
 without them. Nothing in this folder holds a real key or tenant.

@@ -1,0 +1,173 @@
+import { expect, test } from '@playwright/test';
+import { installIdentityFakes, signIn } from '../e2e/fakes';
+import {
+  PUBLISHER,
+  REVIEWER,
+  SECOND_REVIEWER,
+  command,
+  expectNoAxeViolations,
+  operatorRoute,
+  openAs,
+  seedDraft,
+  tabTo,
+} from './journey';
+
+// The real API (ReviewJourneyServer) on Testcontainers, with fixture proposals from a scripted model: no Vertex call.
+// Each test seeds its own draft, so the tests do not depend on each other or on their order.
+
+test('RGWUX04 RGWUX05 two operators take a draft from AI proposal to published by keyboard alone, with no axe violations', async ({
+  browser,
+}) => {
+  const { draftId, proposalId } = await seedDraft();
+  const reviewer = await openAs(browser, REVIEWER, `/drafts/${draftId}`);
+  await expect(reviewer.getByRole('heading', { name: 'Draft of nist-sp-800-53-r5' })).toBeVisible();
+  await expectNoAxeViolations(reviewer);
+
+  await tabTo(reviewer, reviewer.getByRole('link', { name: 'Awaiting review: 1' }));
+  await reviewer.keyboard.press('Enter');
+  const rows = reviewer.getByRole('table', { name: 'Proposals' }).getByRole('link');
+  await expect(rows).toHaveText(['nist:ac-1']);
+  await expectNoAxeViolations(reviewer);
+  await tabTo(reviewer, rows.nth(0));
+  await reviewer.keyboard.press('Enter');
+
+  await expect(reviewer).toHaveURL(`/drafts/${draftId}/proposals/${proposalId}`);
+  await expect(reviewer.getByRole('heading', { name: 'Review proposal' })).toBeVisible();
+  // The link that was pressed is gone with its page; focus moves to main, so Tab continues in the new page.
+  await expect(reviewer.locator('main')).toBeFocused();
+  await expectNoAxeViolations(reviewer);
+  await tabTo(reviewer, reviewer.getByRole('button', { name: 'Show source text' }));
+  await reviewer.keyboard.press('Enter');
+  await expect(reviewer.getByRole('button', { name: 'Hide source text' })).toHaveAttribute('aria-expanded', 'true');
+  await expectNoAxeViolations(reviewer);
+  await tabTo(reviewer, reviewer.getByRole('button', { name: 'Accept proposal' }));
+  await reviewer.keyboard.press('Enter');
+  await expect(reviewer.getByText('Proposal accepted.')).toBeVisible();
+  await expect(reviewer.getByText('All proposals in this draft are decided.')).toBeVisible();
+  await tabTo(reviewer, reviewer.getByRole('link', { name: 'Back to the draft' }));
+  await reviewer.keyboard.press('Enter');
+
+  await expect(reviewer.getByRole('heading', { name: 'Draft of nist-sp-800-53-r5' })).toBeVisible();
+  await tabTo(reviewer, reviewer.getByRole('button', { name: 'Validate draft' }));
+  await reviewer.keyboard.press('Enter');
+  await expect(reviewer.getByText('Draft validated.')).toBeVisible();
+  await expect(reviewer.locator('.result')).toBeFocused();
+  await tabTo(reviewer, reviewer.getByRole('button', { name: 'Approve draft' }));
+  await reviewer.keyboard.press('Enter');
+  await expect(reviewer.getByText('Draft approved.')).toBeVisible();
+  // The approver holds the publisher role too, and is still not offered publish (separation of duties).
+  await expect(reviewer.getByText('You approved this draft. A different operator must publish it.')).toBeVisible();
+  await expect(reviewer.getByRole('button', { name: 'Publish draft…' })).toHaveCount(0);
+  await expectNoAxeViolations(reviewer);
+
+  const publisher = await openAs(browser, PUBLISHER, `/drafts/${draftId}`);
+  await expect(publisher.getByText('Approved', { exact: true })).toBeVisible();
+  const publish = publisher.getByRole('button', { name: 'Publish draft…' });
+  await tabTo(publisher, publish);
+  await publisher.keyboard.press('Enter');
+  const dialog = publisher.getByRole('alertdialog', { name: 'Publish the draft of nist-sp-800-53-r5?' });
+  await expect(dialog).toContainText('Publishing cannot be undone.');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expectNoAxeViolations(publisher);
+  // Escape cancels, sends nothing and returns focus to the button that opened the dialog.
+  await publisher.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(publish).toBeFocused();
+  await expect(publisher.getByText('Approved', { exact: true })).toBeVisible();
+
+  await publisher.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await publisher.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Publish draft' })).toBeFocused();
+  await publisher.keyboard.press('Enter');
+  await expect(publisher.getByText('Draft published.')).toBeVisible();
+  await expect(publisher.getByText('Published', { exact: true })).toBeVisible();
+  await expect(publisher.getByText('This draft is closed; no command applies to it.')).toBeVisible();
+  await expect(publisher.getByRole('table', { name: 'Decision history' })).toContainText('publisher-1');
+  await expectNoAxeViolations(publisher);
+});
+
+test('RGWUX04 a proposal another reviewer decided meanwhile reloads and names its state', async ({ browser }) => {
+  const { draftId, proposalId } = await seedDraft();
+  const page = await openAs(browser, REVIEWER, `/drafts/${draftId}/proposals/${proposalId}`);
+  await page.getByRole('button', { name: 'Show source text' }).click();
+  expect(await command(SECOND_REVIEWER, `${draftId}/ai-proposals/${proposalId}/accept`)).toEqual({
+    status: 200,
+    code: undefined,
+  });
+
+  await page.getByRole('button', { name: 'Accept proposal' }).click();
+  await expect(page.getByText('This item changed since you opened it. It is now Accepted (draft: AI proposed).')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept proposal' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Proposal decision history' })).toContainText('reviewer-2');
+});
+
+test('RGWUX04 a draft another operator changed meanwhile reloads and names its state', async ({ browser }) => {
+  const { draftId, proposalId } = await seedDraft();
+  await command(SECOND_REVIEWER, `${draftId}/ai-proposals/${proposalId}/accept`);
+  await command(SECOND_REVIEWER, `${draftId}/validate`);
+  await command(SECOND_REVIEWER, `${draftId}/approve`);
+  const page = await openAs(browser, PUBLISHER, `/drafts/${draftId}`);
+  await expect(page.getByRole('button', { name: 'Publish draft…' })).toBeVisible();
+  expect(await command(SECOND_REVIEWER, `${draftId}/reject`, { reason: 'SOURCE_DEFECT' })).toEqual({
+    status: 200,
+    code: undefined,
+  });
+
+  await page.getByRole('button', { name: 'Publish draft…' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish draft' }).click();
+  await expect(page.getByText('This item changed since you opened it. It is now Rejected.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish draft…' })).toHaveCount(0);
+  await expect(page.getByText('This draft is closed; no command applies to it.')).toBeVisible();
+});
+
+test('RGWUX04 the approver cannot publish: the page says why and the API refuses it', async ({ browser }) => {
+  const { draftId, proposalId } = await seedDraft();
+  await command(SECOND_REVIEWER, `${draftId}/ai-proposals/${proposalId}/accept`);
+  await command(SECOND_REVIEWER, `${draftId}/validate`);
+  const page = await openAs(browser, REVIEWER, `/drafts/${draftId}`);
+  await page.getByRole('button', { name: 'Approve draft' }).click();
+  await expect(page.getByText('Draft approved.')).toBeVisible();
+  await expect(page.getByText('You approved this draft. A different operator must publish it.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish draft…' })).toHaveCount(0);
+
+  expect(await command(REVIEWER, `${draftId}/publish`)).toEqual({ status: 403, code: 'SEPARATION_OF_DUTIES' });
+});
+
+test('RGWUX04 RGWUX05 a reviewer rejects a draft by keyboard after a confirmation that names the reason', async ({
+  browser,
+}) => {
+  const { draftId } = await seedDraft();
+  const page = await openAs(browser, REVIEWER, `/drafts/${draftId}`);
+  const reject = page.getByRole('button', { name: 'Reject draft…' });
+  await expect(reject).toBeDisabled();
+  const reason = page.getByRole('radio', { name: 'The source document is defective' });
+  await tabTo(page, reason);
+  await page.keyboard.press('Space');
+  await expect(reason).toBeChecked();
+  await tabTo(page, reject);
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('alertdialog', { name: 'Reject the draft of nist-sp-800-53-r5?' });
+  await expect(dialog).toContainText('The draft closes with the reason "The source document is defective" and can never be published.');
+  await expectNoAxeViolations(page);
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Reject draft' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Draft rejected.')).toBeVisible();
+  await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
+  await expectNoAxeViolations(page);
+});
+
+test('RGWUX05 the sign-in page and the drafts list have no axe violations', async ({ page }) => {
+  await seedDraft();
+  await installIdentityFakes(page);
+  await operatorRoute(page, REVIEWER);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Drafts' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'nist-sp-800-53-r5' }).first()).toBeVisible();
+  await expectNoAxeViolations(page);
+});

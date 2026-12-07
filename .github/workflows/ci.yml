@@ -213,3 +213,67 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           if-no-files-found: ignore
+
+  web-journey:
+    # implements: RGW-UX-04, RGW-UX-05
+    # The review journey against the real API: ReviewJourneyServer (comply-journey profile) runs the API on Testcontainers
+    # with a scripted model, so no Vertex call; Playwright drives the locally built nginx image with only Google sign-in
+    # mocked, and scans each screen with axe. Everything binds to localhost and nothing is pushed (RGW-5).
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start the journey API
+        run: |
+          nohup ./platform/mvnw -B -f platform/pom.xml -pl comply-api -am -Pcomply-journey test-compile -DskipTests \
+            > journey-server.log 2>&1 &
+          for attempt in $(seq 1 300); do
+            if curl -fsS http://127.0.0.1:8093/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -200 journey-server.log
+          exit 1
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      - name: Build the image
+        working-directory: web
+        run: npm run e2e:image
+
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright journey
+        working-directory: web
+        run: npm run e2e:journey
+
+      - name: Upload the journey report and API log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-journey
+          path: |
+            web/playwright-report-journey
+            journey-server.log
+          if-no-files-found: ignore

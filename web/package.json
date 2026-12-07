@@ -13,7 +13,8 @@
     "api:generate": "openapi-ts -f openapi-ts.config.mjs",
     "api:check": "node scripts/check-api.mjs",
     "e2e:image": "docker build -t comply-web:e2e .",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:journey": "playwright test -c playwright.journey.config.ts"
   },
   "dependencies": {
     "@angular/cdk": "22.3.2",
@@ -32,6 +33,7 @@
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.3.2",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@hey-api/openapi-ts": "0.99.0",
     "@playwright/test": "1.65.2",
