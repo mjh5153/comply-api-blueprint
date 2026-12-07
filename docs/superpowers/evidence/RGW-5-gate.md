@@ -21,7 +21,7 @@
 | 7 | (this commit) | Record the RGW-5 local checks and the security and accessibility passes |
 
 Every task had a per-task review:
-- Tasks 1, 2, 4, 5 and 6 were clean on the first review.
+- Tasks 1, 2, 4, 5 and 6 had no Critical or Important findings on the first review; their Minor findings are deferred to the final review.
 - Task 3 had two Important findings, both caused by the plan. The human chose "Fix both (Recommended)" (section 13). The re-review of f581c3d found both addressed.
 - 6c570fa fixes a test name that the Task 7 build found (section 13).
 - Minor findings were deferred to the final review. The ledger holds them: `.superpowers/sdd/2026-12-07-rgw-5-hosting-and-dev-journey/progress.md`.
@@ -287,7 +287,7 @@ Checked by reading the code and the unit tests. It was not run in a browser.
 | Heading | Pass. The focused `h1` reads "Review proposal for <unit locator>" (`RGWUX03 RGWUX05 names the proposal's unit in the page heading once it is loaded`) |
 | Focus | Pass. A failed first navigation no longer skips the next page's focus handling (`RGWUX05 counts a failed first navigation as the first, so focus still follows the next page`) |
 | Drafts list | The table has a caption, `scope="col"` headers and `scope="row"` source cells. The caption is unit-tested (`RGWUX01 lists drafts in a captioned table …`). **Not unit-tested:** that the headers carry `scope` |
-| Unchanged from RGW-4 | The axe journey (`web/e2e-journey`) was not changed (no diff since 42a0f9d). It was not run here because the journey API is not part of this plan's checks. Its RGW-4 result stands: 13 scans, zero violations |
+| Unchanged from RGW-4 | The axe journey (`web/e2e-journey`) was not changed (no diff since 42a0f9d). It was not run here because the journey API is not part of this plan's checks. Its RGW-4 result stands: 13 scans, zero violations (`RGW-4-gate.md:97`) |
 | Not covered | A screen-reader run and a contrast check by hand |
 
 ## 8. Local checks
@@ -336,6 +336,7 @@ Pending: Task 8 / Task 9. Recorded in Task 7:
 
 1. **Task 3 review, two Important findings.** Both were mandated by the plan. Human answer: "Fix both (Recommended)". f581c3d adds whole-number, non-negative validations on the two AI cost-rate variables, and descriptions on every new Terraform variable. As a result, `sensitive = true` on `firebase_api_key` in `env/dev` and `env/prod` sits after a blank line, so `terraform fmt` stays clean. Four `.tf` files therefore differ from the plan's code.
 2. **Task 7, the test name.** The plan's name `RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` failed traceability rule 4: the description after the ID must be lowerCamel, with no underscore. Human answer: "Rename it (Recommended)". 6c570fa renames it to `RGWTF01_complyWebRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` in `InfraPolicyTest` and in the plan (lines 1275 and 2934). No assertion changed (section 5).
+3. **Task 7, the secret scan.** The committed-tree gitleaks scan found 3 `property-password-literal` matches (section 6), none on a line RGW-5 changed. Human answer: "Record as false positives (Recommended)". They are recorded in section 6 by path:line, SHA-256 prefix and length, with the reason each is not a credential. No allowlist or ignore entry was added.
 
 ## 14. Gate build
 
