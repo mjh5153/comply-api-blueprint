@@ -28,20 +28,26 @@ The feature is off by default. To enable it on `comply-api`, set:
 | `COMPLY_AI_VERTEX_MODEL_ID` | The model id the run records on every inference. |
 
 These are configuration, not secrets. The per-call timeout is `comply.ai.vertex.timeout` (`PT30S`).
-The cost model is `comply.ai.cost.input-micros-per-1k: 300` and `comply.ai.cost.output-micros-per-1k: 2500`;
-a call costs `(inputTokens x 300 + outputTokens x 2500) / 1000` micro-dollars, using integer division.
+The cost model is `comply.ai.cost.input-micros-per-1k` and `comply.ai.cost.output-micros-per-1k`, from
+`COMPLY_AI_COST_INPUT_MICROS_PER_1K` and `COMPLY_AI_COST_OUTPUT_MICROS_PER_1K` (defaults 300 and 2500). Set them to
+the model's list price per 1,000 tokens, in micro-dollars. A call costs
+`(inputTokens x input + outputTokens x output) / 1000` micro-dollars, using integer division. This is the recorded
+cost the budgets use; the bill is what Google charges.
 
-The runtime service account needs Vertex AI user access. That IAM binding and its Terraform are not part of
-Phase 3b and need approval before any deployment. Nothing in this phase provisions them.
+On Cloud Run, Terraform sets all of these from `modules/comply-stack` (RGW-5): the flag from `ai_proposals_enabled`,
+the project from `project_id`, the location from `region`, the model from `ai_model_id` and the rates from
+`ai_cost_input_micros_per_1k` and `ai_cost_output_micros_per_1k`. Only dev wires them; prod never sets them. While the
+flag is on, and only then, the API's service account holds `roles/aiplatform.user`; Terraform refuses the flag without
+a model ID. Each change to these settings is its own approved apply.
 
 With the project **or** the location blank, a model gateway that fails every call is wired, so every run ends
 `FAILED_CLOSED` with reason `MODEL_ERROR`. This is the safe state when the flag is on but Vertex is not configured.
 A project or location that is set but malformed (the location must match `[a-z0-9-]{1,64}`, the project a plain path
 segment) is different: it fails application startup, even with the flag off. Leave both blank or set both correctly.
 
-Before first enabling, confirm the model and its budget: the gateway counts output tokens from the response's
-candidate token count only, so a model that spends thinking tokens is under-counted against the token and cost
-budgets.
+Before first enabling, confirm the model, its location and its budget. The gateway reads `promptTokenCount`,
+`candidatesTokenCount` and `thoughtsTokenCount`; thinking tokens count as output against the token and cost budgets
+(DEC-THINKING-TOKENS).
 
 ## Endpoints
 

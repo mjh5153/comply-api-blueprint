@@ -362,6 +362,59 @@ start one scan, and wait until the dead-letter subscription (`terraform output d
 **Residual risk.** If an `ALTER ROLE ... PASSWORD` in the bootstrap fails, the server may log the failing statement.
 Check the Cloud SQL logs after each bootstrap run, and rotate any password that appears.
 
+## RGW-5: comply-web and the dev AI run
+
+This is the order for the RGW-5 dev steps (plan `2026-12-07-rgw-5-hosting-and-dev-journey.md`, Task 8). Each step
+is its own human approval; stop on any failure. The shell settings, the bootstrap job rules and "secrets never pass
+through a file" from "First deployment" apply. Prod is never planned or applied.
+
+The comply-web origin is Cloud Run's deterministic URL, `https://comply-web-<project number>.us-central1.run.app`.
+It is the only origin the API allows, and `terraform output web_uri` prints it. The service's older hashed URL also
+serves the pages, but sign-in from it fails CORS: give operators only the `web_uri` link.
+
+1. **Images.** From this worktree at the commit under test (`<sha>`):
+   - API: `./platform/mvnw -B -f platform/pom.xml -pl comply-api -am -DskipTests install`, then
+     `./platform/mvnw -B -f platform/pom.xml -pl comply-api -DskipTests spring-boot:build-image -Dspring-boot.build-image.classifier=exec -Dspring-boot.build-image.imageName=$REGISTRY/comply-api:<sha>`
+   - Web: `docker build --platform=linux/amd64 -t $REGISTRY/comply-web:<sha> web`
+   - `docker push` each, then `docker inspect --format='{{index .RepoDigests 0}}' <image>` for its digest. The
+     scan worker and ingestion keep the digests already in `$VARS`.
+2. **Apply 1: comply-web.** In `$VARS`, set `api_image` and `web_image` to the new digests and
+   `operator_idp_tenant_id` to the operators' Identity Platform tenant ID. The browser API key is public in every
+   page, but it stays out of files: `export TF_VAR_firebase_api_key="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["webApiKey"])' <config>)"`.
+   Leave `ai_proposals_enabled` false. Then
+   `terraform -chdir=infra/terraform/env/dev plan -var-file=$VARS -out=rgw5-web.tfplan`. Expect only: the
+   `comply-web` service account and its `serviceAccountUser` grant to the deploy identity, the `aiplatform` service,
+   the `comply-web` service, a new API revision (image, `COMPLY_WEB_ORIGINS`, the `COMPLY_AI_*` settings with the
+   flag false) and the bootstrap job (its script and `COMPLY_ALLOW_SAMPLE_DRAFT=true`). Any destroy or replace needs
+   its own yes. Read, approve, `terraform -chdir=infra/terraform/env/dev apply rgw5-web.tfplan`. The API applies the
+   new migration at startup.
+3. **Sample draft.** Pick a HIPAA locator whose subtree holds 1 to 4 `REQUIREMENT` or `APPLICABILITY` units, then
+   `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=sample-draft,<locator> --wait`.
+   The job's log line `sample|<draftId>|DRAFT_PARSED|<units>|<routed>` names the draft. The draft is permanent: it is
+   a dev record with a synthetic content hash and no raw artifact of its own.
+4. **Sign-in from comply-web.** In Identity Platform, add the comply-web host (`comply-web-<project number>.us-central1.run.app`)
+   to the authorized domains. On the browser API key, allow the Token Service API beside the Identity Toolkit API
+   (the SDK refreshes the ID token through `securetoken.googleapis.com`). Add `"web": "<web_uri>"` to the P5b
+   config, then `python3 -I ops/rgw5/web_check.py <config>`. Sign in once as each operator. If sign-in needs
+   reCAPTCHA (a CSP violation for `www.google.com` or `www.gstatic.com` in the browser console), stop: the CSP change
+   needs its own decision.
+5. **Apply 2: AI on.** Set `ai_proposals_enabled = true`, `ai_model_id` and the two rates (the human's choice, from
+   the model's list price) in `$VARS`; plan to `rgw5-ai-on.tfplan`. Expect only the API's Vertex AI grant and a new
+   API revision. Read, approve, apply.
+6. **The AI run.** `python3 -I ops/rgw5/ai_run.py <config> <draftId>`, once. It waits up to 300 s. If it does not
+   end `STAGED` with proposals, stop and ask; never run it again without a new approval.
+7. **The review, through the UI.** At `web_uri`, `operator-reviewer` opens the draft, reads the source of each
+   proposal, accepts or rejects every one, validates and approves the draft. `operator-publisher` then publishes it.
+   Neither uses the API directly. Note each screen's result for the evidence.
+8. **Usage and cost.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT --args=ai-usage,<draftId> --wait`,
+   save the execution's log as in the restore drill (`gcloud logging read ... > <scratchpad>/ai-usage.txt`), then
+   `python3 -I ops/rgw5/cost_table.py < <scratchpad>/ai-usage.txt`. Set the billing report's Vertex AI cost for the
+   day beside it once it appears (it lags by up to a day).
+9. **Apply 3: AI off.** Set `ai_proposals_enabled = false` and `ai_model_id = ""` in `$VARS`; plan to
+   `rgw5-ai-off.tfplan`. Expect the grant removed and a new API revision. Read, approve, apply.
+10. **Read back.** Run `web_check.py` again. `POST /v1/admin/catalog-drafts/<draftId>/ai-proposals` as
+    `operator-reviewer` now answers 404 `FEATURE_DISABLED`. A plan with the same `$VARS` shows no changes.
+
 ## What P5b still owes
 
 These need a deployed stack, so P5a could only prepare them:
