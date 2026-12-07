@@ -74,13 +74,19 @@
       @if (anyAction()) {
         <div class="actions">
           @if (actions.validate) {
-            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="validate()">Validate draft</button>
+            <button mat-flat-button type="button" [disabled]="store.busy()" disabledInteractive (click)="validate()">
+              Validate draft
+            </button>
           }
           @if (actions.approve) {
-            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="approve()">Approve draft</button>
+            <button mat-flat-button type="button" [disabled]="store.busy()" disabledInteractive (click)="approve()">
+              Approve draft
+            </button>
           }
           @if (actions.publish) {
-            <button mat-flat-button type="button" [disabled]="store.busy()" (click)="publish()">Publish draft…</button>
+            <button mat-flat-button type="button" [disabled]="store.busy()" disabledInteractive (click)="publish()">
+              Publish draft…
+            </button>
           }
           @if (actions.reject) {
             <fieldset>
@@ -98,10 +104,15 @@
                 mat-stroked-button
                 type="button"
                 [disabled]="reason() === null || store.busy()"
+                disabledInteractive
+                [attr.aria-describedby]="reason() === null ? 'draft-reject-hint' : null"
                 (click)="reject()"
               >
                 Reject draft…
               </button>
+              @if (reason() === null) {
+                <p id="draft-reject-hint">Choose a reason before rejecting.</p>
+              }
             </fieldset>
           }
         </div>

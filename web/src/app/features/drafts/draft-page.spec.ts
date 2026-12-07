@@ -2,14 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import type { Decision, DraftDetail, DraftSummary, ReviewResponse } from '../../core/api/generated';
 import type { Me } from '../../core/api/me';
 import { AuthService } from '../../core/auth/auth.service';
 import { APP_CONFIG } from '../../core/config/app-config';
-import type { ConfirmData } from '../../shared/ui/confirm-dialog';
+import { CONFIRM_CONSEQUENCE_ID, type ConfirmData } from '../../shared/ui/confirm-dialog';
 import { DraftPage } from './draft-page';
 
 const API = 'https://api.example.test';
@@ -63,10 +63,13 @@ describe('DraftPage', () => {
   const me = signal<Me | null>(operator('reviewer-1', 'CATALOG_REVIEWER'));
   /** What the confirmation dialog was asked to say, and what the operator answers. */
   let asked: ConfirmData[];
+  /** The whole configuration each dialog was opened with. */
+  let opened: MatDialogConfig<ConfirmData>[];
   let confirmAnswer: boolean;
 
   async function render(first: DraftDetail): Promise<void> {
     asked = [];
+    opened = [];
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -76,8 +79,9 @@ describe('DraftPage', () => {
         {
           provide: MatDialog,
           useValue: {
-            open: (_component: unknown, config: { data: ConfirmData }) => {
+            open: (_component: unknown, config: MatDialogConfig<ConfirmData> & { data: ConfirmData }) => {
               asked.push(config.data);
+              opened.push(config);
               return { afterClosed: () => of(confirmAnswer) };
             },
           },
@@ -97,6 +101,13 @@ describe('DraftPage', () => {
   function button(name: string): HTMLButtonElement | undefined {
     const element: HTMLElement = fixture.nativeElement;
     return [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+  }
+
+  /** Disabled with aria-disabled and still in the tab order, so focus and hints are not lost (RGW-UX-05). */
+  function disabled(name: string): boolean {
+    const found = button(name);
+    expect(found?.disabled).toBe(false);
+    return found?.getAttribute('aria-disabled') === 'true';
   }
 
   function text(): string {
@@ -122,11 +133,11 @@ describe('DraftPage', () => {
     expect(button('Validate draft')).toBeDefined();
     expect(button('Approve draft')).toBeUndefined();
     expect(button('Publish draft…')).toBeUndefined();
-    expect(button('Reject draft…')?.disabled).toBe(true);
+    expect(disabled('Reject draft…')).toBe(true);
 
     button('Validate draft')?.click();
     await fixture.whenStable();
-    expect(button('Validate draft')?.disabled).toBe(true);
+    expect(disabled('Validate draft')).toBe(true);
     await answerWith('validate', answer('VALIDATED'), detail('VALIDATED'));
 
     expect(text()).toContain('Draft validated.');
@@ -211,5 +222,79 @@ describe('DraftPage', () => {
     await fixture.whenStable();
     expect(text()).toContain('This item changed since you opened it. It is now Rejected.');
     expect(button('Publish draft…')).toBeUndefined();
+  });
+
+  it('RGWUX04 RGWUX05 opens the confirmation as an alert dialog that describes its consequence and returns focus', async () => {
+    me.set(operator('publisher-1', 'CATALOG_PUBLISHER'));
+    await render(detail('HUMAN_APPROVED', [approval('reviewer-1')]));
+    confirmAnswer = false;
+    button('Publish draft…')?.click();
+    await settle();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({
+      autoFocus: 'first-tabbable',
+      restoreFocus: true,
+      role: 'alertdialog',
+      ariaDescribedBy: CONFIRM_CONSEQUENCE_ID,
+    });
+  });
+
+  it('RGWUX04 sends nothing when the operator cancels the reject confirmation, and keeps the reason', async () => {
+    await render(detail('VALIDATED'));
+    const element: HTMLElement = fixture.nativeElement;
+    element.querySelector<HTMLInputElement>('input[type="radio"][value="SOURCE_DEFECT"]')?.click();
+    await fixture.whenStable();
+
+    confirmAnswer = false;
+    button('Reject draft…')?.click();
+    await settle();
+    await fixture.whenStable();
+    expect(asked).toHaveLength(1);
+    backend.expectNone(`${DRAFT}/reject`);
+    expect(element.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value).toBe('SOURCE_DEFECT');
+    expect(disabled('Reject draft…')).toBe(false);
+  });
+
+  it('RGWUX05 keeps reject draft focusable without a reason, announces why, and sends nothing on a click', async () => {
+    await render(detail('VALIDATED'));
+    const reject = button('Reject draft…');
+    expect(disabled('Reject draft…')).toBe(true);
+    expect(reject?.getAttribute('aria-describedby')).toBe('draft-reject-hint');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#draft-reject-hint')?.textContent).toBe(
+      'Choose a reason before rejecting.',
+    );
+    reject?.click();
+    await settle();
+    expect(asked).toHaveLength(0);
+    backend.expectNone(`${DRAFT}/reject`);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('input[type="radio"][value="SOURCE_DEFECT"]')
+      ?.click();
+    await fixture.whenStable();
+    expect(button('Reject draft…')?.hasAttribute('aria-describedby')).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('#draft-reject-hint')).toBeNull();
+  });
+
+  it('RGWUX04 RGWUX05 keeps a busy publish button focusable and opens no second confirmation from it', async () => {
+    me.set(operator('publisher-1', 'CATALOG_PUBLISHER'));
+    await render(detail('HUMAN_APPROVED', [approval('reviewer-1')]));
+    confirmAnswer = true;
+    button('Publish draft…')?.click();
+    await settle();
+    await fixture.whenStable();
+    const command = backend.expectOne(`${DRAFT}/publish`);
+    expect(disabled('Publish draft…')).toBe(true);
+
+    button('Publish draft…')?.click();
+    await settle();
+    expect(asked).toHaveLength(1);
+
+    command.flush(answer('PUBLISHED'));
+    await settle();
+    backend.expectOne(DRAFT).flush(detail('PUBLISHED'));
+    await settle();
+    await fixture.whenStable();
+    expect(text()).toContain('Draft published.');
   });
 });

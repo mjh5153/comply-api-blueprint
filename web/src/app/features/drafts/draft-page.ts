@@ -75,12 +75,17 @@ export class DraftPage {
     });
   }
 
+  /** The command buttons stay focusable while disabled (busy, or no reason yet); a click then does nothing. */
   protected validate(): void {
-    void this.run({ kind: 'validate' });
+    if (!this.store.busy()) {
+      void this.run({ kind: 'validate' });
+    }
   }
 
   protected approve(): void {
-    void this.run({ kind: 'approve' });
+    if (!this.store.busy()) {
+      void this.run({ kind: 'approve' });
+    }
   }
 
   protected chooseReason(value: RejectReason): void {
@@ -88,6 +93,9 @@ export class DraftPage {
   }
 
   protected async publish(): Promise<void> {
+    if (this.store.busy()) {
+      return;
+    }
     const source = this.store.draft()?.draft.sourceId ?? '';
     const confirmed = await this.confirm({
       title: `Publish the draft of ${source}?`,
@@ -104,7 +112,7 @@ export class DraftPage {
   protected async reject(): Promise<void> {
     const reason = this.reason();
     const source = this.store.draft()?.draft.sourceId ?? '';
-    if (reason === null) {
+    if (reason === null || this.store.busy()) {
       return;
     }
     const confirmed = await this.confirm({

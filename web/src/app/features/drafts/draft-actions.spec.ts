@@ -31,8 +31,20 @@ describe('draftActions', () => {
       publish: false,
       notes: [],
     });
-    expect(draftActions('DRAFT_AI_PROPOSED', REVIEWER, [])).toMatchObject({ validate: true, approve: false, reject: true });
-    expect(draftActions('VALIDATED', REVIEWER, [])).toMatchObject({ validate: false, approve: true, reject: true });
+    expect(draftActions('DRAFT_AI_PROPOSED', REVIEWER, [])).toEqual({
+      validate: true,
+      approve: false,
+      reject: true,
+      publish: false,
+      notes: [],
+    });
+    expect(draftActions('VALIDATED', REVIEWER, [])).toEqual({
+      validate: false,
+      approve: true,
+      reject: true,
+      publish: false,
+      notes: [],
+    });
     expect(draftActions('HUMAN_APPROVED', REVIEWER, [approval('reviewer-1')])).toEqual({
       validate: false,
       approve: false,
@@ -81,7 +93,13 @@ describe('draftActions', () => {
         notes: ['This draft is closed; no command applies to it.'],
       });
     }
-    expect(draftActions('VALIDATED', null, [])).toMatchObject({ validate: false, approve: false, reject: false });
+    expect(draftActions('VALIDATED', null, [])).toEqual({
+      validate: false,
+      approve: false,
+      reject: false,
+      publish: false,
+      notes: [],
+    });
   });
 
   it('RGWUX04 shows no command and no role note before the session answers', () => {

@@ -118,6 +118,13 @@ describe('WorkbenchPage', () => {
     return accept?.getAttribute('aria-disabled') === 'true';
   }
 
+  /** Reject is disabled the same way, so "Choose a reason before rejecting." is announced (RGW-UX-05). */
+  function rejectDisabled(): boolean {
+    const reject = button('Reject proposal');
+    expect(reject?.disabled).toBe(false);
+    return reject?.getAttribute('aria-disabled') === 'true';
+  }
+
   it('RGWUX02 RGWUX05 keeps accept disabled until the source text is opened, focusable with its hint', async () => {
     await render('AI_PROPOSED');
     expect(acceptDisabled()).toBe(true);
@@ -151,11 +158,24 @@ describe('WorkbenchPage', () => {
     await render('AI_PROPOSED');
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
-    expect(button('Reject proposal')?.disabled).toBe(true);
+    expect(rejectDisabled()).toBe(true);
+    expect(text()).toContain('Choose a reason before rejecting.');
+    expect(button('Reject proposal')?.getAttribute('aria-describedby')).toBe('reject-hint');
+    button('Reject proposal')?.click();
+    await fixture.whenStable();
+    backend.expectNone(`${DRAFT}/ai-proposals/p-1/reject`);
 
     element.querySelector<HTMLInputElement>('input[type="radio"][value="LOGIC_ERROR"]')?.click();
     await fixture.whenStable();
-    expect(button('Reject proposal')?.disabled).toBe(false);
+    expect(rejectDisabled()).toBe(false);
+    expect(text()).not.toContain('Choose a reason before rejecting.');
+    expect(button('Reject proposal')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('RGWUX03 RGWUX05 names the proposal\'s unit in the page heading once it is loaded', async () => {
+    await render('AI_PROPOSED');
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+    expect(heading?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Review proposal for ecfr:45/164/C/164.308(a)(1)(i)');
   });
 
   it('RGWUX03 offers only reject when the verifier failed, under a banner', async () => {
@@ -214,6 +234,13 @@ describe('WorkbenchPage', () => {
     expect(text()).not.toContain('need the catalog reviewer role');
   });
 
+  it('RGWUX04 shows no role note before the session answers', async () => {
+    me.set(null);
+    await render('AI_PROPOSED');
+    expect(text()).toContain('No decision can be made here');
+    expect(text()).not.toContain('need the catalog reviewer role');
+  });
+
   it('RGWUX03 RGWUX05 moving to another proposal resets the accept guard and the reason and focuses the heading', async () => {
     await render('AI_PROPOSED');
     const element: HTMLElement = fixture.nativeElement;
@@ -221,7 +248,7 @@ describe('WorkbenchPage', () => {
     element.querySelector<HTMLInputElement>('input[type="radio"][value="LOGIC_ERROR"]')?.click();
     await fixture.whenStable();
     expect(acceptDisabled()).toBe(false);
-    expect(button('Reject proposal')?.disabled).toBe(false);
+    expect(rejectDisabled()).toBe(false);
 
     fixture.componentRef.setInput('proposalId', 'p-2');
     await fixture.whenStable();
@@ -233,7 +260,7 @@ describe('WorkbenchPage', () => {
     expect(acceptDisabled()).toBe(true);
     expect(button('Show source text')?.getAttribute('aria-expanded')).toBe('false');
     expect(element.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
-    expect(button('Reject proposal')?.disabled).toBe(true);
+    expect(rejectDisabled()).toBe(true);
     expect(document.activeElement).toBe(element.querySelector('h1'));
   });
 

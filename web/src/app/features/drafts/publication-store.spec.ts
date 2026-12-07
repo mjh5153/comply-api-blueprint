@@ -149,6 +149,40 @@ describe('PublicationStore', () => {
     expect(store.result()).toEqual({ ok: true, message: 'Draft rejected.', findings: [] });
   });
 
+  it('RGWUX04 says the page may be out of date when the draft cannot be read after a command', async () => {
+    await opened('VALIDATED');
+    const done = store.run({ kind: 'approve' });
+    backend.expectOne(`${DRAFT}/approve`).flush(answer('HUMAN_APPROVED'));
+    await settle();
+    backend.expectOne(DRAFT).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await done;
+
+    expect(store.result()).toEqual({
+      ok: true,
+      message: 'Draft approved. The draft could not be read again, so this page may be out of date. Reload the page.',
+      findings: [],
+    });
+    expect(store.loadError()).not.toBeNull();
+    expect(store.busy()).toBe(false);
+  });
+
+  it('RGWUX04 keeps the failure and adds the same note when neither the command nor the read succeeds', async () => {
+    await opened('HUMAN_APPROVED');
+    const done = store.run({ kind: 'publish' });
+    backend
+      .expectOne(`${DRAFT}/publish`)
+      .flush({ status: 409, code: 'PUBLICATION_CONFLICT' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    backend.expectOne(DRAFT).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await done;
+
+    expect(store.result()?.ok).toBe(false);
+    expect(store.result()?.message).toMatch(
+      / The draft could not be read again, so this page may be out of date\. Reload the page\.$/,
+    );
+    expect(store.result()?.message).not.toContain('It is now');
+  });
+
   it('RGWUX04 sends one command at a time', async () => {
     await opened('VALIDATED');
     const first = store.run({ kind: 'approve' });

@@ -76,6 +76,8 @@ export class WorkbenchPage {
     });
   });
   protected readonly isReviewer = computed(() => this.auth.me()?.roles.includes('CATALOG_REVIEWER') ?? false);
+  /** The role note waits for the session: before /v1/me answers, nobody is known to lack the role. */
+  protected readonly roleNote = computed(() => this.auth.me() !== null && !this.isReviewer());
   /** Only a reviewer can decide, and only while the draft is still collecting AI proposals. */
   private readonly canDecide = computed(
     () => this.isReviewer() && this.store.draft()?.draft.state === 'DRAFT_AI_PROPOSED',
@@ -116,9 +118,10 @@ export class WorkbenchPage {
     }
   }
 
+  /** Reject also stays focusable while disabled so its hint is announced; a click then does nothing. */
   protected reject(): void {
     const reason = this.reason();
-    if (reason !== null) {
+    if (reason !== null && !this.store.busy()) {
       void this.run({ kind: 'reject', reason });
     }
   }

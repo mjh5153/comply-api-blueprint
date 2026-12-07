@@ -27,6 +27,9 @@ const DONE: Record<DraftCommand['kind'], string> = {
   reject: 'Draft rejected.',
 };
 
+/** Added to any result when the draft could not be read after the command, so the page may show it out of date. */
+export const NOT_REREAD = 'The draft could not be read again, so this page may be out of date. Reload the page.';
+
 /**
  * The draft page's state, provided by the page. Like the review store, every command is followed by a fresh read and
  * nothing is shown as done before the server answers (spec section 6).
@@ -77,7 +80,8 @@ export class PublicationStore {
     if (generation !== this.generation) {
       return;
     }
-    this.result.set(this.outcome(command, answer, failure, fresh));
+    const outcome = this.outcome(command, answer, failure, fresh);
+    this.result.set(fresh ? outcome : { ...outcome, message: `${outcome.message} ${NOT_REREAD}`.trim() });
     this.busy.set(false);
   }
 

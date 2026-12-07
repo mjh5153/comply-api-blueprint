@@ -1,7 +1,12 @@
 <p>
   <a [routerLink]="['/drafts', draftId(), 'proposals']">Back to the proposals</a>
 </p>
-<h1 #heading tabindex="-1">Review proposal</h1>
+<h1 #heading tabindex="-1">
+  Review proposal
+  @if (store.proposal(); as named) {
+    for <code>{{ named.unitLocator }}</code>
+  }
+</h1>
 
 @if (store.loadError(); as error) {
   <p class="error" role="alert">{{ error.message }}</p>
@@ -159,15 +164,25 @@
                   <mat-radio-button [value]="option.code">{{ option.label }}</mat-radio-button>
                 }
               </mat-radio-group>
-              <button mat-stroked-button type="button" [disabled]="reason() === null || store.busy()" (click)="reject()">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="reason() === null || store.busy()"
+                disabledInteractive
+                [attr.aria-describedby]="reason() === null ? 'reject-hint' : null"
+                (click)="reject()"
+              >
                 Reject proposal
               </button>
+              @if (reason() === null) {
+                <p id="reject-hint">Choose a reason before rejecting.</p>
+              }
             </fieldset>
           }
         </div>
       } @else {
         <p>No decision can be made here: {{ statusLabel(proposal.status) }}, draft {{ stateLabel(detail.draft.state) }}.</p>
-        @if (!isReviewer()) {
+        @if (roleNote()) {
           <p>Accepting and rejecting proposals need the catalog reviewer role.</p>
         }
       }
