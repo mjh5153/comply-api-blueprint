@@ -333,7 +333,9 @@ class InfraPolicyTest {
         assertSetting(block(stack, "variable \"allow_sample_draft\""), "default", "false");
         assertSetting(apiEnv, "COMPLY_AI_PROPOSALS_ENABLED", "tostring(var.ai_proposals_enabled)");
         assertSetting(apiEnv, "COMPLY_AI_VERTEX_PROJECT", "var.project_id");
-        assertSetting(apiEnv, "COMPLY_AI_VERTEX_LOCATION", "var.region");
+        // The Vertex AI location is the region unless a dev apply names another, such as global for Gemini 3.x.
+        assertSetting(block(stack, "variable \"ai_vertex_location\""), "default", "\"\"");
+        assertSetting(apiEnv, "COMPLY_AI_VERTEX_LOCATION", "coalesce(var.ai_vertex_location, var.region)");
         assertSetting(apiEnv, "COMPLY_AI_VERTEX_MODEL_ID", "var.ai_model_id");
         assertSetting(apiEnv, "COMPLY_AI_COST_INPUT_MICROS_PER_1K", "tostring(var.ai_cost_input_micros_per_1k)");
         assertSetting(apiEnv, "COMPLY_AI_COST_OUTPUT_MICROS_PER_1K", "tostring(var.ai_cost_output_micros_per_1k)");
@@ -361,7 +363,10 @@ class InfraPolicyTest {
         assertSetting(block(dev, "module \"stack\""), "ai_proposals_enabled", "var.ai_proposals_enabled");
         assertSetting(block(dev, "variable \"ai_proposals_enabled\""), "default", "false");
         assertSetting(block(dev, "variable \"ai_model_id\""), "default", "\"\"");
-        assertThat(env("prod")).doesNotContain("ai_proposals_enabled", "ai_model_id", "ai_cost_", "allow_sample_draft");
+        assertSetting(block(dev, "module \"stack\""), "ai_vertex_location", "var.ai_vertex_location");
+        assertSetting(block(dev, "variable \"ai_vertex_location\""), "default", "\"\"");
+        assertThat(env("prod")).doesNotContain("ai_proposals_enabled", "ai_model_id", "ai_cost_", "ai_vertex_location",
+                "allow_sample_draft");
     }
 
     @Test

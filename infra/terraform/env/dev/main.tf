@@ -74,6 +74,12 @@ variable "ai_model_id" {
   default     = ""
 }
 
+variable "ai_vertex_location" {
+  type        = string
+  description = "The Vertex AI location for AI proposals; empty means the region. Gemini 3.x models need global."
+  default     = ""
+}
+
 variable "ai_cost_input_micros_per_1k" {
   type        = number
   description = "Recorded cost per 1,000 input tokens, in micro-dollars"
@@ -113,9 +119,10 @@ module "stack" {
   firebase_api_key       = var.firebase_api_key
   operator_idp_tenant_id = var.operator_idp_tenant_id
 
-  # Each change to the four AI settings is its own approved apply (RGW-5).
+  # Each change to the five AI settings is its own approved apply (RGW-5).
   ai_proposals_enabled         = var.ai_proposals_enabled
   ai_model_id                  = var.ai_model_id
+  ai_vertex_location           = var.ai_vertex_location
   ai_cost_input_micros_per_1k  = var.ai_cost_input_micros_per_1k
   ai_cost_output_micros_per_1k = var.ai_cost_output_micros_per_1k
   allow_sample_draft           = true

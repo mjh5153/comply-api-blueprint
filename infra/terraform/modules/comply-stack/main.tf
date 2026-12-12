@@ -80,6 +80,16 @@ variable "ai_model_id" {
   }
 }
 
+variable "ai_vertex_location" {
+  type        = string
+  default     = ""
+  description = "The Vertex AI location for AI proposals; empty means var.region. Gemini 3.x models need global."
+  validation {
+    condition     = var.ai_vertex_location == "" || can(regex("^(global|[a-z]+-[a-z]+[0-9]+)$", var.ai_vertex_location))
+    error_message = "ai_vertex_location must be empty, global or a Vertex AI region such as us-central1."
+  }
+}
+
 variable "ai_cost_input_micros_per_1k" {
   type        = number
   default     = 300
@@ -289,7 +299,7 @@ module "api" {
     # AI proposals (RGW spec section 1 decision 3): off unless an approved apply turns them on.
     COMPLY_AI_PROPOSALS_ENABLED         = tostring(var.ai_proposals_enabled)
     COMPLY_AI_VERTEX_PROJECT            = var.project_id
-    COMPLY_AI_VERTEX_LOCATION           = var.region
+    COMPLY_AI_VERTEX_LOCATION           = coalesce(var.ai_vertex_location, var.region)
     COMPLY_AI_VERTEX_MODEL_ID           = var.ai_model_id
     COMPLY_AI_COST_INPUT_MICROS_PER_1K  = tostring(var.ai_cost_input_micros_per_1k)
     COMPLY_AI_COST_OUTPUT_MICROS_PER_1K = tostring(var.ai_cost_output_micros_per_1k)

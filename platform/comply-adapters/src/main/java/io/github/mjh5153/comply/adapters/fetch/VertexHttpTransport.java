@@ -40,6 +40,9 @@ public final class VertexHttpTransport implements VertexTransport {
         if (location == null || !location.matches("[a-z0-9-]{1,64}")) {
             throw new IllegalArgumentException("location must be a Vertex AI region");
         }
+        if (location.equals("global")) {
+            return new VertexHttpTransport("https://aiplatform.googleapis.com", timeout);
+        }
         return new VertexHttpTransport("https://" + location + "-aiplatform.googleapis.com", timeout);
     }
 

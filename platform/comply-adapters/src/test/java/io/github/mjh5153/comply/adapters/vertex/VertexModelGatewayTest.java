@@ -170,6 +170,18 @@ class VertexModelGatewayTest {
     }
 
     @Test
+    @Tag("GCP-07")
+    void GCP07_aRegionUsesItsRegionalHostAndGlobalUsesTheGlobalHost() {
+        assertThat(VertexHttpTransport.forLocation("us-central1", Duration.ofSeconds(1)))
+                .hasToString("VertexHttpTransport[host=us-central1-aiplatform.googleapis.com]");
+        assertThat(VertexHttpTransport.forLocation("global", Duration.ofSeconds(1)))
+                .as("Gemini 3.x models are served only on the global endpoint")
+                .hasToString("VertexHttpTransport[host=aiplatform.googleapis.com]");
+        assertThatThrownBy(() -> VertexHttpTransport.forLocation("evil.example/x", Duration.ofSeconds(1)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @Tag("DEC-THINKING-TOKENS")
     void DECTHINKINGTOKENS_readsThoughtsTokenCount() {
         String base = reply("{}", 5, 6);
