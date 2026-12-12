@@ -75,8 +75,8 @@ class AgentWorkflowTest {
         scriptHappyPath();
         RunResult result = workflow().start(AgentFakes.DRAFT);
         assertThat(result.state()).isEqualTo(AgentRunState.STAGED);
-        assertThat(model.requests).extracting(ModelRequest::promptVersion).containsExactly("change-impact.v1",
-                "rule-proposal.v1", "verifier.v1", "rule-proposal.v1", "verifier.v1");
+        assertThat(model.requests).extracting(ModelRequest::promptVersion).containsExactly("change-impact.v2",
+                "rule-proposal.v2", "verifier.v2", "rule-proposal.v2", "verifier.v2");
         assertThat(records.states).containsExactly(AgentRunState.STARTED, AgentRunState.IMPACT_DONE,
                 AgentRunState.PROPOSED, AgentRunState.VERIFIED, AgentRunState.PROPOSED, AgentRunState.VERIFIED,
                 AgentRunState.STAGED);
@@ -135,7 +135,7 @@ class AgentWorkflowTest {
         scriptHappyPath();
         workflow().start(AgentFakes.DRAFT);
         ModelRequest verifier = model.requests.get(2);
-        assertThat(verifier.promptVersion()).isEqualTo("verifier.v1");
+        assertThat(verifier.promptVersion()).isEqualTo("verifier.v2");
         assertThat(verifier.inputJson()).contains("\"predicate\"").contains("hipaa.covered_entity")
                 .doesNotContain("ambiguities").doesNotContain("scope unclear").doesNotContain("confidence");
     }
