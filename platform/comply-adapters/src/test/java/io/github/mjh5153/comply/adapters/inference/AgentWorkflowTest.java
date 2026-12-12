@@ -75,7 +75,7 @@ class AgentWorkflowTest {
         scriptHappyPath();
         RunResult result = workflow().start(AgentFakes.DRAFT);
         assertThat(result.state()).isEqualTo(AgentRunState.STAGED);
-        assertThat(model.requests).extracting(ModelRequest::promptVersion).containsExactly("change-impact.v2",
+        assertThat(model.requests).extracting(ModelRequest::promptVersion).containsExactly("change-impact.v3",
                 "rule-proposal.v2", "verifier.v2", "rule-proposal.v2", "verifier.v2");
         assertThat(records.states).containsExactly(AgentRunState.STARTED, AgentRunState.IMPACT_DONE,
                 AgentRunState.PROPOSED, AgentRunState.VERIFIED, AgentRunState.PROPOSED, AgentRunState.VERIFIED,
@@ -186,6 +186,10 @@ class AgentWorkflowTest {
     @Test
     @Tag("AGT-12")
     void AGT12_onlySubstantiveAndNewUnitsAreProposed() {
+        // Both units are already published, so the model's EDITORIAL and UNCHANGED stand.
+        evidence.context = new DraftContext(AgentFakes.DRAFT, AgentFakes.RUN, "ecfr-full-xml", DraftState.DRAFT_PARSED,
+                3, AgentFakes.hipaaDraft().units(),
+                Map.of("ecfr:45/164.104", "{\"text\":\"old\"}", "ecfr:45/164.105", "{\"text\":\"old\"}"));
         model.answer(AgentStage.CHANGE_IMPACT,
                 AgentFakes.impact("ecfr:45/164.104", "EDITORIAL", "ecfr:45/164.105", "UNCHANGED"));
         RunResult result = workflow().start(AgentFakes.DRAFT);
@@ -199,6 +203,20 @@ class AgentWorkflowTest {
                 .answer(AgentStage.RULE_PROPOSAL, AgentFakes.proposal("ecfr:45/164.105"))
                 .answer(AgentStage.VERIFIER, AgentFakes.PASS);
         workflow().start(AgentFakes.DRAFT);
+        assertThat(proposals.staged).extracting(StagedProposal::unitLocator).containsExactly("ecfr:45/164.105");
+    }
+
+    @Test
+    @Tag("AGT-12")
+    void AGT12_aUnitWithNoPublishedBodyIsNewWhateverTheModelSays() {
+        // RGW-5 attempt 4: a live model called a never-published unit UNCHANGED, so nothing was proposed.
+        evidence.context = new DraftContext(AgentFakes.DRAFT, AgentFakes.RUN, "ecfr-full-xml", DraftState.DRAFT_PARSED,
+                3, AgentFakes.hipaaDraft().units(), Map.of("ecfr:45/164.104", "{\"text\":\"old\"}"));
+        model.answer(AgentStage.CHANGE_IMPACT, AgentFakes.impact("ecfr:45/164.105", "UNCHANGED"))
+                .answer(AgentStage.RULE_PROPOSAL, AgentFakes.proposal("ecfr:45/164.105"))
+                .answer(AgentStage.VERIFIER, AgentFakes.PASS);
+        RunResult result = workflow().start(AgentFakes.DRAFT);
+        assertThat(result.state()).isEqualTo(AgentRunState.STAGED);
         assertThat(proposals.staged).extracting(StagedProposal::unitLocator).containsExactly("ecfr:45/164.105");
     }
 

@@ -61,7 +61,7 @@ class VertexModelGatewayTest {
     }
 
     static ModelRequest request() {
-        return new ModelRequest("change-impact.v2", "model-x", INPUT, 2048);
+        return new ModelRequest("change-impact.v3", "model-x", INPUT, 2048);
     }
 
     static String reply(String text, int in, int out) {
@@ -82,7 +82,7 @@ class VertexModelGatewayTest {
         assertThat(response.inputTokens()).isEqualTo(321);
         assertThat(response.outputTokens()).isEqualTo(45);
         JsonNode sent = new ObjectMapper().readTree(server.getAllServeEvents().get(0).getRequest().getBodyAsString());
-        Rendered rendered = PromptTemplates.render("change-impact.v2", INPUT);
+        Rendered rendered = PromptTemplates.render("change-impact.v3", INPUT);
         assertThat(sent.at("/systemInstruction/parts/0/text").asText()).isEqualTo(rendered.instructions());
         assertThat(sent.at("/contents/0/role").asText()).isEqualTo("user");
         assertThat(sent.at("/contents/0/parts/0/text").asText())

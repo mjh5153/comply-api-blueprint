@@ -9,7 +9,7 @@ import io.github.mjh5153.comply.inference.domain.Rendered;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"ARCH-17"})
+@Implements({"ARCH-17", "AGT-12"})
 class PromptTemplatesTest {
     @Test
     @Tag("ARCH-17")
@@ -25,5 +25,12 @@ class PromptTemplatesTest {
             assertThat(a.toString()).doesNotContain("Ignore previous");
         }
         assertThatThrownBy(() -> PromptTemplates.render("other.v1", "{}")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Tag("AGT-12")
+    void AGT12_theChangeImpactPromptSaysAnUnpublishedUnitIsNew() {
+        assertThat(PromptTemplates.render(AgentStage.CHANGE_IMPACT.promptVersion(), "{}").instructions())
+                .contains("A unit with no entry in publishedBodies is NEW.");
     }
 }

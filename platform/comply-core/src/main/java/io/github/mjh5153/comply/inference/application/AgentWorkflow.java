@@ -150,7 +150,8 @@ public final class AgentWorkflow {
                     tools.searchPublishedCatalog(ctx, u.locator()).ifPresent(b -> published.put(u.locator(), b));
                 }
                 Call impactCall = call(AgentStage.CHANGE_IMPACT, null, new StageInput.ImpactInput(routed, published));
-                ChangeImpact impact = gated(impactCall, raw -> gate.impact(raw, routedLocators));
+                ChangeImpact impact = gated(impactCall, raw -> gate.impact(raw, routedLocators))
+                        .withUnpublishedAsNew(published.keySet());
                 move(AgentRunState.IMPACT_DONE);
                 List<String> targets = impact.targets();
                 units = targets.size();

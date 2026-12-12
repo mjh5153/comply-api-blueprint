@@ -82,8 +82,9 @@ public final class PromptTemplates {
             + "FLICT\",\"CITATION_WRONG\",\"SOURCE_STALE\"]},\"locator\":{\"$ref\":\"https://comply.inval"
             + "id/schemas/predicate/1/predicate.schema.json#/definitions/locator\"}}}}}}";
     private static final Map<String, String> INSTRUCTIONS = Map.of(
-            "change-impact.v2", "Classify each unit as NEW, SUBSTANTIVE, EDITORIAL or UNCHANGED against its published "
-                    + "body. Use each unit's locator exactly as given. Schema change-impact/1." + SCHEMA_RULE
+            "change-impact.v3", "Classify each unit as NEW, SUBSTANTIVE, EDITORIAL or UNCHANGED against its published "
+                    + "body. A unit with no entry in publishedBodies is NEW. Use each unit's locator exactly as given. "
+                    + "Schema change-impact/1." + SCHEMA_RULE
                     + CHANGE_IMPACT_SCHEMA,
             "rule-proposal.v2", "Propose one applicability predicate for the unit using only the listed facts and "
                     + "locators. Cite only locators present in the input. List ambiguities instead of guessing. Set "

@@ -4,7 +4,7 @@ import io.github.mjh5153.comply.Implements;
 
 @Implements({"AGT-23", "OBS-14"})
 public enum AgentStage {
-    CHANGE_IMPACT("change_impact", "change-impact.v2"),
+    CHANGE_IMPACT("change_impact", "change-impact.v3"),
     RULE_PROPOSAL("rule_proposal", "rule-proposal.v2"),
     VERIFIER("verifier", "verifier.v2");
 
