@@ -316,7 +316,334 @@ Lock files: `infra/terraform/env/dev/.terraform.lock.hcl` and `env/prod/.terrafo
 
 ## 9. Dev deploy
 
-Pending: Task 8 / Task 9.
+**Step 1, images** (human approval 2026-12-12, "Approve publishing container images"). Built from this worktree at
+`707e38f` and pushed to `us-central1-docker.pkg.dev/comply-dev-p5b/comply/`. Each digest was read with
+`docker inspect` and matches `gcloud artifacts docker images list`.
+
+| Image | Tag | Digest |
+|---|---|---|
+| comply-api | `707e38f` | `sha256:e0d17a1598918d0029b7c174f148659a56ac3e3989d325b1d51e4bab13d21e4a` |
+| comply-web | `707e38f` | `sha256:50bd831467b9f8646f325680f1446facb7bad8850e7c8fe8cf45b6d2503af8e7` |
+
+The API image was built with `spring-boot-maven-plugin:3.5.8:build-image`, invoked from the command line as in P5b:
+the repo's Boot 3.5.6 plugin talks Docker API 1.24, and Docker 29 needs at least 1.40. No repo file changed for this.
+The scan worker and ingestion keep their P5b digests.
+
+**Step 2, plan Apply 1** (human approval 2026-12-12). The session scratchpad had been cleared, so the human approved
+rebuilding the dev variables file and the P5b config. Every value came from the live project: the image digests
+from the running services and jobs, `github_repository` from the WIF provider condition, `operator_tenant_id` from
+the API's environment, the Identity Platform tenant `p5b-operator-wt2gc` and both operator emails from Identity
+Platform. The `p5b-web` browser key went straight into the 0600 config without being displayed (SHA-256 prefix
+`83db72c32d62`, length 39). The operator passwords cannot be recovered, so the human enters them.
+`terraform init -lockfile=readonly` installed the new `web` module; the uncommitted lock file's hash was unchanged.
+
+An untargeted plan showed 7 to add, 7 to change and 2 to destroy. The extra changes were the drift P5b already saw:
+scheduler `retry_config`, the dashboard JSON, the scan worker's empty `scaling` block, two Pub/Sub service-agent
+IAM members replaced because a project data read was deferred, and the outbox age alert (a P5b gap; its metric is
+not exported). As in P5b, the plan was redone with `-target` for the expected resources: **4 to add, 2 to change,
+0 to destroy**. Created: the `web` service account, its `serviceAccountUser` grant, `aiplatform.googleapis.com` and
+`comply-web`. Updated in place: `comply-api` (image `e0d17a15…`, `COMPLY_WEB_ORIGINS`, the `COMPLY_AI_*` settings
+with the flag `false`) and `comply-db-bootstrap` (script, `COMPLY_ALLOW_SAMPLE_DRAFT=true`).
+
+**Step 3, Apply 1** (human approval 2026-12-12, 14:50Z). `Apply complete! Resources: 4 added, 2 changed, 0 destroyed.`
+
+| Check | Result |
+|---|---|
+| `terraform output web_uri` | `https://comply-web-650691875189.us-central1.run.app` (as expected) |
+| comply-web | revision `comply-web-00001-g5w`, 100% traffic; `GET /` 200 |
+| API revision | `comply-api-00004-vf4` → `comply-api-00005-ff8`, 100% traffic |
+| API logs | `Migrating schema "comply" to version "13 - rule proposal by draft locator"`, `Successfully applied 1 migration … now at version v13`, `Started ComplyApiApplication in 14.975 seconds`; no ERROR lines |
+| API health | `/readyz` 200 `{"status":"UP"}`, `/livez` 200. (The plan named `/v1/health`, which answers 401 without a token; the probes use `/readyz` and `/livez`.) |
+| Unchanged | scan worker `comply-scan-worker-00002-h68`; ingestion job generation 3 |
+
+**Step 4, sample draft** (human approval 2026-12-12). The `drafts` step (execution `comply-db-bootstrap-jb2pd`)
+printed no rows: dev held no open draft. The human first chose `ecfr:45/164/C/164.308(a)(1)(ii)`; execution
+`comply-db-bootstrap-sbrt8` was refused by the count guard before any insert (`the locator must hold 1 to 4
+REQUIREMENT or APPLICABILITY units, found 5`: (ii) itself and (A) to (D)); Cloud Run's job retries repeated the
+refusal 4 times, and nothing was written. The human then chose `ecfr:45/164/C/164.308(a)(1)(ii)(A)` (risk
+analysis). Execution `comply-db-bootstrap-r4dzw`:
+
+```
+sample|b935750f-411d-49b4-9f25-dc6e3ccc43cf|DRAFT_PARSED|1|1
+```
+
+Draft `b935750f-411d-49b4-9f25-dc6e3ccc43cf`: 1 unit, 1 routed.
+
+**Step 5, sign-in settings** (human: "You can make the console changes", 2026-12-12). Made through the APIs rather
+than the console, adding to the existing values:
+
+- Identity Platform authorized domains: `comply-dev-p5b.firebaseapp.com`, `comply-dev-p5b.web.app` (unchanged) plus
+  `comply-web-650691875189.us-central1.run.app`.
+- `p5b-web` browser key API targets: `identitytoolkit.googleapis.com` (unchanged) plus `securetoken.googleapis.com`
+  (D13).
+
+`python3 -I ops/rgw5/web_check.py <config>`: `checks=23 failed=- pass=True`
+(`p5b-results/web-check-20261212T210527Z.json`).
+
+The operator passwords were lost with the cleared scratchpad. By the human's choice, a script generated a random
+password for each operator and piped it into Identity Platform (`accounts:update`) and the 0600 config, without
+displaying it (reviewer SHA-256 prefix `d3af72c0080f`, publisher `27396367113a`, both length 32). Roles unchanged.
+An API-level check signed in as each operator: tenant `p5b-operator-wt2gc`, reviewer roles `CATALOG_REVIEWER`,
+`DERIVED_STATE_CHECK`, `SCAN_OPERATOR`, publisher `CATALOG_PUBLISHER`, and `GET /v1/me` 200 for both.
+
+Operator sign-in at `web_uri` in a browser (the human, 2026-12-12): `operator-reviewer` signed in and saw the drafts
+page. `operator-publisher` signed in and saw the drafts list: the sample draft (`ecfr-title45-hipaa`, Parsed,
+created 2026-12-12 21:03 UTC, 0 awaiting review, 0 verifier failed) and four Published drafts from P5b (one NIST,
+three HIPAA, 2026-12-03). The human reported no CSP errors in the browser console.
+
+**Step 6, Apply 2, AI on** (human: "defaults" for the model and rates, then "Approve step 6", 2026-12-12). Dev
+variables: `ai_proposals_enabled = true`, `ai_model_id = "gemini-2.5-flash"` (Vertex AI publisher model, GA in
+us-central1), `ai_cost_input_micros_per_1k = 300`, `ai_cost_output_micros_per_1k = 2500`. Plan `rgw5-ai-on.tfplan`
+with `-target` for the grant and the API: 1 to add (`roles/aiplatform.user` for `comply-api@`), 1 to change
+(`comply-api`: the flag and the model ID; the empty `scaling` block is the known P5b drift), 0 to destroy. Applied
+21:31Z: `Apply complete! Resources: 1 added, 1 changed, 0 destroyed.` API revision `comply-api-00006-znf`, 100%
+traffic, `COMPLY_AI_PROPOSALS_ENABLED=true`, `COMPLY_AI_VERTEX_MODEL_ID=gemini-2.5-flash`; `/readyz` 200.
+
+**Step 7, the AI run, attempt 1** (human approval 2026-12-12), started 21:36:15Z, five minutes after Apply 2:
+
+```
+status=200 state=FAILED_CLOSED reason=MODEL_ERROR proposals=0 elapsed=0.7s pass=False
+```
+
+Run `554f2001-4d41-4678-ae40-13ed4b8a1dd0`. The API's `agent_boundary` logs show the change-impact `MODEL_CALL_OUT`
+and a `MODEL_CALL_BACK` `failed` / `MODEL_ERROR` 0.4 s later, with 0 tokens. Vertex AI's `request_count` metric shows
+one `PredictionService.GenerateContent` call from the comply-api service account answered **404**: the grant and the
+network path worked, but `gemini-2.5-flash` could not be called from this project, although Model Garden lists it
+as GA. The gateway maps any non-2xx reply to `MODEL_ERROR` without logging the status (a finding for §15). Not run
+again, per the plan.
+
+**Apply 2b** (human approval 2026-12-12, model `gemini-3.1-flash-lite` chosen by the human). The rates come from the
+Cloud Billing catalog, Vertex AI service `C7E2-9256-1C43`: SKU "Gemini 3.1 Flash Lite Regional Text Input -
+Predictions" is $0.275/1M and "... Regional Text Output - Predictions" is $1.65/1M, giving `275` and `1650` micros per
+1k. The targeted plan (`rgw5-ai-on-2.tfplan`) showed 0 to add, 1 to change, 0 to destroy: only the API's three AI env
+values, plus the known empty-`scaling` no-op. The apply at 21:44:14Z made `comply-api-00007-5nw` serve 100 % of
+traffic; `/readyz` 200. The draft read back as `DRAFT_PARSED`, version 0, with no proposals.
+
+**Step 7, attempt 2** (human approval 2026-12-12), started 21:45:26Z:
+
+```
+status=200 state=FAILED_CLOSED reason=MODEL_ERROR proposals=0 elapsed=0.8s pass=False
+```
+
+Result `p5b-results/ai-run-20261212T214527Z.json`. Not run again. The cause was found with free `countTokens` calls,
+which generate nothing:
+
+| model | `us-central1` | `global` |
+|---|---|---|
+| gemini-3.5-flash | 404 | 200 |
+| gemini-3.1-flash-lite | 404 | 200 |
+| gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.5-pro, gemini-2.0-flash-001 | 404 | 404 |
+
+The 404 message reads "Publisher model ... was not found or your project does not have access to it". This project
+can reach only the Gemini 3.x models, and only through the `global` endpoint (`aiplatform.googleapis.com`).
+`VertexHttpTransport.forLocation` always builds `https://<location>-aiplatform.googleapis.com`, and the stack sets
+`COMPLY_AI_VERTEX_LOCATION = var.region`, so the API cannot reach any model this project can use. That is a code and
+Terraform gap, not an operations error (a finding for §15).
+
+**The global-endpoint fix** (human approval 2026-12-12 for the code and Terraform change, the image rebuild, and the
+plan and apply that follow). Test first: `GCP07_aRegionUsesItsRegionalHostAndGlobalUsesTheGlobalHost` and the updated
+`RGWTF01_aiProposalsAndTheSampleDraftStayOffUnlessAnApprovedDevApplyTurnsThemOn` both failed, then passed.
+- `VertexHttpTransport.forLocation("global")` now uses `https://aiplatform.googleapis.com`. Regions are unchanged.
+- The new `ai_vertex_location` (empty means the region) sets `COMPLY_AI_VERTEX_LOCATION`. Dev passes it through and
+  prod does not set it.
+- Unit tests for `comply-adapters` and `comply-traceability-check` plus their dependencies: 541 run, 0 failed.
+  `terraform fmt` and `validate` are clean.
+- Commit `d26b7da`. Image `comply-api:d26b7da` is
+  `sha256:32cd0207565f690ba98a234c4be9f63ed366f0f5aefac3b21e57e7f6a0fe4796`.
+- Rates: the global SKUs "Gemini 3.1 Flash Lite Global Text Input - Predictions" ($0.25/1M) and "... Global Text
+  Output - Predictions" ($1.50/1M), giving `250` and `1500`.
+
+**Apply 2c**, plan `rgw5-ai-on-3.tfplan`, 0 to add, 1 to change, 0 to destroy (the API image, the location and the
+two rates, plus the known empty-`scaling` no-op). Applied at 22:08:30Z. `comply-api-00008-hj4` serves 100 % of
+traffic with `COMPLY_AI_VERTEX_LOCATION=global`; `/readyz` and `/livez` both 200.
+
+**Step 7, attempt 3** (human approval 2026-12-12). The draft read back as `DRAFT_PARSED`, version 0, 1 unit, no
+proposals. Started 22:19:14Z:
+
+```
+status=200 state=FAILED_CLOSED reason=SCHEMA_INVALID proposals=0 elapsed=1.3s pass=False
+```
+
+Result `p5b-results/ai-run-20261212T221916Z.json`. Not run again. The global endpoint worked: the change-impact
+`MODEL_CALL_BACK` is `received` with 199 input and 51 output tokens. The `SAFE_OUTPUT` gate then `refused` it as
+`SCHEMA_INVALID` (output hash `sha256:247899e5…a628fd`). By design only that hash is kept, so the model's text cannot
+be read back. Likely cause (a finding for §15): the `PromptTemplates` instructions name the schema ("Schema
+change-impact/1") without giving its shape, and `VertexModelGateway.body` sends only
+`responseMimeType: application/json` with no response schema. So the model never sees the required `schemaVersion`
+constant, the field names, the `ecfr:` locator pattern or the impact enum spelling, and the gate correctly refuses a
+guessed shape. The fake model in the tests always answered with the exact shape, so the gap never showed before a live
+call.
+
+**The prompt v2 fix** (human approval 2026-12-12, option A: put each schema in its prompt, tested first, then the image
+rebuild, plan and apply).
+- Test first: the new `StagePromptSchemaTest.AGT23_eachStagePromptCarriesTheExactSchemaTheGateEnforces` failed on
+  `CHANGE_IMPACT`, then passed. It reads the schema files the codec validates against, so the prompts and the gate
+  cannot drift apart.
+- `change-impact.v2`, `rule-proposal.v2` (with the predicate schema) and `verifier.v2` give the model the full
+  minified JSON Schema. `AgentStage` uses v2. `explanation.v1` is unchanged: it is not part of this run, but it has
+  the same gap (a finding for §15).
+- The two workflow and gateway tests that check the prompt versions sent now expect v2. Rows already stored with v1
+  stay valid: the V8 check accepts `v[1-9][0-9]*`.
+- Unit tests for `comply-core`, `comply-adapters` and `comply-traceability-check` plus their dependencies: 542 run,
+  0 failed. `AgentTablesIT`, `AgentObservabilityIT` and `AgentAdversarialIT`: 17 run, 0 failed.
+- The longer prompts add about 1k input tokens per call, against a run budget of 400k tokens and $2.
+- Commit `139826f`. Image `comply-api:139826f` is
+  `sha256:5099b358edc67d41b42fe49307b1cec52af00953fe97f2a002497dcb11c473a3`.
+
+**Apply 2d**, plan `rgw5-ai-on-4.tfplan`, 0 to add, 1 to change, 0 to destroy (the API image only, plus the known
+empty-`scaling` no-op). Applied at 22:57:10Z. `comply-api-00009-x5d` serves 100 % of traffic with the global
+location and `gemini-3.1-flash-lite`; `/readyz` and `/livez` both 200.
+
+**Attempt 4** (human: "Yes", 2026-12-12). Before the run, the draft was unchanged: `DRAFT_PARSED`, version 0, 1 unit,
+no proposals. A single `ai_run.py` call at 22:59:44Z gave `status=200 state=STAGED proposals=0 elapsed=1.4s
+pass=False` (`p5b-results/ai-run-20261212T225946Z.json`, run `5422aba9-8e14-4faf-99d1-3aba630a1688`). **Fails the
+pass rule** (it needs at least one proposal).
+- The schema fix worked. The agent boundary logs show two allowed tool calls (evidence read and published-catalog
+  search). Change-impact went out and came back with 368 input and 75 output tokens, and `SAFE_OUTPUT` passed.
+- Change-impact then named no `NEW` or `SUBSTANTIVE` unit, so `ChangeImpact.targets()` was empty. Rule-proposal and
+  verifier were never called, and an empty list was staged. The draft stays `DRAFT_PARSED`, version 0, no proposals
+  (`ToolGateway.stageRuleProposals`: an empty list leaves the draft where it is).
+- Logs keep only the output hash, so the class the model chose is not visible. Not yet known: whether a published
+  body was supplied. `JdbcEvidenceReader.publishedBodies` matches the same source and request key, and the four P5b
+  drafts were published under other keys, so the input most likely had no published body. In that case the right
+  answer was `NEW`, and the model answered `EDITORIAL` or `UNCHANGED`.
+- Findings for §15: run outcome `STAGED` with zero proposals reads as success. The prompt does not say that a unit
+  with no published body is `NEW`.
+
+**The NEW fix** (human: "Yes" to the code and v3 prompt fix with rebuild, plan and apply, 2026-12-12).
+- Tests first:
+  - Workflow test `AGT12_aUnitWithNoPublishedBodyIsNewWhateverTheModelSays`: the model answers `UNCHANGED` for an
+    unpublished unit, and a proposal is still staged.
+  - Prompt test `AGT12_theChangeImpactPromptSaysAnUnpublishedUnitIsNew`.
+  - Both failed, then passed.
+- The existing `AGT12_onlySubstantiveAndNewUnitsAreProposed` keeps its assertions. Its draft now gives both units
+  published bodies, which the rule now needs for `EDITORIAL` and `UNCHANGED` to stand.
+- A first version also added routed units the model left out as `NEW`. That broke six fixtures with unscripted
+  calls, and it went beyond the approved rule, so I dropped it and its test. Only units the model lists are
+  overridden.
+- Code:
+  - `ChangeImpact.withUnpublishedAsNew(published)`, applied in `AgentWorkflow` after the safe-output gate.
+  - `change-impact.v3` adds "A unit with no entry in publishedBodies is NEW."
+- Tests:
+  - Unit tests for `comply-core`, `comply-adapters` and `comply-traceability-check` plus their dependencies: 544 run,
+    0 failed.
+  - `AgentTablesIT`, `AdminAiProposalApiIT`, `AgentObservabilityIT` and `AgentAdversarialIT`: 21 run, 0 failed.
+- Commit `26f40b9`. Image `comply-api:26f40b9` is
+  `sha256:8e92ffce93fb97d3845dc07c83ddc54cb8040b4bd23c341c03cd7df92b2c8f65`.
+
+**Apply 2e**, plan `rgw5-ai-on-5.tfplan`, 0 to add, 1 to change, 0 to destroy (the image only, plus the known
+`scaling` no-op). Applied at 23:30:42Z. `comply-api-00010-kmg` serves 100 % of traffic, with the AI settings
+unchanged; `/readyz` and `/livez` both 200.
+
+**Attempt 5** (human: "Yes run attempt 5", 2026-12-12). Before the run, the draft was unchanged: `DRAFT_PARSED`,
+version 0, 1 unit, no proposals. A single `ai_run.py` call at 23:36:14Z gave `status=200 state=STAGED proposals=1
+elapsed=2.7s pass=True` (`p5b-results/ai-run-20261212T233618Z.json`, run `dd96c1d4-fef1-4922-8fbf-f9eb9bc1fb67`,
+proposal `9bd38f94-a712-425a-8049-a708297a01dd`). **Passes the Step 7 rule.**
+- All three stages ran, and every `SAFE_OUTPUT` check passed. Model calls, as input / output tokens:
+
+  | Stage | Input | Output |
+  |---|---|---|
+  | change_impact | 379 | 73 |
+  | rule_proposal | 1282 | 325 |
+  | verifier | 534 | 30 |
+  | **Total** | **2195** | **428** |
+
+  The verifier passed the proposal on its first try.
+- At 250 and 1500 micros per 1k tokens, that is about 549 + 642 = 1,191 micros (about $0.0012). The Step 9 cost table
+  is the record.
+- Draft after the run: `DRAFT_AI_PROPOSED`, version 1, `aiProposed` 1, `verifierFailed` 0.
+
+**Step 8, the review through the UI** (the human, 2026-12-13, reported "Approved draft"). Readback as
+`operator-reviewer` after that report:
+- **Validate at 14:19:13Z: FAILED.** Role `CATALOG_REVIEWER`, findings `PROPOSAL_UNDECIDED`: the proposal had not
+  been decided yet.
+- **Accept at 14:22:36Z: SUCCEEDED.** Proposal `9bd38f94` is `ACCEPTED`, `CATALOG_REVIEWER`, with no reason
+  recorded. The proposal was `rule-proposal.v2` from `gemini-3.1-flash-lite`. Its required facts are
+  `hipaa.covered_entity` and `hipaa.business_associate`. It lists one ambiguity, about whether ePHI handling also
+  needs to be known.
+- **Draft:** `DRAFT_AI_PROPOSED`, version 1, `accepted` 1. There is no validation after the accept and no approval.
+  The draft is **not approved** yet.
+
+The human then validated and approved again ("Validated and approved the draft again"). Readback:
+- **Validate at 14:25:24Z: SUCCEEDED**, no findings.
+- **Approve at 14:25:47Z: SUCCEEDED**, `CATALOG_REVIEWER`.
+- **Draft:** `HUMAN_APPROVED`, version 3, `accepted` 1, `rejected` 0. Stages "proposals decided", "validated" and
+  "approved" are done.
+- Finding for §15: the first "approved" report came before any approval was recorded. The UI let the human believe
+  the draft was approved after a failed validation. The accept also stored no reason.
+
+The human then published as `operator-publisher` ("Published the draft as operator-publisher"). Readback:
+- **Publish at 14:28:18Z: SUCCEEDED**, `CATALOG_PUBLISHER`.
+- **Draft:** `PUBLISHED`, version 4, `accepted` 1.
+- All four Step 8 stages are done: proposals decided, validated, approved and published. Dev's current HIPAA
+  ruleset is now this sample's one accepted rule (`ecfr:45/164/C/164.308(a)(1)(ii)(A)`).
+
+**Step 9, usage and cost** (human: "Approve step 9", 2026-12-13).
+- `gcloud run jobs execute comply-db-bootstrap --args=ai-usage,b935750f-411d-49b4-9f25-dc6e3ccc43cf --wait`:
+  execution `comply-db-bootstrap-q72sf`, 1 succeeded. It is read-only (`comply_migrator`).
+- Its 14 log lines were saved with `gcloud logging read` (job `comply-db-bootstrap`, that execution) to
+  `<scratchpad>/ai-usage.txt`, then run through `python3 -I ops/rgw5/cost_table.py`:
+
+Draft `b935750f-411d-49b4-9f25-dc6e3ccc43cf`, now `PUBLISHED`.
+
+| Run | Attempt | State | Reason | Iterations | Budget | Time |
+|---|---:|---|---|---:|---|---:|
+| `554f2001-4d41-4678-ae40-13ed4b8a1dd0` | 1 | `FAILED_CLOSED` | `MODEL_ERROR` | 0 | `WITHIN` | 0 s |
+| `4947db60-6fb6-4436-9700-edf5f8f207cc` | 2 | `FAILED_CLOSED` | `MODEL_ERROR` | 0 | `WITHIN` | 0 s |
+| `fd5bc7e5-799a-43e1-b77e-87caaadf0eac` | 3 | `FAILED_CLOSED` | `SCHEMA_INVALID` | 0 | `WITHIN` | 1 s |
+| `5422aba9-8e14-4faf-99d1-3aba630a1688` | 4 | `STAGED` | - | 0 | `WITHIN` | 1 s |
+| `dd96c1d4-fef1-4922-8fbf-f9eb9bc1fb67` | 5 | `STAGED` | - | 1 | `WITHIN` | 3 s |
+
+Proposals: 1 ACCEPTED.
+
+| Model | Stage | Calls | Input tokens | Output tokens (with thinking) | Recorded cost | Slowest call |
+|---|---|---:|---:|---:|---:|---:|
+| gemini-2.5-flash | CHANGE_IMPACT | 1 | 0 | 0 | $0.000000 | 401 ms |
+| gemini-3.1-flash-lite | CHANGE_IMPACT | 4 | 946 | 199 | $0.000534 | 1178 ms |
+| gemini-3.1-flash-lite | RULE_PROPOSAL | 1 | 1282 | 325 | $0.000808 | 1095 ms |
+| gemini-3.1-flash-lite | VERIFIER | 1 | 534 | 30 | $0.000178 | 570 ms |
+| **Total** | | 7 | 2762 | 554 | $0.001520 | |
+
+- The four `gemini-3.1-flash-lite` change-impact calls are attempts 2 to 5:
+  - attempt 2: 0 / 0 (the regional 404);
+  - attempt 3: 199 / 51;
+  - attempt 4: 368 / 75;
+  - attempt 5: 379 / 73.
+- The recorded cost uses the configured rates: 250 / 1500 micros per 1k tokens for flash-lite, and 300 / 2500 for the
+  attempt 1 call, which had no tokens. It is not the bill.
+- **Billing report, Vertex AI, 2026-12-12 and 2026-12-13:** _pending; the report lags by up to a day. The human or
+  Claude adds it here._
+
+**Step 10, Apply 3, AI off** (human: "Approve step 10", then "Approve the Apply 3 apply", 2026-12-13).
+- Dev variables: `ai_proposals_enabled = false` and `ai_model_id = ""`. Also `ai_vertex_location = ""`, which was
+  added after the plan was written and now goes back to the region. The rates stay at 250 and 1500; they are not
+  used while AI is off.
+- Plan `rgw5-ai-off.tfplan`, targeted at the grant and the API: 0 to add, 1 to change, 1 to destroy.
+  - Destroyed: `roles/aiplatform.user` for `comply-api@`.
+  - Changed, `comply-api`:
+    - `COMPLY_AI_PROPOSALS_ENABLED` `true` → `false`;
+    - `COMPLY_AI_VERTEX_MODEL_ID` `gemini-3.1-flash-lite` → empty;
+    - `COMPLY_AI_VERTEX_LOCATION` `global` → `us-central1`;
+    - the known empty-`scaling` no-op.
+  - Same image.
+- Applied 14:41:55Z: `Apply complete! Resources: 0 added, 1 changed, 1 destroyed.`
+- Check after the apply:
+  - `comply-api-00011-s9m` serves 100 % of traffic, image `comply-api:26f40b9`;
+  - `/readyz` and `/livez` both 200;
+  - no member holds `roles/aiplatform.user` in `comply-dev-p5b`.
+
+**Step 11, readback** (human: "yes run step 11 readback", 2026-12-13).
+1. `web_check.py`: `checks=23 failed=- pass=True` (`p5b-results/web-check-20261213T144421Z.json`).
+2. As `operator-reviewer`, `POST /v1/admin/catalog-drafts/b935750f-…/ai-proposals` answered **`404
+   FEATURE_DISABLED`**. A one-off scratch script using `common.http` printed only the status and code. No model was
+   called.
+3. A new targeted plan with the same variables shows `Plan: 0 to add, 1 to change, 0 to destroy`, **not** `No
+   changes.` The only difference is the known empty-`scaling` block on `comply-api`
+   (`manual_instance_count`/`min_instance_count` `0 -> null`). Every plan since P5b has shown it, and applying it
+   changes nothing. So there is no AI or image drift. Finding for §15: the `scaling` drift keeps "No changes."
+   from being reachable; the module should declare the block, or ignore it, so the plan comes out clean.
+
+Steps 6 onwards: pending.
 
 ## 10. The AI run and the review (RGW-OPS-01)
 
