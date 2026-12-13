@@ -869,4 +869,4 @@ Every older carried item, as is, from `RGW-4-gate.md` section 12:
 
 ## 16. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-13 ("approve PROC-08 for RGW-5"), on 0950c34.
