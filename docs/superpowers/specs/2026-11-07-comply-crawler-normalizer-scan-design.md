@@ -1577,6 +1577,6 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 | RGW-UX-03 | RGW-3 | (session decision) | RGW | P | IMPLEMENTED |
 | RGW-UX-04 | RGW-4 | (session decision) | RGW | P | IMPLEMENTED |
 | RGW-UX-05 | RGW-4 | (session decision) | RGW | P | IMPLEMENTED |
-| RGW-TF-01 | RGW-5 | (session decision) | RGW | T | PLANNED |
-| RGW-OPS-01 | RGW-5 | (session decision) | RGW | P | PLANNED |
+| RGW-TF-01 | RGW-5 | (session decision) | RGW | T | IMPLEMENTED |
+| RGW-OPS-01 | RGW-5 | (session decision) | RGW | P | IMPLEMENTED |
 | DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | IMPLEMENTED |

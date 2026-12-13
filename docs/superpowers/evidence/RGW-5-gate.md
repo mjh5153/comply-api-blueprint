@@ -18,17 +18,28 @@
 | 5 | 48317b1 | Add offline-tested scripts for the RGW-5 web check, the one AI run and its cost table |
 | 6 | 8d6f814 | Document the dev AI settings and the RGW-5 dev steps in the runbooks |
 | 7 (fix) | 6c570fa | Name the comply-web policy test in lowerCamel so the traceability check accepts it |
-| 7 | (this commit) | Record the RGW-5 local checks and the security and accessibility passes |
+| 7 | 439d33a | Record the RGW-5 local checks and the security and accessibility passes |
+| 7 (review fix) | aec7499 | Record the secret-scan decision in the RGW-5 deviations |
+| Final review fix | 707e38f | Make the RGW-5 dev runbook steps runnable as written |
+| 8 (fix) | d26b7da | Reach Vertex AI's global endpoint when the AI location is global |
+| 8 (fix) | 139826f | Give each agent stage prompt the exact output schema (prompt v2) |
+| 8 (fix) | 26f40b9 | Treat a unit with no published body as NEW (change-impact v3) |
+| 8 | da33e04 | Record the RGW-5 dev deploy, the AI runs and the two-operator review |
+| 9 | (this commit) | Record the RGW-5 gate evidence |
 
 Every task had a per-task review:
 - Tasks 1, 2, 4, 5 and 6 had no Critical or Important findings on the first review; their Minor findings are deferred to the final review.
 - Task 3 had two Important findings, both caused by the plan. The human chose "Fix both (Recommended)" (section 13). The re-review of f581c3d found both addressed.
 - 6c570fa fixes a test name that the Task 7 build found (section 13).
 - Minor findings were deferred to the final review. The ledger holds them: `.superpowers/sdd/2026-12-07-rgw-5-hosting-and-dev-journey/progress.md`.
+- The final review (42a0f9d..aec7499) asked for documentation fixes only. 707e38f made them, and the controller re-reviewed it as clean.
+- The three Task 8 fixes were each approved by the human before any code changed, and each was written test first (section 9).
 
 ## 2. What is now verified locally
 
-RGW-TF-01 (`T`) and RGW-OPS-01 (`P`) are register rows in section A.24, still PLANNED until Task 9. Test titles are exact.
+RGW-TF-01 (`T`) and RGW-OPS-01 (`P`) are register rows in section A.24. Task 9 marks both IMPLEMENTED. Test titles are exact.
+
+Tests added by the Task 8 fixes (section 9): `GCP07_aRegionUsesItsRegionalHostAndGlobalUsesTheGlobalHost`, `AGT23_eachStagePromptCarriesTheExactSchemaTheGateEnforces`, `AGT12_aUnitWithNoPublishedBodyIsNewWhateverTheModelSays` and `AGT12_theChangeImpactPromptSaysAnUnpublishedUnitIsNew`. `RGWTF01_aiProposalsAndTheSampleDraftStayOffUnlessAnApprovedDevApplyTurnsThemOn` was extended for `ai_vertex_location`.
 
 | Requirement | Where | Proof |
 |---|---|---|
@@ -59,6 +70,13 @@ RGW-4 "Still open" items tagged RGW-5 (RGW-4-gate.md section 12):
 - reCAPTCHA hosts in the CSP: not closed. Task 8 checks sign-in on dev. If reCAPTCHA is needed, the step stops for a new decision (D13).
 - The journey does not verify a Firebase token: not closed locally. The operators' sign-in on dev in Task 8 proves the token path (D14).
 - The `web-journey` CI job's timeouts and first run: not closed. It stays open (D16) and is for a human.
+
+Closed on dev by Task 8 (section 9):
+- **Image registry:** `comply-api` and `comply-web` were pushed to the P5b registry and deployed by digest.
+- **The dev deploy:** Apply 1 created `comply-web` and set the API's `COMPLY_WEB_ORIGINS`. `web_check.py` passed both times: 23 checks covering the CSP, the security headers, `/config.json` and the CORS preflight that refuses a foreign origin.
+- **The dev AI run:** attempt 5 staged one proposal, which two operators reviewed and published through the UI (sections 10 and 12).
+- **Firebase token:** both operators signed in on dev through comply-web, and the API accepted their tokens (D14).
+- **reCAPTCHA:** not needed; sign-in showed no CSP violation.
 
 RGW-4 review items that D3 closes:
 
@@ -245,6 +263,20 @@ Other test-code changes, none of them an assertion:
 - Task 5: `ops/rgw5/test_rgw5.py` is new. The `ops/p5b` tests are unchanged.
 - 6c570fa: `RGWTF01_comply_webRunsAs…` was renamed to `RGWTF01_complyWebRunsAs…` (section 13). The method body is unchanged, so no assertion changed.
 - `web/e2e` and `web/e2e-journey`: unchanged.
+
+Changes from the three Task 8 fixes. Checked with `git diff 707e38f 26f40b9` on the Java test files. Each fix was approved by the human (section 13); none removes or loosens a check:
+- `AgentWorkflowTest`:
+  - the expected prompt versions change from `"change-impact.v1", "rule-proposal.v1", "verifier.v1", "rule-proposal.v1", "verifier.v1"` to `"change-impact.v3", "rule-proposal.v2", "verifier.v2", "rule-proposal.v2", "verifier.v2"`, still `containsExactly`;
+  - `verifier.promptVersion()` is expected as `"verifier.v2"` instead of `"verifier.v1"`.
+  - Why: the prompts moved to new versions (prompt v2, change-impact v3), and old versions stay renderable.
+- `AgentWorkflowTest.AGT12_onlySubstantiveAndNewUnitsAreProposed`: no assertion changed. Its draft now gives both units a published body, so the model's `EDITORIAL` and `UNCHANGED` answers still stand under the new rule that an unpublished unit is `NEW`.
+- `VertexModelGatewayTest`: the request fixture and one rendered prompt use `change-impact.v3` instead of `change-impact.v1`. These are inputs; no assertion changed.
+- `InfraPolicyTest.RGWTF01_aiProposalsAndTheSampleDraftStayOffUnlessAnApprovedDevApplyTurnsThemOn`:
+  - the API's `COMPLY_AI_VERTEX_LOCATION` is expected as `coalesce(var.ai_vertex_location, var.region)` instead of `var.region`;
+  - prod's `doesNotContain` list gains `ai_vertex_location`, which is stricter;
+  - three new assertions pin the variable's empty default in the stack and in dev, and dev's pass-through.
+- `PromptTemplatesTest`: `@Implements` gains `AGT-12`, for the new test.
+- New tests, nothing changed in them: `StagePromptSchemaTest` (new file), `GCP07_aRegionUsesItsRegionalHostAndGlobalUsesTheGlobalHost`, `AGT12_aUnitWithNoPublishedBodyIsNewWhateverTheModelSays` and `AGT12_theChangeImpactPromptSaysAnUnpublishedUnitIsNew`.
 
 ## 6. Security pass
 
@@ -643,36 +675,198 @@ Proposals: 1 ACCEPTED.
    changes nothing. So there is no AI or image drift. Finding for §15: the `scaling` drift keeps "No changes."
    from being reachable; the module should declare the block, or ignore it, so the plan comes out clean.
 
-Steps 6 onwards: pending.
+**Step 12** (human: "Approve step 12 commit", 2026-12-13): this section was committed as da33e04.
+
+Summary of the dev deploy:
+- Commits deployed:
+  - `707e38f`: Apply 1;
+  - `d26b7da`: Apply 2c;
+  - `139826f`: Apply 2d;
+  - `26f40b9`: Apply 2e, and still running after Apply 3.
+- Image digests: the table in Step 1 and the four API digests above. comply-web stays `sha256:50bd8314…3af8e7`.
+- Plans and applies, all targeted:
+
+  | Apply | Add / change / destroy | What changed |
+  |---|---|---|
+  | 1 | 4 / 2 / 0 | the `web` account, its grant, the AI API and `comply-web`; the API and the bootstrap job updated |
+  | 2 (AI on) | 1 / 1 / 0 | the grant; the API's flag and model |
+  | 2b to 2e | 0 / 1 / 0 each | the API only: the model, then the location and rates, then two images |
+  | 3 (AI off) | 0 / 1 / 1 | the grant destroyed; the API's flag, model and location |
+
+- `web_uri`: `https://comply-web-650691875189.us-central1.run.app`.
+- `web_check.py`: `checks=23 failed=- pass=True` on 2026-12-12 (Step 5) and on 2026-12-13 (Step 11).
+- V13: `Successfully applied 1 migration … now at version v13` (Step 3).
 
 ## 10. The AI run and the review (RGW-OPS-01)
 
-Pending: Task 8 / Task 9.
+The details and every readback are in section 9, Steps 4 and 7 to 8.
+
+- **Sample draft:** `sample|b935750f-411d-49b4-9f25-dc6e3ccc43cf|DRAFT_PARSED|1|1`. The locator is `ecfr:45/164/C/164.308(a)(1)(ii)(A)`, risk analysis.
+- **`ai_run.py`:** the plan allowed one run. Five were made, each separately approved (section 13). The passing one, attempt 5, gave:
+  `status=200 state=STAGED proposals=1 elapsed=2.7s pass=True`
+  That was run `dd96c1d4-fef1-4922-8fbf-f9eb9bc1fb67`. Attempts 1 to 4 changed no draft state.
+- **Decisions:** one proposal, `9bd38f94-a712-425a-8049-a708297a01dd`. It was **accepted** by `operator-reviewer` (`CATALOG_REVIEWER`) at 14:22:36Z, with no reason recorded; the UI asks for none on accept. None was rejected.
+- **Draft state after each stage, read back as `operator-reviewer`:**
+
+  | After | State | Version | By |
+  |---|---|---:|---|
+  | the run | `DRAFT_AI_PROPOSED` | 1 | `ai_run.py` as `operator-reviewer` |
+  | validate (14:19:13Z, before the accept) | FAILED, `PROPOSAL_UNDECIDED` | 1 | `operator-reviewer` |
+  | accept (14:22:36Z) | `DRAFT_AI_PROPOSED`, accepted 1 | 1 | `operator-reviewer` |
+  | validate (14:25:24Z) | SUCCEEDED, no findings | - | `operator-reviewer` |
+  | approve (14:25:47Z) | `HUMAN_APPROVED` | 3 | `operator-reviewer` |
+  | publish (14:28:18Z) | `PUBLISHED` | 4 | `operator-publisher` (`CATALOG_PUBLISHER`) |
+
+- **What the human saw and said:**
+  - After sign-in, each operator saw the drafts page. `operator-publisher` saw the sample draft as Parsed, alongside four Published P5b drafts. There were no CSP errors.
+  - "Approved draft" was reported before any approval was recorded. The readback showed one failed validation and no approval. The human then reported "Validated and approved the draft again", and the readback confirmed both.
+  - The human reported "Published the draft as operator-publisher", and the readback confirmed it.
+- **Token path (D14):** each operator signed in through comply-web, and the API accepted the token. `/v1/me` returned the expected roles, and every command recorded the operator's role.
 
 ## 11. Cost
 
-Pending: Task 8 / Task 9.
+- **`cost_table.py` table:** section 9, Step 9. 5 runs, 7 model calls, 2762 input and 554 output tokens (with thinking), recorded cost **$0.001520**.
+- **Billing report, Vertex AI:** not yet available on 2026-12-13. The report lags by up to a day; the figure for 2026-12-12 and 2026-12-13 is to be added.
+- **comply-web's cost assumptions (spec §7):**
+  - scales to zero;
+  - 128 MiB;
+  - 1 CPU, only during requests;
+  - at most 2 instances;
+  - no database connections;
+  - a few operator sessions a day.
+
+  It serves only static files and `/config.json`. Its own billed cost was not measured.
+- The recorded cost comes from the configured rates (250 and 1500 micros per 1k tokens for `gemini-3.1-flash-lite`'s global SKUs), not from the bill.
 
 ## 12. Read back
 
-Pending: Task 8 / Task 9.
+From section 9, Step 11, after Apply 3:
+1. `web_check.py`: `checks=23 failed=- pass=True`.
+2. `POST …/ai-proposals` on the sample draft as `operator-reviewer`: `404 FEATURE_DISABLED`.
+3. A new targeted plan with the same variables: `0 to add, 1 to change, 0 to destroy`. The one change is the known empty-`scaling` no-op on `comply-api`, so it is not literally `No changes.` (section 15).
+
+Also checked after Apply 3: no member holds `roles/aiplatform.user`, and the API's `/readyz` and `/livez` both return 200.
 
 ## 13. Plan deviations (human decisions)
 
-Pending: Task 8 / Task 9. Recorded in Task 7:
+Recorded in Task 7:
 
 1. **Task 3 review, two Important findings.** Both were mandated by the plan. Human answer: "Fix both (Recommended)". f581c3d adds whole-number, non-negative validations on the two AI cost-rate variables, and descriptions on every new Terraform variable. As a result, `sensitive = true` on `firebase_api_key` in `env/dev` and `env/prod` sits after a blank line, so `terraform fmt` stays clean. Four `.tf` files therefore differ from the plan's code.
 2. **Task 7, the test name.** The plan's name `RGWTF01_comply_webRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` failed traceability rule 4: the description after the ID must be lowerCamel, with no underscore. Human answer: "Rename it (Recommended)". 6c570fa renames it to `RGWTF01_complyWebRunsAsItsOwnAccountWithoutSecretsScalesToZeroAndIsTheApisOnlyCorsOrigin` in `InfraPolicyTest` and in the plan (lines 1275 and 2934). No assertion changed (section 5).
 3. **Task 7, the secret scan.** The committed-tree gitleaks scan found 3 `property-password-literal` matches (section 6), none on a line RGW-5 changed. Human answer: "Record as false positives (Recommended)". They are recorded in section 6 by path:line, SHA-256 prefix and length, with the reason each is not a credential. No allowlist or ignore entry was added.
 
+Recorded in Task 8 (section 9 has the details):
+
+4. **Step 1, "Approve RGW-5 task 8".** This was read as covering Step 1 only, because the plan gives each step its own approval. Every later step waited for its own words.
+5. **Step 2, the lost scratchpad.** The dev variables file and the P5b config were rebuilt from the live project. Human: "Approve step 2 and you can rebuild the p5b-config.json and dev.tfvars".
+6. **Targeted plans.** The untargeted plan also showed the drift P5b knew about (7 / 7 / 2), so each plan used `-target` for the expected resources, as P5b did. Each targeted plan was shown to the human before its apply.
+7. **Health check.** The plan named `/v1/health`, which needs a token. `/readyz` and `/livez` were used instead.
+8. **Step 4, the locator.** The human's first choice, `…164.308(a)(1)(ii)`, held 5 units, and the count guard refused it with nothing written. The human then chose `…164.308(a)(1)(ii)(A)`.
+9. **Step 5, sign-in settings.** Human: "You can make the console changes". Claude made the two D13 changes through the APIs.
+10. **Step 5, operator passwords.** They were not recoverable. The human chose to have a script generate and set new ones without displaying them (option A).
+11. **The model and rates (D11).**
+    - The human first chose "defaults", `gemini-2.5-flash` at 300 / 2500.
+    - After its 404, the human chose `gemini-3.1-flash-lite`. Its rates come from the Cloud Billing catalog: 275 / 1650 regional, then 250 / 1500 global.
+12. **Five AI runs instead of one.**
+    - The plan allows one run and no retry without a new approval. Attempts 1 to 5 were each approved separately; attempt 4: "Yes"; attempt 5: "Yes run attempt 5".
+    - No failed attempt was retried automatically.
+    - Attempts 1 to 4 left the draft at `DRAFT_PARSED`, version 0.
+13. **API code changed in Task 8.** D1 said the API's Java code would not change. Three fixes, each approved by the human and each written test first:
+    - the global endpoint, with the new Terraform variable `ai_vertex_location` (d26b7da);
+    - each stage prompt carries its schema, prompt v2 ("option A", 139826f);
+    - a unit with no published body is `NEW`, change-impact v3 ("Yes", 26f40b9).
+
+    Each fix was followed by an image rebuild and a targeted apply (2c, 2d, 2e). The OpenAPI contract and the migrations did not change.
+14. **Step 10, `ai_vertex_location`.** Apply 3 also clears `ai_vertex_location`, which the plan does not name because it was added in Task 8. Human: "Approve step 10", then "Approve the Apply 3 apply".
+15. **Step 11, the plan is not `No changes.`** The only difference is the known empty-`scaling` no-op (section 12). This is recorded as a finding, and nothing was applied for it.
+16. **Step 12, the commit subject.** It became "Record the RGW-5 dev deploy, the AI runs and the two-operator review", because more than one run was made. Human: "Approve step 12 commit".
+
 ## 14. Gate build
 
-Pending: Task 8 / Task 9.
+- **Command:** `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=RGW-5 -Dcomply.gate=true`
+- **Commit:** da33e04. The working tree also held this evidence file and the two row edits (A.24 and `platform/README.md`); this commit adds only those three files. No other Maven build was running.
+- **Result:** BUILD SUCCESS, all 8 modules.
+  - The traceability check ran with `-Dcomply.gate=true`, so every row due at RGW-5 is IMPLEMENTED and verified, RGW-TF-01 and RGW-OPS-01 included.
+  - `TraceabilityIT`: Tests run: 1, Failures: 0, Errors: 0.
+- **Finish time:** 2026-12-13T10:00:55-05:00 (started 09:46:44).
+- **Total time:** 14:05 min.
+- **Tests:** 874 run, 0 failures, 0 errors, 0 skipped.
+  - Counted by summing the `<testsuite>` attributes in all 226 `platform/*/target/{surefire,failsafe}-reports/TEST-*.xml` files.
+  - Unit (surefire): 544. Integration (failsafe): 330.
+  - That is Task 7's 870 plus the four Task 8 tests (section 2): `GCP07_…`, `AGT23_…` and the two `AGT12_…`.
+
+  | Module | Unit | Integration |
+  |---|---|---|
+  | comply-core | 254 | - |
+  | comply-adapters | 147 | 155 |
+  | comply-observability | 10 | - |
+  | comply-api | 28 | 129 |
+  | comply-ingestion | 5 | 25 |
+  | comply-scan-worker | 10 | 20 |
+  | comply-traceability-check | 90 | 1 |
 
 ## 15. Still open
 
-Pending: Task 8 / Task 9.
+From the plan's list:
+- Image signing: images are deployed by digest and not signed (D1).
+- Prod deployment (spec §10): prod was validated only, never planned or applied.
+- The `web-journey` CI job: missing `timeout-minutes`, curl `--max-time` and early exit (D16), and its first run, which happens when the branch is pushed.
+- The sample draft is dev's current HIPAA ruleset (D9): one accepted rule for `ecfr:45/164/C/164.308(a)(1)(ii)(A)`, until a full HIPAA draft is published. From the final review:
+  - the `rgw5-sample` run stays a HIPAA catalog member even after a later full publish, so dev evidence could quote a stale sample body if eCFR amends that unit;
+  - the runbook's step 3 gives no way to find a locator with 1 to 4 units.
+- reCAPTCHA: the question never arose. Both operators signed in through comply-web with no CSP violation, so the CSP was not changed (D13).
+- The Vertex AI billing figure for 2026-12-12 and 2026-12-13 (section 11).
+
+New findings from the dev deploy (section 9):
+- **Gateway status:** `VertexModelGateway` maps any non-2xx reply to `MODEL_ERROR` without logging the HTTP status. The 404s were found only through Vertex AI metrics.
+- **Model location:** this project can call only Gemini 3.x, and only through the `global` endpoint. When AI is turned on again, the API needs `ai_vertex_location = "global"`. The stack's default rates (300 / 2500) are for the retired `gemini-2.5-flash`.
+- **Explanation prompt:** `explanation.v1` (the scan worker) still names its schema without giving its shape. That is the same gap prompt v2 closed for the agent stages, and no live call has shown it yet.
+- **Empty runs:** a run that ends `STAGED` with zero proposals reads as success.
+- **Review UI:**
+  - the human believed the draft was approved after a validation had failed and before any approval was recorded;
+  - an accept stores no reason.
+- **Scaling drift:** the empty `scaling` block on `comply-api` keeps every plan from showing `No changes.`. The module should declare the block or ignore it.
+- **P5b drift:** the untargeted dev plan still shows the drift P5b recorded:
+  - the scheduler's `retry_config`;
+  - the dashboard JSON;
+  - the scan worker's `scaling`;
+  - two Pub/Sub service-agent members;
+  - the outbox age alert.
+- **gitleaks:** not installed on the host. The Step 12 commit was checked with a pattern scan only.
+
+RGW-4 items that D3 leaves open, carried as is:
+- A publisher-only operator on `HUMAN_APPROVED` gets no note about reject (RGW-4 D2).
+- Journey server diagnostics: the seeder `HttpClient` has no timeout, seed 500s are not logged, and `answer()` is called twice on a failed write.
+- Journey `command()` setup results are not checked.
+- The preflight RED proof covers only the allow-origin branch.
+- The PostgreSQL port exposure and the test-jar placement of `ReviewJourneyServer`.
+- The review-journey flake; its cause is unknown.
+
+Deferred minors from the RGW-5 task reviews:
+- the `.updated` notice class has no styles;
+- no test checks that focus is kept when the reload notice appears;
+- no test checks the drafts list's `scope` headers;
+- the rest are listed in the ledger.
+
+Every older carried item, as is, from `RGW-4-gate.md` section 12:
+- the dot-segment IDs `.` and `..`;
+- Accept is allowed when the unit's body is not stored;
+- the nginx hashed-asset pattern;
+- the lazy-chunk header test that scrapes `main-*.js`;
+- the `review.spec.ts` race on `fakes.commands`;
+- deferred minors from the RGW-3 task reviews;
+- the items carried from RGW-2:
+  - `/v1/me` is not in the OpenAPI contract;
+  - the `ui-error.spec` fallbacks;
+  - `ORIGIN_PATTERN`;
+  - AuthService and guard unit tests;
+  - no catch-all route for unknown hosts;
+  - `05-comply-config.sh` is untested;
+  - the RGWWEB01 CI substring checks;
+  - the `web` CI job's first real run;
+  - the base image's `50x.html`;
+  - the accepted `npm audit` findings.
 
 ## 16. PROC-08
 
-Pending: Task 8 / Task 9.
+Pending human approval.
