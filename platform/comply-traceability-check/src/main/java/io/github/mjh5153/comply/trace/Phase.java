@@ -11,10 +11,10 @@ public final class Phase {
      * Delivery order; P1+ ranks as P1, Phase 2 is split into P2a then P2b (DEC-P2-SPLIT), Phase 3 into P3a then P3b
      * (DEC-P3-SPLIT), Phase 4 into P4a then P4b (DEC-P4-SPLIT).
      * P5 is split into P5a (local evidence) and P5b (deployed stack) by DEC-P5-SPLIT.
-     * RGW-1..RGW-5 (DEC-RGW-ORDER) rank after P5a and before P5b.
+     * RGW-1..RGW-6 (DEC-RGW-ORDER) rank after P5a and before P5b.
      */
     private static final List<String> ORDER = List.of("P0", "P1", "P2a", "P2b", "P3a", "P3b", "P4a", "P4b", "P5a",
-            "RGW-1", "RGW-2", "RGW-3", "RGW-4", "RGW-5", "P5b");
+            "RGW-1", "RGW-2", "RGW-3", "RGW-4", "RGW-5", "RGW-6", "P5b");
 
     private Phase() {
     }

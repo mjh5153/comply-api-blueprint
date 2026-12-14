@@ -38,6 +38,7 @@ that phase). `ReadmeTruthLabelsTest` checks every label against those rows in ea
 | Rule Governance Workbench review: drafts list, AI proposal queue, workbench with accept and reject | Implemented | phase:RGW-3 | RGW-3-gate.md |
 | Rule Governance Workbench publication: draft validate, approve, reject and publish, confirmation, accessibility scan, real-API journey | Implemented | phase:RGW-4 | RGW-4-gate.md |
 | Rule Governance Workbench deployment: comply-web on Cloud Run, one web origin, dev AI run reviewed and published by two operators | Implemented | phase:RGW-5 | RGW-5-gate.md |
+| Rule Governance Workbench live-run lessons: gateway status log, explanation prompt v2, empty-run outcome, accept reasons, next step, no AI defaults | Planned | phase:RGW-6 | - |
 | General-purpose or caller-directed web crawling | Excluded | NG-01, NG-02 | - |
 | Crawling during a company scan; inferring facts from authority documents or the analyst | Excluded | NG-03, NG-10, NG-11 | - |
 | License-sensitive corpora (ISO, CIS, CSA) | Excluded | NG-04 | - |

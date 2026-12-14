@@ -1557,7 +1557,8 @@ originate in this session, not the source document, so their "source quote" is
 
 ### A.24 Rule Governance Workbench (RGW)
 
-Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-design.md` §3.
+Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-design.md` §3. Rows with spec § `RGW-6` are from
+`docs/superpowers/specs/2026-12-14-rgw-6-live-run-lessons-design.md` §3.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
@@ -1579,4 +1580,13 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 | RGW-UX-05 | RGW-4 | (session decision) | RGW | P | IMPLEMENTED |
 | RGW-TF-01 | RGW-5 | (session decision) | RGW | T | IMPLEMENTED |
 | RGW-OPS-01 | RGW-5 | (session decision) | RGW | P | IMPLEMENTED |
+| RGW-OPS-02 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-API-09 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-API-10 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-API-11 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-API-12 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-UX-06 | RGW-6 | (session decision) | RGW-6 | P | PLANNED |
+| RGW-UX-07 | RGW-6 | (session decision) | RGW-6 | P | PLANNED |
+| RGW-TF-02 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
+| RGW-TF-03 | RGW-6 | (session decision) | RGW-6 | T | PLANNED |
 | DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | IMPLEMENTED |

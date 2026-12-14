@@ -48,7 +48,7 @@ public final class SpecRegister {
 
     private static boolean isAttemptedRow(String line) {
         Matcher m = ROW_LIKE.matcher(line);
-        return m.matches() && m.group(2).strip().matches("P[0-5]\\+?|RGW-[1-5]")
+        return m.matches() && m.group(2).strip().matches("P[0-5]\\+?|RGW-[1-6]")
                 && line.chars().filter(c -> c == '|').count() >= 7;
     }
 
