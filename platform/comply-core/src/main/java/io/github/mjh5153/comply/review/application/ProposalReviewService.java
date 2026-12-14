@@ -2,6 +2,8 @@ package io.github.mjh5153.comply.review.application;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.review.application.port.ProposalDecisionRepository;
+import io.github.mjh5153.comply.review.domain.AcceptReason;
+import io.github.mjh5153.comply.review.domain.DecisionReason;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.ProposalRecord;
 import io.github.mjh5153.comply.review.domain.ProposalStatus;
@@ -18,7 +20,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** A reviewer accepts or rejects one staged rule proposal. A decision is a review decision (DATA-17, ARCH-18). */
-@Implements({"DATA-17", "ARCH-18", "AC-05"})
+@Implements({"DATA-17", "ARCH-18", "AC-05", "RGW-API-11"})
 public final class ProposalReviewService {
     private final ProposalDecisionRepository proposals;
     private final Clock clock;
@@ -28,8 +30,9 @@ public final class ProposalReviewService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    public ProposalDecisionResult accept(UUID draftId, UUID proposalId, ReviewActor actor) {
-        return decide(draftId, proposalId, actor, ReviewAction.ACCEPT_PROPOSAL, ProposalStatus.ACCEPTED, null);
+    public ProposalDecisionResult accept(UUID draftId, UUID proposalId, ReviewActor actor, AcceptReason reason) {
+        Objects.requireNonNull(reason, "reason");
+        return decide(draftId, proposalId, actor, ReviewAction.ACCEPT_PROPOSAL, ProposalStatus.ACCEPTED, reason);
     }
 
     public ProposalDecisionResult reject(UUID draftId, UUID proposalId, ReviewActor actor, RejectReason reason) {
@@ -39,7 +42,7 @@ public final class ProposalReviewService {
 
     /** Role, then existence, then the draft's state, then the proposal's transition, then the race. */
     private ProposalDecisionResult decide(UUID draftId, UUID proposalId, ReviewActor actor, ReviewAction action,
-            ProposalStatus to, RejectReason reason) {
+            ProposalStatus to, DecisionReason reason) {
         actor.require(action);
         ProposalRecord p = proposals.find(draftId, proposalId)
                 .orElseThrow(() -> new ReviewException(ReviewErrorCode.PROPOSAL_NOT_FOUND));

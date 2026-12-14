@@ -123,7 +123,7 @@ class AgentTablesIT {
     @Tag("AC-05")
     void ARCH18_AC05_aProposalIsDecidedWhenItsMatchingReviewDecisionIsInTheSameTransaction() {
         AgentSeeds.Staged accepted = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
-        decideAs("api_rw", accepted, "ACCEPTED", "ACCEPT_PROPOSAL", null);
+        decideAs("api_rw", accepted, "ACCEPTED", "ACCEPT_PROPOSAL", "ENTAILED_AS_CITED");
         AgentSeeds.Staged rejected = AgentSeeds.stagedProposal(DB, "VERIFIER_FAILED");
         decideAs("api_rw", rejected, "REJECTED", "REJECT_PROPOSAL", "NOT_ENTAILED");
         assertThat(admin().sql("SELECT status FROM comply.rule_proposal WHERE proposal_id = :id")
@@ -140,7 +140,7 @@ class AgentTablesIT {
         DataSource dataSource = DB.loginAs("api_rw").dataSource();
         new TransactionTemplate(new DataSourceTransactionManager(dataSource)).executeWithoutResult(tx -> {
             JdbcClient jdbc = JdbcClient.create(dataSource);
-            insertDecision(jdbc, staged, "ACCEPT_PROPOSAL", null);
+            insertDecision(jdbc, staged, "ACCEPT_PROPOSAL", "ENTAILED_AS_CITED");
             jdbc.sql("UPDATE comply.rule_proposal SET status = 'ACCEPTED', version = version + 1 WHERE proposal_id = :p")
                     .param("p", staged.proposalId()).update();
         });

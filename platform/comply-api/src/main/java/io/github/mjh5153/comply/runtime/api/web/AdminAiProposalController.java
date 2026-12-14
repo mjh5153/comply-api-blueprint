@@ -24,6 +24,7 @@ import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewException;
+import io.github.mjh5153.comply.runtime.api.dto.AcceptRequest;
 import io.github.mjh5153.comply.runtime.api.dto.DecisionResponse;
 import io.github.mjh5153.comply.runtime.api.dto.ProposalDecisionResponse;
 import io.github.mjh5153.comply.runtime.api.dto.ProposalDetailResponse;
@@ -55,7 +56,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** AI rule proposals for one draft. Off unless COMPLY_AI_PROPOSALS_ENABLED (NG-05). */
 @RestController
 @RequestMapping("/v1/admin/catalog-drafts/{draftId}/ai-proposals")
-@Implements({"FR-06", "NG-05", "OBS-27", "DATA-17", "RGW-API-03", "RGW-API-04", "RGW-API-05", "RGW-API-07"})
+@Implements({"FR-06", "NG-05", "OBS-27", "DATA-17", "RGW-API-03", "RGW-API-04", "RGW-API-05", "RGW-API-07", "RGW-API-11"})
 public class AdminAiProposalController {
     private static final Logger LOG = LoggerFactory.getLogger(AdminAiProposalController.class);
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -141,10 +142,13 @@ public class AdminAiProposalController {
     public ProposalDecisionResponse accept(@PathVariable String draftId, @PathVariable String proposalId,
             @RequestBody(required = false) String body) {
         ReviewActor actor = actor();
-        AdminCatalogDraftController.requireNoBody(body);
+        AcceptRequest request = reasonBody(body, AcceptRequest.class);
+        if (request.reason() == null) {
+            throw new AdminCatalogDraftController.InvalidRequest();
+        }
         UUID draft = AdminCatalogDraftController.id(draftId);
         UUID proposal = AdminCatalogDraftController.id(proposalId);
-        return decided(draft, reviews.accept(draft, proposal, actor));
+        return decided(draft, reviews.accept(draft, proposal, actor, request.reason()));
     }
 
     @PostMapping("/{proposalId}/reject")
@@ -153,20 +157,26 @@ public class AdminAiProposalController {
         // The body is read as text and parsed after the flag check, so a disabled feature answers 404 FEATURE_DISABLED
         // whatever the body is (NG-05); a typed @RequestBody would be resolved, and refused, before actor() runs.
         ReviewActor actor = actor();
-        RejectRequest request = rejectRequest(body);
+        RejectRequest request = reasonBody(body, RejectRequest.class);
+        if (request.reason() == null) {
+            throw new AdminCatalogDraftController.InvalidRequest();
+        }
         UUID draft = AdminCatalogDraftController.id(draftId);
         UUID proposal = AdminCatalogDraftController.id(proposalId);
         return decided(draft, reviews.reject(draft, proposal, actor, request.reason()));
     }
 
-    /** A missing, malformed or unknown-property body, or a missing or unknown reason, is the fixed INVALID_REQUEST. */
-    private static RejectRequest rejectRequest(String body) {
+    /**
+     * A missing, malformed or unknown-property body, or an unknown reason, is the fixed INVALID_REQUEST; the caller
+     * refuses a missing reason the same way. Accept and reject bodies are parsed alike (RGW-API-11).
+     */
+    private static <T> T reasonBody(String body, Class<T> type) {
         if (body == null || body.isBlank()) {
             throw new AdminCatalogDraftController.InvalidRequest();
         }
         try {
-            RejectRequest request = JSON.readValue(body, RejectRequest.class);
-            if (request == null || request.reason() == null) {
+            T request = JSON.readValue(body, type);
+            if (request == null) {
                 throw new AdminCatalogDraftController.InvalidRequest();
             }
             return request;

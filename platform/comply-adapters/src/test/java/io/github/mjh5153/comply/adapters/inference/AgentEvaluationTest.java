@@ -23,6 +23,7 @@ import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.inference.domain.RunBudget;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import io.github.mjh5153.comply.inference.domain.StagedProposal;
+import io.github.mjh5153.comply.review.domain.AcceptReason;
 import io.github.mjh5153.comply.review.application.ProposalReviewService;
 import io.github.mjh5153.comply.review.application.ReviewActor;
 import io.github.mjh5153.comply.review.application.port.ProposalDecisionRepository;
@@ -229,7 +230,7 @@ class AgentEvaluationTest {
         UUID a = repo.add(ProposalStatus.AI_PROPOSED);
         UUID b = repo.add(ProposalStatus.AI_PROPOSED);
         UUID f = repo.add(ProposalStatus.VERIFIER_FAILED);
-        service.accept(AgentFakes.DRAFT, a, reviewer);
+        service.accept(AgentFakes.DRAFT, a, reviewer, AcceptReason.ENTAILED_AS_CITED);
         service.reject(AgentFakes.DRAFT, b, reviewer, RejectReason.NOT_ENTAILED);
         service.reject(AgentFakes.DRAFT, f, reviewer, RejectReason.LOGIC_ERROR);
         long accepted = repo.decisions.stream().filter(d -> d.action() == ReviewAction.ACCEPT_PROPOSAL).count();
@@ -422,7 +423,7 @@ class AgentEvaluationTest {
         ProposalReviewService service = new ProposalReviewService(repo, clock);
         UUID failed = repo.add(ProposalStatus.VERIFIER_FAILED);
         ReviewActor reviewer = new ReviewActor("reviewer-1", Set.of(ReviewRole.CATALOG_REVIEWER));
-        assertThatThrownBy(() -> service.accept(AgentFakes.DRAFT, failed, reviewer))
+        assertThatThrownBy(() -> service.accept(AgentFakes.DRAFT, failed, reviewer, AcceptReason.ENTAILED_AS_CITED))
                 .isInstanceOf(ReviewException.class).extracting("code").isEqualTo(ReviewErrorCode.ILLEGAL_TRANSITION);
         REPORT.put("EVAL-13 corrections per unit (scripted)", corrections + " (limit 1)");
         REPORT.put("EVAL-13 escalation rate (VERIFIER_FAILED)", pct(escalated, proposals.staged.size()));

@@ -101,7 +101,7 @@ public final class AgentSeeds {
 
     /** Accepts an AI_PROPOSED proposal: the guarded status update and the ACCEPT_PROPOSAL decision in one transaction. */
     public static void acceptProposal(PostgresTestDatabase db, Staged staged) {
-        decide(db, staged, "ACCEPTED", "ACCEPT_PROPOSAL", null);
+        decide(db, staged, "ACCEPTED", "ACCEPT_PROPOSAL", "ENTAILED_AS_CITED");
     }
 
     /** Rejects a proposal: the guarded status update and the REJECT_PROPOSAL decision in one transaction. */

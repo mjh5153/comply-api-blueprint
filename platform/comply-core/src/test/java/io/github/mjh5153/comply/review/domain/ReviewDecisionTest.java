@@ -52,25 +52,36 @@ class ReviewDecisionTest {
     void DATA17_aProposalDecisionNamesItsProposalAndOnlyARejectCarriesAReason() {
         UUID proposal = UUID.randomUUID();
         ReviewDecision accept = new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.ACCEPT_PROPOSAL,
-                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, null, List.of(), proposal);
+                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, AcceptReason.ENTAILED_AS_CITED,
+                List.of(), proposal);
         assertThat(accept.proposalId()).isEqualTo(proposal);
         assertThat(new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.REJECT_PROPOSAL, ReviewOutcome.SUCCEEDED,
                 "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, RejectReason.NOT_ENTAILED, List.of(), proposal)
                 .reason()).isEqualTo(RejectReason.NOT_ENTAILED);
         // a proposal action needs a proposal; a draft action must not name one
         assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.ACCEPT_PROPOSAL,
-                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, null, List.of(), null))
+                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, AcceptReason.ENTAILED_AS_CITED,
+                List.of(), null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.VALIDATE,
                 ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, null, List.of(), proposal))
                 .isInstanceOf(IllegalArgumentException.class);
-        // REJECT_PROPOSAL needs a reason; ACCEPT_PROPOSAL must not carry one
+        // REJECT_PROPOSAL needs a reject reason; ACCEPT_PROPOSAL needs an accept reason (RGW-API-11)
         assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.REJECT_PROPOSAL,
                 ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, null, List.of(), proposal))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.ACCEPT_PROPOSAL,
                 ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, RejectReason.OTHER, List.of(),
                 proposal)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.ACCEPT_PROPOSAL,
+                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, null, List.of(), proposal))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.REJECT_PROPOSAL,
+                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, AcceptReason.MINOR_WORDING_ONLY,
+                List.of(), proposal)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ReviewDecision(UUID.randomUUID(), DRAFT, ReviewAction.APPROVE,
+                ReviewOutcome.SUCCEEDED, "reviewer-1", ReviewRole.CATALOG_REVIEWER, AT, AcceptReason.ENTAILED_AS_CITED,
+                List.of(), null)).isInstanceOf(IllegalArgumentException.class);
         assertThat(ReviewAction.ACCEPT_PROPOSAL.requiredRole()).isEqualTo(ReviewRole.CATALOG_REVIEWER);
         assertThat(ReviewAction.REJECT_PROPOSAL.requiredRole()).isEqualTo(ReviewRole.CATALOG_REVIEWER);
     }

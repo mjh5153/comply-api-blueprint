@@ -8,6 +8,8 @@ import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.ProposalRecord;
 import io.github.mjh5153.comply.review.domain.ProposalStatus;
+import io.github.mjh5153.comply.review.domain.AcceptReason;
+import io.github.mjh5153.comply.review.domain.DecisionReason;
 import io.github.mjh5153.comply.review.domain.RejectReason;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
@@ -26,7 +28,7 @@ class JdbcProposalDecisionRepositoryIT {
     final JdbcProposalDecisionRepository repository =
             new JdbcProposalDecisionRepository(DB.loginAs("api_rw").dataSource());
 
-    static ReviewDecision decision(UUID draftId, UUID proposalId, ReviewAction action, RejectReason reason) {
+    static ReviewDecision decision(UUID draftId, UUID proposalId, ReviewAction action, DecisionReason reason) {
         return new ReviewDecision(UUID.randomUUID(), draftId, action, ReviewOutcome.SUCCEEDED, "reviewer-1",
                 ReviewRole.CATALOG_REVIEWER, RecordedInstant.now(Clock.systemUTC()), reason, List.of(), proposalId);
     }
@@ -41,7 +43,8 @@ class JdbcProposalDecisionRepositoryIT {
         assertThat(found.draftState()).isEqualTo(DraftState.DRAFT_AI_PROPOSED);
         assertThat(repository.find(UUID.randomUUID(), staged.proposalId())).isEmpty();
 
-        assertThat(repository.decide(decision(staged.draftId(), staged.proposalId(), ReviewAction.ACCEPT_PROPOSAL, null),
+        assertThat(repository.decide(decision(staged.draftId(), staged.proposalId(), ReviewAction.ACCEPT_PROPOSAL,
+                AcceptReason.ENTAILED_AS_CITED),
                 found.version(), ProposalStatus.AI_PROPOSED, ProposalStatus.ACCEPTED)).isTrue();
         // the same expected version a second time loses the race and stores no second decision
         assertThat(repository.decide(decision(staged.draftId(), staged.proposalId(), ReviewAction.REJECT_PROPOSAL,

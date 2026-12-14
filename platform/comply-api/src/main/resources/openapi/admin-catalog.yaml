@@ -107,6 +107,9 @@ paths:
     post:
       operationId: acceptAiProposal
       parameters: [{$ref: '#/components/parameters/draftId'}, {$ref: '#/components/parameters/proposalId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AcceptRequest'}}}
       responses: &decisionResponses
         "200": {description: Decision recorded, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalDecisionResponse'}}}}
         "400": {$ref: '#/components/responses/Problem'}
@@ -154,6 +157,14 @@ components:
       properties:
         reason: {enum: [SOURCE_DEFECT, PARSER_DEFECT, SUPERSEDED_BY_NEWER_DRAFT, OUT_OF_SCOPE, OTHER, NOT_ENTAILED,
                 CITATION_WRONG, LOGIC_ERROR]}
+    AcceptRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          description: ENTAILED_AS_CITED, the cited text supports the rule as written; VERIFIED_AGAINST_SOURCE, checked against the source beyond the cited units; MINOR_WORDING_ONLY, any wording issue does not change applicability.
+          enum: [ENTAILED_AS_CITED, VERIFIED_AGAINST_SOURCE, MINOR_WORDING_ONLY]
     ReviewResponse:
       type: object
       additionalProperties: false
@@ -283,7 +294,9 @@ components:
         outcome: {enum: [SUCCEEDED, FAILED]}
         role: {type: [string, "null"]}
         subjectRef: {type: string}
-        reason: {type: [string, "null"]}
+        reason:
+          description: A reject reason on REJECT and REJECT_PROPOSAL, an accept reason on ACCEPT_PROPOSAL, else null. An accept recorded before RGW-6 has null.
+          type: [string, "null"]
         findings: {type: array, items: {type: string}}
         decidedAt: {type: string, format: date-time}
     DraftDetail:

@@ -180,7 +180,8 @@ class AgentObservabilityIT {
         int from = output.getOut().length();
         JsonNode started = JSON.readTree(exchange(HttpMethod.POST, draft + "/ai-proposals", REVIEWER, null).getBody());
         String proposalId = started.get("proposalIds").get(0).asText();
-        exchange(HttpMethod.POST, draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, null);
+        exchange(HttpMethod.POST, draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER,
+                AdminAiProposalApiIT.ACCEPT);
 
         List<JsonNode> lines = agentLines(output, from);
         assertThat(lines).extracting(l -> l.get("boundary").asText()).contains("MODEL_CALL_OUT", "MODEL_CALL_BACK",

@@ -7,9 +7,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** The one general review record (DATA-18). Insert-only. */
-@Implements({"DATA-18", "FR-07", "AGT-05", "DATA-17"})
+@Implements({"DATA-18", "FR-07", "AGT-05", "DATA-17", "RGW-API-11"})
 public record ReviewDecision(UUID decisionId, UUID draftId, ReviewAction action, ReviewOutcome outcome, String subjectRef,
-                             ReviewRole role, RecordedInstant decidedAt, RejectReason reason, List<FindingCode> findings,
+                             ReviewRole role, RecordedInstant decidedAt, DecisionReason reason, List<FindingCode> findings,
                              UUID proposalId) {
     public ReviewDecision {
         Objects.requireNonNull(decisionId, "decisionId");
@@ -26,8 +26,10 @@ public record ReviewDecision(UUID decisionId, UUID draftId, ReviewAction action,
             throw new IllegalArgumentException("role does not match the action");
         }
         boolean rejects = action == ReviewAction.REJECT || action == ReviewAction.REJECT_PROPOSAL;
-        if (rejects != (reason != null)) {
-            throw new IllegalArgumentException("a reason is required for a reject and only for a reject");
+        boolean accepts = action == ReviewAction.ACCEPT_PROPOSAL;
+        if (rejects != reason instanceof RejectReason || accepts != reason instanceof AcceptReason) {
+            throw new IllegalArgumentException(
+                    "a reject needs a reject reason, an accept needs an accept reason, any other action none");
         }
         if (action.onProposal() != (proposalId != null)) {
             throw new IllegalArgumentException("a proposal id is required for a proposal action and only for one");

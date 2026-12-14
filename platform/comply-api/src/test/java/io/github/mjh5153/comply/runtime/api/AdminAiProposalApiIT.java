@@ -12,6 +12,7 @@ import io.github.mjh5153.comply.inference.domain.AgentStage;
 import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -31,7 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
                 AiTestConfiguration.LOCATION, AiTestConfiguration.INPUT_RATE, AiTestConfiguration.OUTPUT_RATE})
 @ActiveProfiles("test")
 @Import(AiTestConfiguration.class)
-@Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18", "RGW-API-10"})
+@Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18", "RGW-API-10", "RGW-API-11"})
 class AdminAiProposalApiIT {
     static final PostgresTestDatabase DB = ApiTestDatabase.DB;
     static final ReviewSeeds SEEDS = new ReviewSeeds(DB);
@@ -59,6 +60,8 @@ class AdminAiProposalApiIT {
     ResponseEntity<String> exchange(HttpMethod method, String path, String token, String json) {
         return AiTestConfiguration.exchange(http, method, path, token, json);
     }
+
+    static final String ACCEPT = "{\"reason\": \"ENTAILED_AS_CITED\"}";
 
     static void assertProblem(ResponseEntity<String> response, int status, String code) {
         AiTestConfiguration.assertProblem(response, status, code);
@@ -98,7 +101,7 @@ class AdminAiProposalApiIT {
         assertThat(undecided.get("findings")).extracting(JsonNode::asText).containsExactly("PROPOSAL_UNDECIDED");
 
         ResponseEntity<String> accepted = exchange(HttpMethod.POST,
-                draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, null);
+                draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, ACCEPT);
         assertThat(accepted.getStatusCode().value()).isEqualTo(200);
         assertThat(JSON.readTree(accepted.getBody()).get("status").asText()).isEqualTo("ACCEPTED");
         assertProblem(exchange(HttpMethod.POST,
@@ -120,7 +123,7 @@ class AdminAiProposalApiIT {
     void FR06_proposalErrorsAreProblems() {
         UUID draft = SEEDS.nistDraft().draftId();
         assertProblem(exchange(HttpMethod.POST,
-                draft + "/ai-proposals/" + UUID.randomUUID() + "/accept", REVIEWER, null), 404, "PROPOSAL_NOT_FOUND");
+                draft + "/ai-proposals/" + UUID.randomUUID() + "/accept", REVIEWER, ACCEPT), 404, "PROPOSAL_NOT_FOUND");
         assertProblem(exchange(HttpMethod.POST,
                 UUID.randomUUID() + "/ai-proposals", REVIEWER, null), 404, "DRAFT_NOT_FOUND");
         assertProblem(exchange(HttpMethod.GET,
@@ -156,7 +159,7 @@ class AdminAiProposalApiIT {
         assertThat(SEEDS.state(draft)).isEqualTo("DRAFT_AI_PROPOSED");
 
         // a human cannot accept it, but can reject it while the draft is DRAFT_AI_PROPOSED
-        assertProblem(exchange(HttpMethod.POST, draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, null),
+        assertProblem(exchange(HttpMethod.POST, draft + "/ai-proposals/" + proposalId + "/accept", REVIEWER, ACCEPT),
                 409, "ILLEGAL_TRANSITION");
         ResponseEntity<String> rejected = exchange(HttpMethod.POST,
                 draft + "/ai-proposals/" + proposalId + "/reject", REVIEWER, "{\"reason\": \"NOT_ENTAILED\"}");
@@ -171,6 +174,36 @@ class AdminAiProposalApiIT {
         assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
                         + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
                         + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    @Tag("RGW-API-11")
+    void RGWAPI11_anAcceptNeedsAKnownReasonWhichIsStoredAndShownInHistory() throws IOException {
+        UUID draft = SEEDS.nistDraft().draftId();
+        model.answer(AgentStage.CHANGE_IMPACT, ScriptedModelGateway.impact("nist:ac-1", "NEW"))
+                .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
+                .answer(AgentStage.VERIFIER, ScriptedModelGateway.PASS);
+        UUID proposalId = UUID.fromString(JSON.readTree(exchange(HttpMethod.POST, draft + "/ai-proposals", REVIEWER,
+                null).getBody()).get("proposalIds").get(0).asText());
+        String accept = draft + "/ai-proposals/" + proposalId + "/accept";
+        // text that is not JSON at all is refused earlier, by the shared malformed-json problem
+        for (String body : Arrays.asList(null, "", "{}", "{\"reason\": null}", "{\"reason\": \"BECAUSE\"}",
+                "{\"reason\": \"NOT_ENTAILED\"}", "{\"reason\": \"ENTAILED_AS_CITED\", \"note\": \"x\"}", "[]")) {
+            assertProblem(exchange(HttpMethod.POST, accept, REVIEWER, body), 400, "INVALID_REQUEST");
+        }
+        assertThat(DB.admin().sql("SELECT count(*) FROM comply.review_decision WHERE proposal_id = :p")
+                .param("p", proposalId).query(Long.class).single()).isZero();
+
+        assertThat(exchange(HttpMethod.POST, accept, REVIEWER, "{\"reason\": \"VERIFIED_AGAINST_SOURCE\"}")
+                .getStatusCode().value()).isEqualTo(200);
+        assertThat(DB.admin().sql("SELECT reason FROM comply.review_decision WHERE proposal_id = :p")
+                .param("p", proposalId).query(String.class).single()).isEqualTo("VERIFIED_AGAINST_SOURCE");
+        JsonNode detail = JSON.readTree(exchange(HttpMethod.GET, draft + "/ai-proposals/" + proposalId, REVIEWER,
+                null).getBody());
+        assertThat(detail.get("history")).anySatisfy(d -> {
+            assertThat(d.get("action").asText()).isEqualTo("ACCEPT_PROPOSAL");
+            assertThat(d.get("reason").asText()).isEqualTo("VERIFIED_AGAINST_SOURCE");
+        });
     }
 
     @Test
