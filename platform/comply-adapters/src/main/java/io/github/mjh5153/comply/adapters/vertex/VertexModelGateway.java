@@ -19,7 +19,7 @@ import java.util.function.Supplier;
  * user part (ARCH-17, NORM-11). No tools are offered. The bearer is fetched per call from the injected supplier and is
  * never stored, logged or put in an exception (AGT-25, ARCH-16). Failures are typed and message-free (INV-20).
  */
-@Implements({"GCP-07", "NORM-11", "AGT-25", "ARCH-16", "INV-20", "TF-04", "DEC-THINKING-TOKENS"})
+@Implements({"GCP-07", "NORM-11", "AGT-25", "ARCH-16", "INV-20", "TF-04", "DEC-THINKING-TOKENS", "RGW-OPS-02"})
 public final class VertexModelGateway implements ModelGateway {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final VertexTransport transport;
@@ -41,10 +41,11 @@ public final class VertexModelGateway implements ModelGateway {
                 + requireSegment(request.modelId(), "modelId") + ":generateContent";
         VertexTransport.Reply reply = transport.post(path, bearer.get(), body(rendered, request.maxOutputTokens()));
         if (reply.status() == 429) {
-            throw new ModelCallException(ModelCallException.Kind.RATE_LIMITED);
+            throw new ModelCallException(ModelCallException.Kind.RATE_LIMITED, 429, providerStatus(reply.body()));
         }
         if (reply.status() < 200 || reply.status() > 299) {
-            throw new ModelCallException(ModelCallException.Kind.UNAVAILABLE);
+            throw new ModelCallException(ModelCallException.Kind.UNAVAILABLE, reply.status(),
+                    providerStatus(reply.body()));
         }
         return parse(reply.body());
     }
@@ -60,6 +61,16 @@ public final class VertexModelGateway implements ModelGateway {
         config.put("maxOutputTokens", maxOutputTokens);
         config.put("temperature", 0);
         return root.toString();
+    }
+
+    /** Only error.status is read from a failed reply; the exception keeps it only if it is an enum name. */
+    static String providerStatus(String body) {
+        try {
+            JsonNode status = JSON.readTree(body == null ? "" : body).path("error").path("status");
+            return status.isTextual() ? status.asText() : null;
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            return null;
+        }
     }
 
     static ModelResponse parse(String body) {

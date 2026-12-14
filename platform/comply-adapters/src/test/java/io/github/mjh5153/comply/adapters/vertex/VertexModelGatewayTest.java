@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"AGT-25", "ARCH-16", "INV-20", "NORM-11", "GCP-07", "DEC-THINKING-TOKENS"})
+@Implements({"AGT-25", "ARCH-16", "INV-20", "NORM-11", "GCP-07", "DEC-THINKING-TOKENS", "RGW-OPS-02"})
 class VertexModelGatewayTest {
     static final String PATH = "/v1/projects/p-1/locations/us-central1/publishers/google/models/model-x:generateContent";
     static final String INPUT = "{\"units\":[{\"locator\":\"nist:ac-1\"}]}";
@@ -204,6 +204,41 @@ class VertexModelGatewayTest {
             assertThatThrownBy(() -> gateway(() -> "t", Duration.ofSeconds(5)).invoke(request())).as(bad)
                     .isInstanceOfSatisfying(ModelCallException.class,
                             e -> assertThat(e.kind()).isEqualTo(ModelCallException.Kind.INVALID_RESPONSE));
+        }
+    }
+
+    @Test
+    @Tag("RGW-OPS-02")
+    void RGWOPS02_aFailedReplyCarriesItsStatusAndProviderCodeButNoReplyText() {
+        String secret = "leak" + "-" + "z".repeat(16);
+        server.stubFor(post(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(404).withBody(
+                "{\"error\":{\"code\":404,\"message\":\"" + secret + "\",\"status\":\"NOT_FOUND\"}}")));
+
+        ModelCallException failure = catchThrowableOfType(ModelCallException.class,
+                () -> gateway(() -> "t", Duration.ofSeconds(5)).invoke(request()));
+
+        assertThat(failure.kind()).isEqualTo(ModelCallException.Kind.UNAVAILABLE);
+        assertThat(failure.httpStatus()).isEqualTo(404);
+        assertThat(failure.providerStatus()).isEqualTo("NOT_FOUND");
+        assertThat(failure.getMessage()).isNull();
+        assertThat(failure.toString()).doesNotContain(secret);
+    }
+
+    @Test
+    @Tag("RGW-OPS-02")
+    void RGWOPS02_aProviderCodeThatIsNotAnEnumNameOrIsMissingIsUnknown() {
+        Map<String, String> bodies = new LinkedHashMap<>();
+        bodies.put("{\"error\":{\"status\":\"not found: secret text\"}}", "UNKNOWN");
+        bodies.put("{\"error\":{\"status\":42}}", "UNKNOWN");
+        bodies.put("not json", "UNKNOWN");
+        bodies.put("", "UNKNOWN");
+        bodies.put("{\"error\":{\"status\":\"RESOURCE_EXHAUSTED\"}}", "RESOURCE_EXHAUSTED");
+        for (Map.Entry<String, String> body : bodies.entrySet()) {
+            server.stubFor(post(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(500).withBody(body.getKey())));
+            ModelCallException failure = catchThrowableOfType(ModelCallException.class,
+                    () -> gateway(() -> "t", Duration.ofSeconds(5)).invoke(request()));
+            assertThat(failure.httpStatus()).as(body.getKey()).isEqualTo(500);
+            assertThat(failure.providerStatus()).as(body.getKey()).isEqualTo(body.getValue());
         }
     }
 }

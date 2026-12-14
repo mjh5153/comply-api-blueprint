@@ -37,10 +37,10 @@ public class AiConfiguration {
             @Value("${comply.ai.vertex.location:}") String location,
             @Value("${comply.ai.vertex.timeout:PT30S}") Duration timeout) {
         if (project.isBlank() || location.isBlank()) {
-            return new ThrottleLoggingModelGateway(new UnconfiguredModelGateway());
+            return new ThrottleLoggingModelGateway(new UnconfiguredModelGateway(), "unconfigured");
         }
         return new ThrottleLoggingModelGateway(new VertexModelGateway(VertexHttpTransport.forLocation(location, timeout),
-                new AdcBearer(), project, location));
+                new AdcBearer(), project, location), location);
     }
 
     @Bean
