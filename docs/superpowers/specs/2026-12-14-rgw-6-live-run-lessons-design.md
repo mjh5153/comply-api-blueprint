@@ -1,7 +1,7 @@
 # RGW-6 — Lessons from the first live AI run: Design Specification
 
 - Date: 2026-12-14
-- Status: Draft for Gate A. The human approved the design in conversation on 2026-12-14, choice by choice
+- Status: Approved at Gate A (human, 2026-12-14, "Approve gate A", on 79d7113). The accept reasons stand as written. The human approved the design in conversation on 2026-12-14, choice by choice
   (scope "a", accept reasons "A", the review UI "A", empty runs "A", AI defaults "A") and section by section ("Yes",
   "Looks right").
 - Source: `docs/superpowers/evidence/RGW-5-gate.md` §15, "New findings from the dev deploy". RGW-5 was approved at
