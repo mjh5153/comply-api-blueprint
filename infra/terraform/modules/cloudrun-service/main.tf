@@ -1,4 +1,4 @@
-# implements: GCP-01, GCP-09, TF-08, REL-09, SEC-01
+# implements: GCP-01, GCP-09, TF-08, REL-09, SEC-01, RGW-TF-02
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -150,6 +150,12 @@ resource "google_cloud_run_v2_service" "this" {
         }
       }
     }
+  }
+
+  lifecycle {
+    # The provider reports a service-level scaling block that this module never sets; only the template's scaling
+    # (min and max instances) is managed, so the service-level block is ignored to keep plans clean (RGW-TF-02).
+    ignore_changes = [scaling]
   }
 }
 

@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP, GCP-08, RGW-TF-01, RGW-OPS-01
+# implements: GCP-10, REL-09, TF-08, SEC-21, GCP-02, GCP-06, GCP-03, GCP-04, REL-06, OBS-12, OBS-19, SEC-05, DATA-14, FR-14, DATA-42, SEC-01, SCAN-23, DEC-IDP, GCP-08, RGW-TF-01, RGW-OPS-01, RGW-TF-03
 terraform {
   required_providers {
     google = { source = "hashicorp/google" }
@@ -92,21 +92,21 @@ variable "ai_vertex_location" {
 
 variable "ai_cost_input_micros_per_1k" {
   type        = number
-  default     = 300
-  description = "Recorded cost per 1,000 input tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+  default     = null
+  description = "Recorded cost per 1,000 input tokens, in micro-dollars; required when ai_proposals_enabled (no default, RGW-TF-03)"
   validation {
-    condition     = var.ai_cost_input_micros_per_1k >= 0 && floor(var.ai_cost_input_micros_per_1k) == var.ai_cost_input_micros_per_1k
-    error_message = "ai_cost_input_micros_per_1k must be a whole number of micro-dollars, 0 or more."
+    condition     = var.ai_cost_input_micros_per_1k == null || try(var.ai_cost_input_micros_per_1k >= 0 && floor(var.ai_cost_input_micros_per_1k) == var.ai_cost_input_micros_per_1k, false)
+    error_message = "ai_cost_input_micros_per_1k must be unset or a whole number of micro-dollars, 0 or more."
   }
 }
 
 variable "ai_cost_output_micros_per_1k" {
   type        = number
-  default     = 2500
-  description = "Recorded cost per 1,000 output tokens, in micro-dollars (the model's list price; RGW-5 cost table)"
+  default     = null
+  description = "Recorded cost per 1,000 output tokens, in micro-dollars; required when ai_proposals_enabled (no default, RGW-TF-03)"
   validation {
-    condition     = var.ai_cost_output_micros_per_1k >= 0 && floor(var.ai_cost_output_micros_per_1k) == var.ai_cost_output_micros_per_1k
-    error_message = "ai_cost_output_micros_per_1k must be a whole number of micro-dollars, 0 or more."
+    condition     = var.ai_cost_output_micros_per_1k == null || try(var.ai_cost_output_micros_per_1k >= 0 && floor(var.ai_cost_output_micros_per_1k) == var.ai_cost_output_micros_per_1k, false)
+    error_message = "ai_cost_output_micros_per_1k must be unset or a whole number of micro-dollars, 0 or more."
   }
 }
 
@@ -297,12 +297,13 @@ module "api" {
     # The workbench's origin, the only one CORS allows (RGW spec section 1 decision 2).
     COMPLY_WEB_ORIGINS = local.web_origin
     # AI proposals (RGW spec section 1 decision 3): off unless an approved apply turns them on.
-    COMPLY_AI_PROPOSALS_ENABLED         = tostring(var.ai_proposals_enabled)
-    COMPLY_AI_VERTEX_PROJECT            = var.project_id
-    COMPLY_AI_VERTEX_LOCATION           = coalesce(var.ai_vertex_location, var.region)
-    COMPLY_AI_VERTEX_MODEL_ID           = var.ai_model_id
-    COMPLY_AI_COST_INPUT_MICROS_PER_1K  = tostring(var.ai_cost_input_micros_per_1k)
-    COMPLY_AI_COST_OUTPUT_MICROS_PER_1K = tostring(var.ai_cost_output_micros_per_1k)
+    COMPLY_AI_PROPOSALS_ENABLED = tostring(var.ai_proposals_enabled)
+    COMPLY_AI_VERTEX_PROJECT    = var.project_id
+    COMPLY_AI_VERTEX_LOCATION   = coalesce(var.ai_vertex_location, var.region)
+    COMPLY_AI_VERTEX_MODEL_ID   = var.ai_model_id
+    # With AI off nothing is priced, so the rates are 0; with it on, the precondition below requires both (RGW-TF-03).
+    COMPLY_AI_COST_INPUT_MICROS_PER_1K  = var.ai_proposals_enabled ? tostring(coalesce(var.ai_cost_input_micros_per_1k, 0)) : "0"
+    COMPLY_AI_COST_OUTPUT_MICROS_PER_1K = var.ai_proposals_enabled ? tostring(coalesce(var.ai_cost_output_micros_per_1k, 0)) : "0"
   }
   # The migrator credential reaches the API only as a Secret Manager reference (never as a plain env value), and the
   # login is distinct from COMPLY_DB_USER. Flyway currently runs at API startup (Task 12), hence this wiring.
@@ -329,6 +330,14 @@ resource "google_project_iam_member" "api_uses_vertex_ai" {
     precondition {
       condition     = var.ai_model_id != ""
       error_message = "ai_proposals_enabled needs ai_model_id."
+    }
+    precondition {
+      condition     = var.ai_vertex_location != ""
+      error_message = "ai_proposals_enabled needs ai_vertex_location (no fallback to the region, RGW-TF-03)."
+    }
+    precondition {
+      condition     = var.ai_cost_input_micros_per_1k != null && var.ai_cost_output_micros_per_1k != null
+      error_message = "ai_proposals_enabled needs ai_cost_input_micros_per_1k and ai_cost_output_micros_per_1k."
     }
   }
 }

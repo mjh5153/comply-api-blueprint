@@ -337,15 +337,13 @@ class InfraPolicyTest {
         assertSetting(block(stack, "variable \"ai_vertex_location\""), "default", "\"\"");
         assertSetting(apiEnv, "COMPLY_AI_VERTEX_LOCATION", "coalesce(var.ai_vertex_location, var.region)");
         assertSetting(apiEnv, "COMPLY_AI_VERTEX_MODEL_ID", "var.ai_model_id");
-        assertSetting(apiEnv, "COMPLY_AI_COST_INPUT_MICROS_PER_1K", "tostring(var.ai_cost_input_micros_per_1k)");
-        assertSetting(apiEnv, "COMPLY_AI_COST_OUTPUT_MICROS_PER_1K", "tostring(var.ai_cost_output_micros_per_1k)");
         assertThat(block(block(stack, "module \"scan_worker\""), "env = {")).doesNotContain("COMPLY_AI_");
 
         // Only the API's account calls Vertex AI, and only while the flag is on and a model is named.
         assertSetting(vertex, "count", "var.ai_proposals_enabled ? 1 : 0");
         assertSetting(vertex, "role", "\"roles/aiplatform.user\"");
         assertSetting(vertex, "member", "\"serviceAccount:${module.iam.emails[\"api\"]}\"");
-        assertSetting(block(vertex, "precondition {"), "condition", "var.ai_model_id != \"\"");
+        assertThat(vertex).contains("condition     = var.ai_model_id != \"\"");
         assertThat(allTerraform().split(Pattern.quote("roles/aiplatform"), -1).length - 1).isEqualTo(1);
         assertThat(module("project-services")).contains("\"aiplatform.googleapis.com\"");
 
@@ -362,6 +360,50 @@ class InfraPolicyTest {
         assertSetting(block(dev, "variable \"ai_vertex_location\""), "default", "\"\"");
         assertThat(env("prod")).doesNotContain("ai_proposals_enabled", "ai_model_id", "ai_cost_", "ai_vertex_location",
                 "allow_sample_draft");
+    }
+
+    @Test
+    @Tag("RGW-TF-02")
+    void RGWTF02_bothCloudRunModulesIgnoreTheServiceLevelScalingBlockAndKeepTheTemplateOne() throws IOException {
+        for (String name : List.of("cloudrun-service", "cloudrun-web")) {
+            String service = block(module(name), "resource \"google_cloud_run_v2_service\" \"this\"");
+            assertSetting(block(service, "lifecycle {"), "ignore_changes", "[scaling]");
+            assertThat(block(service, "template {")).as("%s keeps the template's scaling managed", name)
+                    .contains("scaling {", "min_instance_count", "max_instance_count");
+        }
+    }
+
+    @Test
+    @Tag("RGW-TF-03")
+    void RGWTF03_theAiRatesHaveNoDefaultAndAiOnRequiresAModelALocationAndBothRates() throws IOException {
+        String stack = module("comply-stack");
+        String dev = env("dev");
+        String apiEnv = block(block(stack, "module \"api\""), "env = {");
+        for (String rate : List.of("ai_cost_input_micros_per_1k", "ai_cost_output_micros_per_1k")) {
+            String variable = block(stack, "variable \"" + rate + "\"");
+            assertSetting(variable, "default", "null");
+            assertSetting(block(variable, "validation {"), "condition", "var." + rate + " == null || try(var." + rate
+                    + " >= 0 && floor(var." + rate + ") == var." + rate + ", false)");
+            assertSetting(block(dev, "variable \"" + rate + "\""), "default", "null");
+            assertWired(block(dev, "module \"stack\""), rate, rate);
+        }
+        // AI off prices nothing; AI on reaches here only past the preconditions.
+        assertSetting(apiEnv, "COMPLY_AI_COST_INPUT_MICROS_PER_1K",
+                "var.ai_proposals_enabled ? tostring(coalesce(var.ai_cost_input_micros_per_1k, 0)) : \"0\"");
+        assertSetting(apiEnv, "COMPLY_AI_COST_OUTPUT_MICROS_PER_1K",
+                "var.ai_proposals_enabled ? tostring(coalesce(var.ai_cost_output_micros_per_1k, 0)) : \"0\"");
+        String vertex = block(stack, "resource \"google_project_iam_member\" \"api_uses_vertex_ai\"");
+        assertThat(vertex).contains("condition     = var.ai_model_id != \"\"",
+                "condition     = var.ai_vertex_location != \"\"",
+                "condition     = var.ai_cost_input_micros_per_1k != null && var.ai_cost_output_micros_per_1k != null");
+
+        // The app has no fallback rate either, and the scan worker, which calls no model, prices tokens at 0.
+        assertThat(Files.readString(RepoPaths.platformRoot().resolve("comply-api/src/main/resources/application.yaml")))
+                .contains("input-micros-per-1k: ${COMPLY_AI_COST_INPUT_MICROS_PER_1K:}",
+                        "output-micros-per-1k: ${COMPLY_AI_COST_OUTPUT_MICROS_PER_1K:}");
+        String worker = Files.readString(RepoPaths.platformRoot()
+                .resolve("comply-scan-worker/src/main/resources/application.yaml"));
+        assertThat(worker).contains("input-micros-per-1k: 0", "output-micros-per-1k: 0");
     }
 
     @Test

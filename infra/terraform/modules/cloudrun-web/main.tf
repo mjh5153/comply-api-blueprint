@@ -1,4 +1,4 @@
-# implements: RGW-TF-01
+# implements: RGW-TF-01, RGW-TF-02
 # comply-web: the operator workbench's static pages on nginx (RGW spec section 1 decision 2, section 7). Public like
 # any web page: the pages hold no data, and every API call carries the operator's own Identity Platform token, which
 # the API checks. No VPC access, no secrets, no database; scales to zero.
@@ -119,6 +119,10 @@ resource "google_cloud_run_v2_service" "this" {
   }
 
   lifecycle {
+    # The provider reports a service-level scaling block that this module never sets; only the template's scaling
+    # (min and max instances) is managed, so the service-level block is ignored to keep plans clean (RGW-TF-02).
+    ignore_changes = [scaling]
+
     postcondition {
       condition     = contains(self.urls, var.origin)
       error_message = "the service's URLs do not include var.origin, so the API's COMPLY_WEB_ORIGINS would not match."

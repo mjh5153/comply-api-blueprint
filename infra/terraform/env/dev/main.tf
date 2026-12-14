@@ -1,4 +1,4 @@
-# implements: GCP-10, REL-09, TF-08, RGW-TF-01
+# implements: GCP-10, REL-09, TF-08, RGW-TF-01, RGW-TF-03
 # Validate only (terraform init -backend=false && terraform validate). plan/apply require explicit human approval.
 terraform {
   required_version = ">= 1.6"
@@ -70,26 +70,26 @@ variable "ai_proposals_enabled" {
 
 variable "ai_model_id" {
   type        = string
-  description = "The Vertex AI model ID for AI proposals; required when ai_proposals_enabled"
+  description = "The Vertex AI model ID for AI proposals; required when ai_proposals_enabled. Last used: gemini-3.1-flash-lite (2026-12-13, RGW-5 evidence section 9)"
   default     = ""
 }
 
 variable "ai_vertex_location" {
   type        = string
-  description = "The Vertex AI location for AI proposals; empty means the region. Gemini 3.x models need global."
+  description = "The Vertex AI location for AI proposals; required when ai_proposals_enabled. Gemini 3.x models need global. Last used: global (2026-12-13, RGW-5 evidence section 9)"
   default     = ""
 }
 
 variable "ai_cost_input_micros_per_1k" {
   type        = number
-  description = "Recorded cost per 1,000 input tokens, in micro-dollars"
-  default     = 300
+  description = "Recorded cost per 1,000 input tokens, in micro-dollars; required when ai_proposals_enabled. Last used: 250 (2026-12-13, gemini-3.1-flash-lite list price, RGW-5 evidence section 9)"
+  default     = null
 }
 
 variable "ai_cost_output_micros_per_1k" {
   type        = number
-  description = "Recorded cost per 1,000 output tokens, in micro-dollars"
-  default     = 2500
+  description = "Recorded cost per 1,000 output tokens, in micro-dollars; required when ai_proposals_enabled. Last used: 1500 (2026-12-13, gemini-3.1-flash-lite list price, RGW-5 evidence section 9)"
+  default     = null
 }
 
 provider "google" {
