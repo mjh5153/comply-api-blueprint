@@ -31,7 +31,7 @@ import org.springframework.test.context.DynamicPropertySource;
                 AiTestConfiguration.LOCATION, AiTestConfiguration.INPUT_RATE, AiTestConfiguration.OUTPUT_RATE})
 @ActiveProfiles("test")
 @Import(AiTestConfiguration.class)
-@Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18"})
+@Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18", "RGW-API-10"})
 class AdminAiProposalApiIT {
     static final PostgresTestDatabase DB = ApiTestDatabase.DB;
     static final ReviewSeeds SEEDS = new ReviewSeeds(DB);
@@ -79,6 +79,9 @@ class AdminAiProposalApiIT {
         assertThat(started.get("state").asText()).isEqualTo("STAGED");
         assertThat(started.get("reason").isNull()).isTrue();
         assertThat(started.get("proposalIds")).hasSize(1);
+        assertThat(started.get("outcome").asText()).isEqualTo("PROPOSED");
+        assertThat(started.get("impactCounts").toString())
+                .isEqualTo("{\"NEW\":1,\"SUBSTANTIVE\":0,\"EDITORIAL\":0,\"UNCHANGED\":0}");
         // a run stages only: the draft is DRAFT_AI_PROPOSED and no rule exists yet (DOM-04)
         assertThat(SEEDS.state(draft)).isEqualTo("DRAFT_AI_PROPOSED");
         assertThat(SEEDS.count("catalog_rule")).isEqualTo(rulesBefore);
@@ -168,6 +171,22 @@ class AdminAiProposalApiIT {
         assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
                         + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
                         + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    @Tag("RGW-API-10")
+    void RGWAPI10_aVerifierFailedRunIsStillProposedAndItsReplyMatchesTheOpenApiDocument() throws IOException {
+        UUID draft = SEEDS.nistDraft().draftId();
+        model.answer(AgentStage.CHANGE_IMPACT, ScriptedModelGateway.impact("nist:ac-1", "NEW"))
+                .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
+                .answer(AgentStage.VERIFIER, ScriptedModelGateway.fail("NOT_ENTAILED", "nist:ac-1"))
+                .answer(AgentStage.RULE_PROPOSAL, ScriptedModelGateway.proposal("nist:ac-1"))
+                .answer(AgentStage.VERIFIER, ScriptedModelGateway.fail("NOT_ENTAILED", "nist:ac-1"));
+        JsonNode started = JSON.readTree(exchange(HttpMethod.POST, draft + "/ai-proposals", REVIEWER, null).getBody());
+        assertThat(AdminCatalogContractIT.schema(AdminCatalogContractIT.document(), "StartRunResponse")
+                .validate(started)).isEmpty();
+        assertThat(started.get("outcome").asText()).as("a verifier-failed proposal is still a proposal")
+                .isEqualTo("PROPOSED");
     }
 
     @Test

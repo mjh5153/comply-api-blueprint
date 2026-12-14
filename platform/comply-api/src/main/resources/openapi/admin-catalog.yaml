@@ -184,16 +184,29 @@ components:
     StartRunResponse:
       type: object
       additionalProperties: false
-      required: [runId, state, reason, proposalIds]
+      required: [runId, state, outcome, reason, proposalIds, impactCounts]
       properties:
         runId: {type: string, format: uuid}
         state: {enum: [STAGED, FAILED_CLOSED]}
+        outcome:
+          description: PROPOSED when STAGED with at least one proposal, NO_PROPOSALS when STAGED with none, FAILED_CLOSED otherwise.
+          enum: [PROPOSED, NO_PROPOSALS, FAILED_CLOSED]
         reason:
           enum: [null, SCHEMA_INVALID, OPERATION_NOT_ALLOWED, COUNT_EXCEEDED, CITATION_UNKNOWN, LEAK_DETECTED,
                  SIZE_EXCEEDED, TRANSITION_NOT_ALLOWED, MODEL_ERROR, MODEL_TIMEOUT, BUDGET_UNITS, BUDGET_CALLS,
                  BUDGET_TOKENS, BUDGET_TIME, BUDGET_COST, SOURCE_UNREADABLE, VERIFIER_INVALID, ROUTE_UNKNOWN,
                  TOOL_DENIED, ABANDONED]
         proposalIds: {type: array, items: {type: string, format: uuid}}
+        impactCounts:
+          description: Units per change-impact class. All four are present; all are 0 when the run ended before change impact.
+          type: object
+          additionalProperties: false
+          required: [NEW, SUBSTANTIVE, EDITORIAL, UNCHANGED]
+          properties:
+            NEW: {type: integer, minimum: 0}
+            SUBSTANTIVE: {type: integer, minimum: 0}
+            EDITORIAL: {type: integer, minimum: 0}
+            UNCHANGED: {type: integer, minimum: 0}
     ProposalListResponse:
       type: object
       additionalProperties: false

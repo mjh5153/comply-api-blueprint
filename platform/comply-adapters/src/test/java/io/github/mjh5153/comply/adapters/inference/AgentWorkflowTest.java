@@ -19,6 +19,8 @@ import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.inference.domain.PolicyDecision;
 import io.github.mjh5153.comply.inference.domain.ProposalStatusCode;
 import io.github.mjh5153.comply.inference.domain.RunBudget;
+import io.github.mjh5153.comply.inference.domain.ImpactClass;
+import io.github.mjh5153.comply.inference.domain.RunOutcome;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import io.github.mjh5153.comply.inference.domain.StageContract;
 import io.github.mjh5153.comply.inference.domain.StagedProposal;
@@ -40,7 +42,7 @@ import org.junit.jupiter.api.Test;
 
 @Implements({"DOM-04", "ARCH-13", "ARCH-15", "ARCH-18", "NORM-11", "NORM-12", "NORM-14", "AGT-04", "AGT-06",
         "AGT-08", "AGT-12", "AGT-16", "AGT-17", "AGT-18", "AGT-21", "AGT-23", "AGT-24", "INV-19", "INV-20", "OBS-26",
-        "DEC-THINKING-TOKENS"})
+        "DEC-THINKING-TOKENS", "RGW-API-10"})
 class AgentWorkflowTest {
     final AgentFakes.Evidence evidence = new AgentFakes.Evidence();
     final AgentFakes.Records records = new AgentFakes.Records();
@@ -413,5 +415,41 @@ class AgentWorkflowTest {
             assertThat(i.outputTokens()).isEqualTo(1050);
             assertThat(i.costMicros()).isEqualTo(new CostModel(300, 2500).costMicros(100, 1050));
         });
+    }
+
+    @Test
+    @Tag("RGW-API-10")
+    void RGWAPI10_aStagedRunWithNoProposalsIsNoProposalsWithItsImpactCounts() {
+        evidence.context = new DraftContext(AgentFakes.DRAFT, AgentFakes.RUN, "ecfr-full-xml", DraftState.DRAFT_PARSED,
+                3, AgentFakes.hipaaDraft().units(),
+                Map.of("ecfr:45/164.104", "{\"text\":\"old\"}", "ecfr:45/164.105", "{\"text\":\"old\"}"));
+        model.answer(AgentStage.CHANGE_IMPACT,
+                AgentFakes.impact("ecfr:45/164.104", "EDITORIAL", "ecfr:45/164.105", "UNCHANGED"));
+
+        RunResult result = workflow().start(AgentFakes.DRAFT);
+
+        assertThat(result.state()).isEqualTo(AgentRunState.STAGED);
+        assertThat(result.outcome()).isEqualTo(RunOutcome.NO_PROPOSALS);
+        assertThat(result.impactCounts()).containsExactly(Map.entry(ImpactClass.NEW, 0),
+                Map.entry(ImpactClass.SUBSTANTIVE, 0), Map.entry(ImpactClass.EDITORIAL, 1),
+                Map.entry(ImpactClass.UNCHANGED, 1));
+        assertThat(telemetry.outcomes).containsExactly(RunOutcome.NO_PROPOSALS);
+    }
+
+    @Test
+    @Tag("RGW-API-10")
+    void RGWAPI10_aRunWithAProposalIsProposedAndAFailedRunIsFailedClosedWithZeroCounts() {
+        scriptHappyPath();
+        RunResult proposed = workflow().start(AgentFakes.DRAFT);
+        assertThat(proposed.outcome()).isEqualTo(RunOutcome.PROPOSED);
+        // Neither unit is published, so both count as NEW whatever the model said (counts follow the override).
+        assertThat(proposed.impactCounts()).containsEntry(ImpactClass.NEW, 2).containsEntry(ImpactClass.SUBSTANTIVE, 0);
+
+        model.answer(AgentStage.CHANGE_IMPACT, new ModelCallException(ModelCallException.Kind.UNAVAILABLE));
+        RunResult failed = workflow().start(AgentFakes.DRAFT);
+        assertThat(failed.outcome()).isEqualTo(RunOutcome.FAILED_CLOSED);
+        assertThat(failed.impactCounts()).containsOnlyKeys(ImpactClass.values()).allSatisfy((k, n) -> assertThat(n)
+                .isZero());
+        assertThat(telemetry.outcomes).containsExactly(RunOutcome.PROPOSED, RunOutcome.FAILED_CLOSED);
     }
 }

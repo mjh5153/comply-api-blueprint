@@ -4,10 +4,10 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.inference.application.port.AgentTelemetry;
-import io.github.mjh5153.comply.inference.domain.AgentRunState;
 import io.github.mjh5153.comply.inference.domain.AgentStage;
 import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
 import io.github.mjh5153.comply.inference.domain.FailReason;
+import io.github.mjh5153.comply.inference.domain.RunOutcome;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
  * Agent metrics and the agent_boundary log: ids, hashes, counts and codes only (OBS-14, OBS-27, DATA-32). An exception
  * is never attached to the span, because its message could carry model or document text (OBS-03).
  */
-@Implements({"OBS-14", "OBS-26", "OBS-27", "DATA-32"})
+@Implements({"OBS-14", "OBS-26", "OBS-27", "DATA-32", "RGW-API-10"})
 public final class MicrometerAgentTelemetry implements AgentTelemetry {
     private static final Logger LOG = LoggerFactory.getLogger(MicrometerAgentTelemetry.class);
     private final ObservationRegistry observations;
@@ -39,8 +39,7 @@ public final class MicrometerAgentTelemetry implements AgentTelemetry {
         Observation observation = Observation.start("comply.agent.run", observations);
         try (Observation.Scope scope = observation.openScope()) {
             RunResult result = run.get();
-            observation.lowCardinalityKeyValue("outcome",
-                    result.state() == AgentRunState.STAGED ? "staged" : "failed_closed");
+            observation.lowCardinalityKeyValue("outcome", result.outcome().metricName());
             return result;
         } catch (RuntimeException e) {
             observation.lowCardinalityKeyValue("outcome", "failed_closed");
@@ -68,8 +67,8 @@ public final class MicrometerAgentTelemetry implements AgentTelemetry {
     }
 
     @Override
-    public void runEnded(AgentRunState state, FailReason reason) {
-        meters.counter("comply.agent.runs", "outcome", state == AgentRunState.STAGED ? "staged" : "failed_closed",
+    public void runEnded(RunOutcome outcome, FailReason reason) {
+        meters.counter("comply.agent.runs", "outcome", outcome.metricName(),
                 "reason", reason == null ? "none" : reason.name().toLowerCase(Locale.ROOT)).increment();
     }
 

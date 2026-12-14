@@ -46,6 +46,24 @@ class Rgw5Test(unittest.TestCase):
         self.assertFalse(disabled["pass"])
         self.assertFalse(ai_run.summarize("d-1", 0, None, 300.0)["pass"])
 
+    def test_a_staged_run_with_no_proposals_exits_3_and_records_its_impact_counts(self):
+        counts = {"NEW": 0, "SUBSTANTIVE": 0, "EDITORIAL": 2, "UNCHANGED": 5}
+        empty = ai_run.summarize("d-1", 200, {"runId": "r-1", "state": "STAGED", "outcome": "NO_PROPOSALS",
+                                              "reason": None, "proposalIds": [], "impactCounts": counts}, 30.0)
+        self.assertEqual(empty["outcome"], "NO_PROPOSALS")
+        self.assertEqual(empty["impactCounts"], counts)
+        self.assertFalse(empty["pass"])
+        self.assertEqual(ai_run.exit_code(empty), 3)
+        proposed = ai_run.summarize("d-1", 200, {"state": "STAGED", "outcome": "PROPOSED", "proposalIds": ["p"]}, 1.0)
+        self.assertEqual(ai_run.exit_code(proposed), 0)
+        failed = ai_run.summarize("d-1", 200, {"state": "FAILED_CLOSED", "outcome": "FAILED_CLOSED",
+                                               "reason": "MODEL_ERROR", "proposalIds": []}, 1.0)
+        self.assertEqual(ai_run.exit_code(failed), 1)
+        # an older API without outcome: a staged empty run is still a failure, never a silent 3
+        self.assertEqual(ai_run.exit_code(ai_run.summarize("d-1", 200, {"state": "STAGED", "proposalIds": []}, 1.0)),
+                         1)
+        self.assertEqual(ai_run.exit_code(ai_run.summarize("d-1", 0, None, 300.0)), 1)
+
     def test_the_run_refuses_a_draft_id_that_is_not_a_uuid_before_reading_the_config(self):
         with mock.patch.object(ai_run.common, "load_config") as load:
             for argv in (["ai_run.py", "c.json"], ["ai_run.py", "c.json", "../x"],

@@ -1,10 +1,11 @@
 package io.github.mjh5153.comply.inference.domain;
 
 import io.github.mjh5153.comply.Implements;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Set;
 
-@Implements({"AGT-12"})
+@Implements({"AGT-12", "RGW-API-10"})
 public record ChangeImpact(List<UnitImpact> units) {
     public ChangeImpact {
         units = List.copyOf(units);
@@ -24,5 +25,20 @@ public record ChangeImpact(List<UnitImpact> units) {
     public List<String> targets() {
         return units.stream().filter(u -> u.impact() == ImpactClass.NEW || u.impact() == ImpactClass.SUBSTANTIVE)
                 .map(UnitImpact::locator).toList();
+    }
+
+    /** Units per impact class, every class present and in enum order (RGW-API-10). */
+    public EnumMap<ImpactClass, Integer> counts() {
+        EnumMap<ImpactClass, Integer> counts = zeroCounts();
+        units.forEach(u -> counts.merge(u.impact(), 1, Integer::sum));
+        return counts;
+    }
+
+    public static EnumMap<ImpactClass, Integer> zeroCounts() {
+        EnumMap<ImpactClass, Integer> counts = new EnumMap<>(ImpactClass.class);
+        for (ImpactClass c : ImpactClass.values()) {
+            counts.put(c, 0);
+        }
+        return counts;
     }
 }

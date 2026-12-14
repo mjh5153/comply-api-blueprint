@@ -25,6 +25,7 @@ import io.github.mjh5153.comply.inference.domain.ModelResponse;
 import io.github.mjh5153.comply.inference.domain.ProposalStatusCode;
 import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.inference.domain.RunBudget;
+import io.github.mjh5153.comply.inference.domain.ImpactClass;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import io.github.mjh5153.comply.inference.domain.StageContract;
 import io.github.mjh5153.comply.inference.domain.StageInput;
@@ -129,6 +130,7 @@ public final class AgentWorkflow {
         private int iterations;
         private long tokens;
         private long costMicros;
+        private Map<ImpactClass, Integer> impactCounts = Map.of();
 
         Run(RunContext ctx) {
             this.ctx = ctx;
@@ -152,6 +154,7 @@ public final class AgentWorkflow {
                 Call impactCall = call(AgentStage.CHANGE_IMPACT, null, new StageInput.ImpactInput(routed, published));
                 ChangeImpact impact = gated(impactCall, raw -> gate.impact(raw, routedLocators))
                         .withUnpublishedAsNew(published.keySet());
+                impactCounts = impact.counts();
                 move(AgentRunState.IMPACT_DONE);
                 List<String> targets = impact.targets();
                 units = targets.size();
@@ -317,8 +320,9 @@ public final class AgentWorkflow {
             boolean withinBudget = reason == null || !reason.name().startsWith("BUDGET_");
             records.finish(ctx.agentRunId(), next, reason, iterations, withinBudget, RecordedInstant.now(clock));
             state = next;
-            telemetry.runEnded(next, reason);
-            return new RunResult(ctx.agentRunId(), next, reason, stagedIds);
+            RunResult result = new RunResult(ctx.agentRunId(), next, reason, stagedIds, impactCounts);
+            telemetry.runEnded(result.outcome(), reason);
+            return result;
         }
 
         private List<UUID> stagedIds() {

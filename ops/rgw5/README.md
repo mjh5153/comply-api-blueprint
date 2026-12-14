@@ -8,7 +8,7 @@ one more key: `"web"`, the comply-web origin from `terraform output web_uri`.
 | Script | Step | What it does |
 |---|---|---|
 | `web_check.py <config>` | after Apply 1 | Checks comply-web's headers, `/config.json` and the API's CORS answer, without signing in. |
-| `ai_run.py <config> <draftId>` | after Apply 2 | Starts the one AI run on the sample draft as `operator-reviewer`. Never retries. |
+| `ai_run.py <config> <draftId>` | after Apply 2 | Starts the one AI run on the sample draft as `operator-reviewer`. Never retries. Exits 0 with proposals, 3 when the run staged none (`NO_PROPOSALS`), 1 otherwise. |
 | `cost_table.py` | after the UI journey | Reads the bootstrap job's `ai-usage` lines on stdin and prints the evidence's cost table. |
 
 Results go to the config's `results` directory as JSON. No script prints or records a token, password or key: the

@@ -16,6 +16,7 @@ import io.github.mjh5153.comply.inference.domain.FailReason;
 import io.github.mjh5153.comply.inference.domain.InferenceRecord;
 import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.inference.domain.ModelResponse;
+import io.github.mjh5153.comply.inference.domain.RunOutcome;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import io.github.mjh5153.comply.inference.domain.StagedProposal;
 import io.github.mjh5153.comply.inference.domain.ToolInvocation;
@@ -178,6 +179,7 @@ final class AgentFakes {
         final List<BoundaryEvent> boundaries = new ArrayList<>();
         final List<AgentStage> calls = new ArrayList<>();
         final List<AgentStage> outputFailures = new ArrayList<>();
+        final List<RunOutcome> outcomes = new ArrayList<>();
 
         @Override
         public RunResult observeRun(Supplier<RunResult> run) {
@@ -196,7 +198,8 @@ final class AgentFakes {
         }
 
         @Override
-        public void runEnded(AgentRunState state, FailReason reason) {
+        public void runEnded(RunOutcome outcome, FailReason reason) {
+            outcomes.add(outcome);
         }
 
         @Override

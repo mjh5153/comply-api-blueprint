@@ -1,10 +1,10 @@
 package io.github.mjh5153.comply.inference.application.port;
 
 import io.github.mjh5153.comply.Implements;
-import io.github.mjh5153.comply.inference.domain.AgentRunState;
 import io.github.mjh5153.comply.inference.domain.AgentStage;
 import io.github.mjh5153.comply.inference.domain.BoundaryEvent;
 import io.github.mjh5153.comply.inference.domain.FailReason;
+import io.github.mjh5153.comply.inference.domain.RunOutcome;
 import io.github.mjh5153.comply.inference.domain.RunResult;
 import java.time.Duration;
 import java.util.function.Supplier;
@@ -19,7 +19,7 @@ public interface AgentTelemetry {
 
     void structuredOutputFailure(AgentStage stage);
 
-    void runEnded(AgentRunState state, FailReason reason);
+    void runEnded(RunOutcome outcome, FailReason reason);
 
     void boundary(BoundaryEvent event);
 }
