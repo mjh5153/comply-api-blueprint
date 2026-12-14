@@ -39,9 +39,10 @@ comply:
     audience: ${COMPLY_PUSH_AUDIENCE:}
     email: ${COMPLY_PUSH_EMAIL:}
   ai:
+    # The worker calls no model, so it prices no tokens (RGW-TF-03); only the runtime rate applies to a scan.
     cost:
-      input-micros-per-1k: 300
-      output-micros-per-1k: 2500
+      input-micros-per-1k: 0
+      output-micros-per-1k: 0
   cost:
     runtime-micros-per-second: 30
     scan-budget-micros: ${COMPLY_SCAN_BUDGET_MICROS:5000}

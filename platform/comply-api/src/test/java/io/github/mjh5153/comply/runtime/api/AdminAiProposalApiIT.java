@@ -27,7 +27,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "comply.ai.proposals.enabled=true")
+        properties = {"comply.ai.proposals.enabled=true", AiTestConfiguration.MODEL_ID,
+                AiTestConfiguration.LOCATION, AiTestConfiguration.INPUT_RATE, AiTestConfiguration.OUTPUT_RATE})
 @ActiveProfiles("test")
 @Import(AiTestConfiguration.class)
 @Implements({"FR-06", "DOM-04", "AC-05", "ARCH-18"})

@@ -100,7 +100,7 @@ public class ExplanationConfiguration {
     ExplainScan explainScan(ScanReads reads, EvidenceBundleStore explanationEvidenceBundles,
             JdbcExplanationStore store, ModelGateway gateway, ExplanationCodec codec, ExplanationLimits limits,
             ExplanationTelemetry telemetry,
-            @Value("${comply.ai.explanations.prompt-version:explanation.v1}") String promptVersion,
+            @Value("${comply.ai.explanations.prompt-version:explanation.v2}") String promptVersion,
             @Value("${comply.ai.vertex.model-id:}") String modelId,
             @Value("${comply.ai.vertex.timeout:PT30S}") String timeout, CostModel costModel) {
         if (modelId == null || modelId.isBlank()) {

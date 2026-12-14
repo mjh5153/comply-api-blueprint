@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * enforces (RGW-5 dev run: naming the schema alone failed closed as SCHEMA_INVALID). Read from the same files the
  * codec validates against, so the prompt and the gate cannot drift apart.
  */
-@Implements({"AGT-23", "AGT-24"})
+@Implements({"AGT-23", "AGT-24", "RGW-API-09"})
 class StagePromptSchemaTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Map<AgentStage, List<String>> SCHEMAS = Map.of(
@@ -43,5 +43,17 @@ class StagePromptSchemaTest {
             assertThat(in).as(schema).isNotNull();
             return JSON.writeValueAsString(JSON.readTree(in));
         }
+    }
+
+    @Test
+    @Tag("RGW-API-09")
+    void RGWAPI09_explanationV2CarriesTheExactExplanationSchemaAndV1StillRenders() throws IOException {
+        String v2 = PromptTemplates.render("explanation.v2", "{}").instructions();
+        assertThat(v2).contains(minified("explanation/1/explanation.schema.json"));
+        for (String field : List.of("items", "ruleId", "summary", "citedLocators")) {
+            assertThat(v2).as(field).contains("\"" + field + "\"");
+        }
+        assertThat(PromptTemplates.render("explanation.v1", "{}").instructions())
+                .contains("Schema explanation/1").doesNotContain("citedLocators");
     }
 }

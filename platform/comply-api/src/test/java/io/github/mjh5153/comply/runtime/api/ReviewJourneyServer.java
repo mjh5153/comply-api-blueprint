@@ -53,7 +53,9 @@ public final class ReviewJourneyServer {
                 "--COMPLY_MANAGEMENT_PORT=0",
                 "--management.server.address=127.0.0.1",
                 "--COMPLY_WEB_ORIGINS=" + WEB_ORIGIN,
-                "--comply.ai.proposals.enabled=true"));
+                "--comply.ai.proposals.enabled=true", "--" + AiTestConfiguration.MODEL_ID,
+                "--" + AiTestConfiguration.LOCATION, "--" + AiTestConfiguration.INPUT_RATE,
+                "--" + AiTestConfiguration.OUTPUT_RATE));
         for (Map.Entry<String, Object> property : ApiTestDatabase.properties().entrySet()) {
             arguments.add("--" + property.getKey() + "=" + property.getValue());
         }

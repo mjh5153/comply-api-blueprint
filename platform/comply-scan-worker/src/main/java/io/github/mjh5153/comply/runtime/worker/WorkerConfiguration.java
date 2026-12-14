@@ -80,8 +80,8 @@ class WorkerConfiguration {
     }
 
     @Bean
-    ScanCostPolicy scanCostPolicy(@Value("${comply.ai.cost.input-micros-per-1k:300}") long input,
-            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long output,
+    ScanCostPolicy scanCostPolicy(@Value("${comply.ai.cost.input-micros-per-1k:0}") long input,
+            @Value("${comply.ai.cost.output-micros-per-1k:0}") long output,
             @Value("${comply.cost.runtime-micros-per-second:30}") long runtime,
             @Value("${comply.cost.scan-budget-micros:5000}") long budget) {
         return new ScanCostPolicy(new CostModel(input, output, runtime), budget);

@@ -45,7 +45,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.yaml.snakeyaml.Yaml;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "comply.ai.proposals.enabled=true")
+        properties = {"comply.ai.proposals.enabled=true", AiTestConfiguration.MODEL_ID,
+                AiTestConfiguration.LOCATION, AiTestConfiguration.INPUT_RATE, AiTestConfiguration.OUTPUT_RATE})
 @ActiveProfiles("test")
 @AutoConfigureObservability
 @ExtendWith(OutputCaptureExtension.class)

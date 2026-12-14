@@ -25,7 +25,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** The explanation endpoints with generous limits: on demand, result untouched, gate rejections, tenant scoping. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {ENABLED, MODEL,
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {ENABLED, MODEL, AiTestConfiguration.LOCATION,
+        AiTestConfiguration.INPUT_RATE, AiTestConfiguration.OUTPUT_RATE,
         IN_FLIGHT + "5", PER_MINUTE + "100", MAX_INPUT + "100000", MAX_OUTPUT + "1000",
         MONTHLY_TOKENS + "100000000", MONTHLY_COST + "100000000000"})
 @ActiveProfiles("test")

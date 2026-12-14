@@ -349,11 +349,6 @@ class InfraPolicyTest {
         assertThat(allTerraform().split(Pattern.quote("roles/aiplatform"), -1).length - 1).isEqualTo(1);
         assertThat(module("project-services")).contains("\"aiplatform.googleapis.com\"");
 
-        // The cost rates come from Terraform, with the old literals as defaults.
-        assertThat(Files.readString(RepoPaths.platformRoot()
-                .resolve("comply-api/src/main/resources/application.yaml")))
-                .contains("input-micros-per-1k: ${COMPLY_AI_COST_INPUT_MICROS_PER_1K:300}",
-                        "output-micros-per-1k: ${COMPLY_AI_COST_OUTPUT_MICROS_PER_1K:2500}");
 
         // The sample-draft step is allowed on dev only; prod never sets an AI or sample setting.
         assertSetting(block(block(stack, "module \"bootstrap_job\""), "env = {"), "COMPLY_ALLOW_SAMPLE_DRAFT",

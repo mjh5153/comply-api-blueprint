@@ -59,14 +59,6 @@ public class AiConfiguration {
                 RunBudget.DEFAULT, Clock.systemUTC());
     }
 
-    /** The one cost model (decision 8): token rates and the runtime rate, from configuration (OBS-14, OBS-16). */
-    @Bean
-    CostModel costModel(@Value("${comply.ai.cost.input-micros-per-1k:300}") long inputMicros,
-            @Value("${comply.ai.cost.output-micros-per-1k:2500}") long outputMicros,
-            @Value("${comply.cost.runtime-micros-per-second:30}") long runtimeMicros) {
-        return new CostModel(inputMicros, outputMicros, runtimeMicros);
-    }
-
     @Bean
     ProposalReviewService proposalReviewService(JdbcProposalDecisionRepository proposals) {
         return new ProposalReviewService(proposals, Clock.systemUTC());

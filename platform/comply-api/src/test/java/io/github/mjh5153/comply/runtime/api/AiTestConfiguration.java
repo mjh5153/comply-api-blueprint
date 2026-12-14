@@ -27,6 +27,12 @@ class AiTestConfiguration {
         return new ScriptedModelGateway();
     }
 
+    /** AI on needs a model id, a location and both rates (RGW-API-12); these are test values, never priced. */
+    static final String MODEL_ID = "comply.ai.vertex.model-id=test-model";
+    static final String LOCATION = "comply.ai.vertex.location=test-location";
+    static final String INPUT_RATE = "comply.ai.cost.input-micros-per-1k=300";
+    static final String OUTPUT_RATE = "comply.ai.cost.output-micros-per-1k=2500";
+
     static ResponseEntity<String> exchange(TestRestTemplate http, HttpMethod method, String path, String token,
             String json) {
         HttpHeaders headers = new HttpHeaders();
