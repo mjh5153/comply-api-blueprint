@@ -1,5 +1,6 @@
 import {
   actionLabel,
+  decisionReasonLabel,
   draftStateLabel,
   proposalFindingLabel,
   proposalStatusLabel,
@@ -27,6 +28,18 @@ describe('labels', () => {
     expect(rejectReasonLabel('NOT_ENTAILED')).toBe('The source does not support this rule');
     expect(rejectReasonLabel('SOURCE_DEFECT')).toBe('The source document is defective');
     expect(rejectReasonLabel('SUPERSEDED_BY_NEWER_DRAFT')).toBe('A newer draft replaces this one');
+  });
+
+  it('RGWUX07 names accept and reject reasons in a history, and an accept recorded without one', () => {
+    expect(decisionReasonLabel('ACCEPT_PROPOSAL', 'ENTAILED_AS_CITED')).toBe('The cited text supports the rule as written');
+    expect(decisionReasonLabel('ACCEPT_PROPOSAL', 'MINOR_WORDING_ONLY')).toBe(
+      'Any wording issue does not change when the rule applies',
+    );
+    expect(decisionReasonLabel('ACCEPT_PROPOSAL', null)).toBe('Not recorded');
+    expect(decisionReasonLabel('REJECT_PROPOSAL', 'LOGIC_ERROR')).toBe('The logic is wrong');
+    expect(decisionReasonLabel('REJECT', 'SOURCE_DEFECT')).toBe('The source document is defective');
+    expect(decisionReasonLabel('APPROVE', null)).toBe('');
+    expect(decisionReasonLabel('ACCEPT_PROPOSAL', 'NEW_REASON')).toBe('NEW_REASON');
   });
 
   it('RGWUX04 names a verifier finding and shows an unknown one as its code', () => {

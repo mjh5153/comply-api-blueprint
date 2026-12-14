@@ -1,5 +1,5 @@
-// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03, RGW-UX-04
-import type { ProposalStatus, RejectReason, ValidationFinding } from '../../core/api/comply-api';
+// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-07
+import type { AcceptReason, ProposalStatus, RejectReason, ValidationFinding } from '../../core/api/comply-api';
 import type { DraftSummary, ProposalFinding } from '../../core/api/generated';
 
 export type DraftState = DraftSummary['state'];
@@ -41,6 +41,13 @@ export const REJECT_REASONS: readonly { readonly code: RejectReason; readonly la
   { code: 'LOGIC_ERROR', label: 'The logic is wrong' },
   { code: 'OUT_OF_SCOPE', label: 'Out of scope' },
   { code: 'OTHER', label: 'Other' },
+];
+
+/** Why a reviewer accepts a proposal: the server's whole list (RGW-API-11), in its order. */
+export const ACCEPT_REASONS: readonly { readonly code: AcceptReason; readonly label: string }[] = [
+  { code: 'ENTAILED_AS_CITED', label: 'The cited text supports the rule as written' },
+  { code: 'VERIFIED_AGAINST_SOURCE', label: 'Checked against the source beyond the cited units' },
+  { code: 'MINOR_WORDING_ONLY', label: 'Any wording issue does not change when the rule applies' },
 ];
 
 /** The reasons the draft page offers for rejecting a whole draft (the server's catalog reasons). */
@@ -97,6 +104,17 @@ export function proposalFindingLabel(code: string): string {
 
 export function validationFindingLabel(code: string): string {
   return lookup(VALIDATION_FINDING_LABELS, code);
+}
+
+/**
+ * The reason column of a decision history. Accept and reject codes do not overlap. An accept recorded before reasons
+ * were required (RGW-6) has none, and says so; other actions without a reason show nothing.
+ */
+export function decisionReasonLabel(action: string, reason: string | null): string {
+  if (reason === null) {
+    return action === 'ACCEPT_PROPOSAL' ? 'Not recorded' : '';
+  }
+  return ACCEPT_REASONS.find((option) => option.code === reason)?.label ?? rejectReasonLabel(reason);
 }
 
 /** Proposal and draft reasons share codes (OUT_OF_SCOPE, OTHER) with the same meaning, so either list names them. */

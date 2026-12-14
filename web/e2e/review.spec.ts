@@ -46,6 +46,8 @@ test('RGWUX01 RGWUX02 RGWUX03 an operator reviews a draft from the list to the l
   await expect(page.getByRole('heading', { name: '§ 164.308 Administrative safeguards.' })).toBeVisible();
   await expect(page.locator('main a[href^="http"]')).toHaveCount(0);
 
+  await expect(page.getByRole('button', { name: 'Accept proposal' })).toBeDisabled();
+  await page.getByRole('radio', { name: 'The cited text supports the rule as written' }).check();
   await page.getByRole('button', { name: 'Accept proposal' }).click();
   await expect(page.getByText('Proposal accepted.')).toBeVisible();
   await expect(page.locator('.result')).toBeFocused();
@@ -66,9 +68,11 @@ test('RGWUX01 RGWUX02 RGWUX03 an operator reviews a draft from the list to the l
   await page.getByRole('button', { name: 'Reject proposal' }).click();
   await expect(page.getByText('All proposals in this draft are decided.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to the draft' })).toHaveAttribute('href', HIPAA);
+  await page.getByRole('link', { name: 'Back to the draft' }).click();
+  await expect(page.locator('.next-step')).toHaveText('Next: validate');
 
   await expect.poll(() => fakes.commands).toEqual([
-    { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0001/accept`, body: null },
+    { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0001/accept`, body: { reason: 'ENTAILED_AS_CITED' } },
     { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0002/reject`, body: { reason: 'LOGIC_ERROR' } },
     { path: `/v1/admin/catalog-drafts/d-hipaa-0001/ai-proposals/p-0003/reject`, body: { reason: 'NOT_ENTAILED' } },
   ]);
@@ -80,6 +84,7 @@ test('RGWUX03 commands are disabled while in flight and nothing shows as decided
   await signIn(page, `${HIPAA}/proposals/p-0001`);
   await showSource(page);
   await page.getByRole('radio', { name: 'Out of scope' }).check();
+  await page.getByRole('radio', { name: 'The cited text supports the rule as written' }).check();
   await expect(page.getByRole('button', { name: 'Reject proposal' })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Accept proposal' }).click();
@@ -99,6 +104,7 @@ test('RGWUX03 a conflict names the state the item is in now', async ({ page }) =
   await installFakes(page, [200], { catalog: true, concurrentUpdateOn: 'p-0001' });
   await signIn(page, `${HIPAA}/proposals/p-0001`);
   await showSource(page);
+  await page.getByRole('radio', { name: 'Any wording issue does not change when the rule applies' }).check();
 
   await page.getByRole('button', { name: 'Accept proposal' }).click();
 

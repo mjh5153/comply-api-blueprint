@@ -118,6 +118,10 @@ describe('WorkbenchPage', () => {
     return accept?.getAttribute('aria-disabled') === 'true';
   }
 
+  function check(value: string): void {
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)?.click();
+  }
+
   /** Reject is disabled the same way, so "Choose a reason before rejecting." is announced (RGW-UX-05). */
   function rejectDisabled(): boolean {
     const reject = button('Reject proposal');
@@ -142,7 +146,47 @@ describe('WorkbenchPage', () => {
     await fixture.whenStable();
 
     expect(button('Hide source text')?.getAttribute('aria-expanded')).toBe('true');
+    expect(acceptDisabled()).toBe(true);
+    expect(text()).toContain('Choose a reason before accepting.');
+    check('VERIFIED_AGAINST_SOURCE');
+    await fixture.whenStable();
     expect(acceptDisabled()).toBe(false);
+    expect(button('Accept proposal')?.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('RGWUX07 offers the three accept reasons, none chosen, and sends the chosen one', async () => {
+    await render('AI_PROPOSED');
+    const element: HTMLElement = fixture.nativeElement;
+    const legend = element.querySelector('#accept-legend');
+    expect(legend?.textContent?.trim()).toBe('Reason for accepting');
+    const options = [...(legend?.parentElement?.querySelectorAll('mat-radio-button') ?? [])];
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'The cited text supports the rule as written',
+      'Checked against the source beyond the cited units',
+      'Any wording issue does not change when the rule applies',
+    ]);
+    expect(element.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
+
+    button('Show source text')?.click();
+    check('MINOR_WORDING_ONLY');
+    await fixture.whenStable();
+    button('Accept proposal')?.click();
+    const command = backend.expectOne(`${DRAFT}/ai-proposals/p-1/accept`);
+    expect(command.request.body).toEqual({ reason: 'MINOR_WORDING_ONLY' });
+    command.flush({ proposalId: 'p-1', status: 'ACCEPTED' });
+    await settle();
+    backend.expectOne(DRAFT).flush(detail('DRAFT_AI_PROPOSED'));
+    backend.expectOne(`${DRAFT}/ai-proposals/p-1`).flush(proposal('ACCEPTED'));
+    await settle();
+    // Nothing is left undecided: both next-proposal lookups come back empty.
+    for (const status of ['AI_PROPOSED', 'VERIFIER_FAILED']) {
+      backend
+        .expectOne((request) => request.params.get('status') === status)
+        .flush({ draftId: 'd-1', items: [], nextCursor: null });
+      await settle();
+    }
+    await fixture.whenStable();
+    expect(text()).toContain('Proposal accepted.');
   });
 
   it('RGWUX02 shows source text as text, never as markup', async () => {
@@ -245,6 +289,7 @@ describe('WorkbenchPage', () => {
     await render('AI_PROPOSED');
     const element: HTMLElement = fixture.nativeElement;
     button('Show source text')?.click();
+    check('ENTAILED_AS_CITED');
     element.querySelector<HTMLInputElement>('input[type="radio"][value="LOGIC_ERROR"]')?.click();
     await fixture.whenStable();
     expect(acceptDisabled()).toBe(false);
@@ -277,6 +322,7 @@ describe('WorkbenchPage', () => {
     try {
       await render('AI_PROPOSED');
       button('Show source text')?.click();
+      check('ENTAILED_AS_CITED');
       await fixture.whenStable();
       button('Accept proposal')?.click();
       const command = backend.expectOne(`${DRAFT}/ai-proposals/p-1/accept`);

@@ -18,6 +18,8 @@ export function fakeIdToken(generation: number): string {
 
 type Json = Record<string, unknown>;
 
+const ACCEPT_REASONS = ['ENTAILED_AS_CITED', 'VERIFIED_AGAINST_SOURCE', 'MINOR_WORDING_ONLY'];
+
 interface FakeProposal {
   proposalId: string;
   unitLocator: string;
@@ -224,16 +226,20 @@ export async function installFakes(page: Page, meStatuses: number[] = [200], opt
       await held;
     }
     if (options.concurrentUpdateOn === proposalId) {
-      decide(draft, proposal, 'ACCEPTED', 'reviewer-2', null);
+      decide(draft, proposal, 'ACCEPTED', 'reviewer-2', 'ENTAILED_AS_CITED');
       return problem(409, 'CONCURRENT_UPDATE');
     }
     const allowed = command === 'accept' ? ['AI_PROPOSED'] : ['AI_PROPOSED', 'VERIFIER_FAILED'];
     if (draft.draft.state !== 'DRAFT_AI_PROPOSED' || !allowed.includes(proposal.status)) {
       return problem(409, 'ILLEGAL_TRANSITION');
     }
+    const reason = (body as { reason?: unknown } | null)?.reason;
+    // Like the API (RGW-API-11): accept needs one of its three reasons; reject's reason is not checked here.
+    if (command === 'accept' && !ACCEPT_REASONS.includes(String(reason))) {
+      return problem(400, 'INVALID_REQUEST');
+    }
     const status = command === 'accept' ? 'ACCEPTED' : 'REJECTED';
-    const reason = command === 'reject' ? String((body as { reason?: unknown }).reason) : null;
-    decide(draft, proposal, status, 'operator-1', reason);
+    decide(draft, proposal, status, 'operator-1', String(reason));
     return route.fulfill({ headers: cors, json: { proposalId, status } });
   });
 

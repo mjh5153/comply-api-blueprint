@@ -1,12 +1,14 @@
-// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04
+// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-07
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { type Observable, firstValueFrom, forkJoin } from 'rxjs';
-import { ComplyApi, type RejectReason } from '../../core/api/comply-api';
+import { type AcceptReason, ComplyApi, type RejectReason } from '../../core/api/comply-api';
 import type { DraftDetail, ProposalDetail } from '../../core/api/generated';
 import { type UiError, changedMessage, toUiError } from '../../core/errors/ui-error';
 import { draftStateLabel, proposalStatusLabel } from '../../shared/ui/labels';
 
-export type ReviewCommand = { readonly kind: 'accept' } | { readonly kind: 'reject'; readonly reason: RejectReason };
+export type ReviewCommand =
+  | { readonly kind: 'accept'; readonly reason: AcceptReason }
+  | { readonly kind: 'reject'; readonly reason: RejectReason };
 
 /** What the last command did, shown once the item has been read again. */
 export interface ReviewResult {
@@ -84,7 +86,7 @@ export class ReviewStore {
 
   private send(draftId: string, proposalId: string, command: ReviewCommand): Observable<unknown> {
     return command.kind === 'accept'
-      ? this.api.acceptProposal(draftId, proposalId)
+      ? this.api.acceptProposal(draftId, proposalId, command.reason)
       : this.api.rejectProposal(draftId, proposalId, command.reason);
   }
 

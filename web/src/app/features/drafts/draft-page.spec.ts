@@ -31,7 +31,7 @@ function approval(subjectRef: string): Decision {
   };
 }
 
-function detail(state: DraftSummary['state'], history: Decision[] = []): DraftDetail {
+function detail(state: DraftSummary['state'], history: Decision[] = [], undecided = 0): DraftDetail {
   return {
     draft: {
       draftId: 'd-1',
@@ -44,7 +44,7 @@ function detail(state: DraftSummary['state'], history: Decision[] = []): DraftDe
       unitCount: 2,
       sourcePublished: null,
       editionNote: null,
-      proposalCounts: { aiProposed: 0, verifierFailed: 0, accepted: 1, rejected: 0 },
+      proposalCounts: { aiProposed: undecided, verifierFailed: 0, accepted: 1, rejected: 0 },
     },
     latestValidation: null,
     history,
@@ -143,6 +143,27 @@ describe('DraftPage', () => {
     expect(text()).toContain('Draft validated.');
     expect(button('Approve draft')).toBeDefined();
     expect(document.activeElement).toBe((fixture.nativeElement as HTMLElement).querySelector('.result'));
+  });
+
+  it('RGWUX06 RGWUX07 does not offer validate while a proposal is undecided and names the next step', async () => {
+    await render(detail('DRAFT_AI_PROPOSED', [], 1));
+    const next = (fixture.nativeElement as HTMLElement).querySelector('.next-step');
+    expect(next?.getAttribute('aria-live')).toBe('polite');
+    expect(next?.textContent?.trim()).toBe('Next: decide 1 proposal');
+    expect(button('Validate draft')).toBeUndefined();
+    expect(text()).toContain('Decide the 1 undecided proposal before validating.');
+  });
+
+  it('RGWUX07 updates the next step from the draft read after each command', async () => {
+    await render(detail('DRAFT_AI_PROPOSED'));
+    const next = () => (fixture.nativeElement as HTMLElement).querySelector('.next-step')?.textContent?.trim();
+    expect(next()).toBe('Next: validate');
+    button('Validate draft')?.click();
+    await answerWith('validate', answer('VALIDATED'), detail('VALIDATED'));
+    expect(next()).toBe('Next: approve (catalog reviewer)');
+    button('Approve draft')?.click();
+    await answerWith('approve', answer('HUMAN_APPROVED'), detail('HUMAN_APPROVED', [approval('reviewer-1')]));
+    expect(next()).toBe('Next: publish (a different operator)');
   });
 
   it('RGWUX04 lists validation findings in words with their codes', async () => {

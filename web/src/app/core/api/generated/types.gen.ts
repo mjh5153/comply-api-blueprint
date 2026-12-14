@@ -8,6 +8,13 @@ export type RejectRequest = {
     reason: 'SOURCE_DEFECT' | 'PARSER_DEFECT' | 'SUPERSEDED_BY_NEWER_DRAFT' | 'OUT_OF_SCOPE' | 'OTHER' | 'NOT_ENTAILED' | 'CITATION_WRONG' | 'LOGIC_ERROR';
 };
 
+export type AcceptRequest = {
+    /**
+     * ENTAILED_AS_CITED, the cited text supports the rule as written; VERIFIED_AGAINST_SOURCE, checked against the source beyond the cited units; MINOR_WORDING_ONLY, any wording issue does not change applicability.
+     */
+    reason: 'ENTAILED_AS_CITED' | 'VERIFIED_AGAINST_SOURCE' | 'MINOR_WORDING_ONLY';
+};
+
 export type ReviewResponse = {
     draftId: string;
     state: 'DRAFT_PARSED' | 'DRAFT_AI_PROPOSED' | 'VALIDATED' | 'HUMAN_APPROVED' | 'PUBLISHED' | 'SUPERSEDED' | 'WITHDRAWN' | 'REJECTED';
@@ -29,8 +36,21 @@ export type Problem = {
 export type StartRunResponse = {
     runId: string;
     state: 'STAGED' | 'FAILED_CLOSED';
+    /**
+     * PROPOSED when STAGED with at least one proposal, NO_PROPOSALS when STAGED with none, FAILED_CLOSED otherwise.
+     */
+    outcome: 'PROPOSED' | 'NO_PROPOSALS' | 'FAILED_CLOSED';
     reason: 'SCHEMA_INVALID' | 'OPERATION_NOT_ALLOWED' | 'COUNT_EXCEEDED' | 'CITATION_UNKNOWN' | 'LEAK_DETECTED' | 'SIZE_EXCEEDED' | 'TRANSITION_NOT_ALLOWED' | 'MODEL_ERROR' | 'MODEL_TIMEOUT' | 'BUDGET_UNITS' | 'BUDGET_CALLS' | 'BUDGET_TOKENS' | 'BUDGET_TIME' | 'BUDGET_COST' | 'SOURCE_UNREADABLE' | 'VERIFIER_INVALID' | 'ROUTE_UNKNOWN' | 'TOOL_DENIED' | 'ABANDONED';
     proposalIds: Array<string>;
+    /**
+     * Units per change-impact class. All four are present; all are 0 when the run ended before change impact.
+     */
+    impactCounts: {
+        NEW: number;
+        SUBSTANTIVE: number;
+        EDITORIAL: number;
+        UNCHANGED: number;
+    };
 };
 
 export type ProposalListResponse = {
@@ -87,6 +107,9 @@ export type Decision = {
     outcome: 'SUCCEEDED' | 'FAILED';
     role: string | null;
     subjectRef: string;
+    /**
+     * A reject reason on REJECT and REJECT_PROPOSAL, an accept reason on ACCEPT_PROPOSAL, else null. An accept recorded before RGW-6 has null.
+     */
     reason: string | null;
     findings: Array<string>;
     decidedAt: string;
@@ -528,7 +551,7 @@ export type StartAiProposalRunResponses = {
 export type StartAiProposalRunResponse = StartAiProposalRunResponses[keyof StartAiProposalRunResponses];
 
 export type AcceptAiProposalData = {
-    body?: never;
+    body: AcceptRequest;
     path: {
         draftId: string;
         proposalId: string;

@@ -140,21 +140,31 @@
       @if (showAccept() || showReject()) {
         <div class="actions">
           @if (showAccept()) {
-            <div>
+            <fieldset>
+              <legend id="accept-legend">Reason for accepting</legend>
+              <mat-radio-group
+                [value]="acceptReason()"
+                (change)="chooseAcceptReason($event.value)"
+                aria-labelledby="accept-legend"
+              >
+                @for (option of acceptReasons; track option.code) {
+                  <mat-radio-button [value]="option.code">{{ option.label }}</mat-radio-button>
+                }
+              </mat-radio-group>
               <button
                 mat-flat-button
                 type="button"
-                [disabled]="!sourceOpen() || store.busy()"
+                [disabled]="acceptHint() !== null || store.busy()"
                 disabledInteractive
-                [attr.aria-describedby]="sourceOpen() ? null : 'accept-hint'"
+                [attr.aria-describedby]="acceptHint() === null ? null : 'accept-hint'"
                 (click)="accept()"
               >
                 Accept proposal
               </button>
-              @if (!sourceOpen()) {
-                <p id="accept-hint">Open the source text before accepting.</p>
+              @if (acceptHint(); as hint) {
+                <p id="accept-hint">{{ hint }}</p>
               }
-            </div>
+            </fieldset>
           }
           @if (showReject()) {
             <fieldset>

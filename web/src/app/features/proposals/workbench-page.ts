@@ -1,4 +1,4 @@
-// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-05
+// implements: RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-05, RGW-UX-07
 import { DatePipe, JsonPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -18,10 +18,10 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
 import { RouterLink } from '@angular/router';
-import type { RejectReason } from '../../core/api/comply-api';
+import type { AcceptReason, RejectReason } from '../../core/api/comply-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { DecisionHistory } from '../../shared/ui/decision-history';
-import { REJECT_REASONS, draftStateLabel, proposalFindingLabel, proposalStatusLabel } from '../../shared/ui/labels';
+import { ACCEPT_REASONS, REJECT_REASONS, draftStateLabel, proposalFindingLabel, proposalStatusLabel } from '../../shared/ui/labels';
 import { PredicateTree } from './predicate-tree';
 import { type ReviewCommand, ReviewStore } from './review-store';
 import { readProposal, unitText } from './rule-proposal';
@@ -50,6 +50,7 @@ export class WorkbenchPage {
   protected readonly sourceOpen = signal(false);
   protected readonly rawOpen = signal(false);
   protected readonly reason = signal<RejectReason | null>(null);
+  protected readonly acceptReason = signal<AcceptReason | null>(null);
   private readonly resultRegion = viewChild<ElementRef<HTMLElement>>('result');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private opened = false;
@@ -92,6 +93,7 @@ export class WorkbenchPage {
   protected readonly stateLabel = draftStateLabel;
   protected readonly findingLabel = proposalFindingLabel;
   protected readonly rejectReasons = REJECT_REASONS;
+  protected readonly acceptReasons = ACCEPT_REASONS;
 
   constructor() {
     effect(() => {
@@ -101,6 +103,7 @@ export class WorkbenchPage {
         this.sourceOpen.set(false);
         this.rawOpen.set(false);
         this.reason.set(null);
+        this.acceptReason.set(null);
         void this.store.open(draftId, proposalId);
         // Moving to another proposal keeps this page, so focus would fall to the body; the heading takes it instead.
         if (this.opened) {
@@ -111,12 +114,26 @@ export class WorkbenchPage {
     });
   }
 
-  /** Accept stays focusable while disabled so its hint is announced; a click then does nothing. */
+  /** Accept stays focusable while disabled (source closed, or no reason yet) so its hint is announced. */
   protected accept(): void {
-    if (this.sourceOpen() && !this.store.busy()) {
-      void this.run({ kind: 'accept' });
+    const reason = this.acceptReason();
+    if (this.sourceOpen() && reason !== null && !this.store.busy()) {
+      void this.run({ kind: 'accept', reason });
     }
   }
+
+  protected chooseAcceptReason(value: AcceptReason): void {
+    this.acceptReason.set(value);
+  }
+
+  /** The first missing step names the hint, so a screen reader hears why accept is unavailable. */
+  protected readonly acceptHint = computed(() =>
+    !this.sourceOpen()
+      ? 'Open the source text before accepting.'
+      : this.acceptReason() === null
+        ? 'Choose a reason before accepting.'
+        : null,
+  );
 
   /** Reject also stays focusable while disabled so its hint is announced; a click then does nothing. */
   protected reject(): void {

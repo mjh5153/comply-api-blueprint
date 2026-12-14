@@ -1,4 +1,4 @@
-// implements: RGW-UX-01, RGW-UX-04, RGW-UX-05
+// implements: RGW-UX-01, RGW-UX-04, RGW-UX-05, RGW-UX-06, RGW-UX-07
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -25,7 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CONFIRM_CONSEQUENCE_ID, ConfirmDialog, type ConfirmData } from '../../shared/ui/confirm-dialog';
 import { DecisionHistory } from '../../shared/ui/decision-history';
 import { DRAFT_REJECT_REASONS, draftStateLabel, rejectReasonLabel, validationFindingLabel } from '../../shared/ui/labels';
-import { draftActions } from './draft-actions';
+import { draftActions, nextStep } from './draft-actions';
 import { type DraftCommand, PublicationStore } from './publication-store';
 
 /**
@@ -52,9 +52,21 @@ export class DraftPage {
   protected readonly reason = signal<RejectReason | null>(null);
   private readonly resultRegion = viewChild<ElementRef<HTMLElement>>('result');
 
+  /** Awaiting review plus verifier failed: both block validation (ProposalStatus.undecided on the server). */
+  private readonly undecided = computed(() => {
+    const counts = this.store.draft()?.draft.proposalCounts;
+    return counts === undefined ? 0 : counts.aiProposed + counts.verifierFailed;
+  });
   protected readonly actions = computed(() => {
     const detail = this.store.draft();
-    return detail === null ? null : draftActions(detail.draft.state, this.auth.me(), detail.history);
+    return detail === null
+      ? null
+      : draftActions(detail.draft.state, this.auth.me(), detail.history, this.undecided());
+  });
+  /** Read again after every command and reload, so it always follows the state the server returned. */
+  protected readonly next = computed(() => {
+    const detail = this.store.draft();
+    return detail === null ? null : nextStep(detail.draft.state, this.undecided());
   });
   protected readonly anyAction = computed(() => {
     const actions = this.actions();

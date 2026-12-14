@@ -84,9 +84,10 @@ describe('ReviewStore', () => {
 
   it('RGWUX03 shows nothing as decided until the server answers, then reads the item again', async () => {
     await opened();
-    const done = store.decide({ kind: 'accept' });
+    const done = store.decide({ kind: 'accept', reason: 'ENTAILED_AS_CITED' });
     const command = backend.expectOne(`${DRAFT}/ai-proposals/p-1/accept`);
     expect(command.request.method).toBe('POST');
+    expect(command.request.body).toEqual({ reason: 'ENTAILED_AS_CITED' });
     expect(store.busy()).toBe(true);
     expect(store.result()).toBeNull();
     expect(store.proposal()?.status).toBe('AI_PROPOSED');
@@ -122,7 +123,7 @@ describe('ReviewStore', () => {
 
   it('RGWUX04 names a state this release does not know by its code after a conflict', async () => {
     await opened();
-    const done = store.decide({ kind: 'accept' });
+    const done = store.decide({ kind: 'accept', reason: 'ENTAILED_AS_CITED' });
     backend
       .expectOne(`${DRAFT}/ai-proposals/p-1/accept`)
       .flush({ status: 409, code: 'ILLEGAL_TRANSITION' }, { status: 409, statusText: 'Conflict' });

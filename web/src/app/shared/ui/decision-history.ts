@@ -1,8 +1,8 @@
-// implements: RGW-UX-03
+// implements: RGW-UX-03, RGW-UX-07
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { Decision } from '../../core/api/generated';
-import { actionLabel, rejectReasonLabel } from './labels';
+import { actionLabel, decisionReasonLabel } from './labels';
 
 /** Recorded decisions as the server returned them, oldest first. Times are shown in UTC. */
 @Component({
@@ -31,7 +31,7 @@ import { actionLabel, rejectReasonLabel } from './labels';
               <td>{{ actionLabel(decision.action) }}</td>
               <td>{{ decision.outcome === 'SUCCEEDED' ? 'Succeeded' : 'Failed' }}</td>
               <td>{{ decision.subjectRef }}</td>
-              <td>{{ decision.reason === null ? '' : rejectReasonLabel(decision.reason) }}</td>
+              <td>{{ reasonLabel(decision.action, decision.reason) }}</td>
               <td>
                 @for (finding of decision.findings; track $index) {
                   <code>{{ finding }}</code>{{ $last ? '' : ', ' }}
@@ -53,5 +53,5 @@ export class DecisionHistory {
   readonly decisions = input.required<readonly Decision[]>();
   readonly caption = input('Decision history');
   protected readonly actionLabel = actionLabel;
-  protected readonly rejectReasonLabel = rejectReasonLabel;
+  protected readonly reasonLabel = decisionReasonLabel;
 }

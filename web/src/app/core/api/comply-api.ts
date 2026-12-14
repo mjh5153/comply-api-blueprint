@@ -1,10 +1,11 @@
-// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03, RGW-UX-04
+// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03, RGW-UX-04, RGW-UX-07
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { APP_CONFIG } from '../config/app-config';
 import type {
   AcceptAiProposalData,
+  AcceptRequest,
   ApproveDraftData,
   DraftDetail,
   GetAiProposalData,
@@ -26,6 +27,7 @@ import type { Me } from './me';
 
 export type ProposalStatus = ProposalSummaryPage['items'][number]['status'];
 export type RejectReason = RejectRequest['reason'];
+export type AcceptReason = AcceptRequest['reason'];
 export type DraftState = ReviewResponse['state'];
 export type ValidationFinding = ReviewResponse['findings'][number];
 
@@ -67,9 +69,10 @@ export class ComplyApi {
     return this.http.get<ProposalDetail>(this.origin + expand(path, { draftId, proposalId }));
   }
 
-  acceptProposal(draftId: string, proposalId: string): Observable<ProposalDecisionResponse> {
+  acceptProposal(draftId: string, proposalId: string, reason: AcceptReason): Observable<ProposalDecisionResponse> {
     const path: AcceptAiProposalData['url'] = '/v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/accept';
-    return this.http.post<ProposalDecisionResponse>(this.origin + expand(path, { draftId, proposalId }), null);
+    const body: AcceptAiProposalData['body'] = { reason };
+    return this.http.post<ProposalDecisionResponse>(this.origin + expand(path, { draftId, proposalId }), body);
   }
 
   rejectProposal(draftId: string, proposalId: string, reason: RejectReason): Observable<ProposalDecisionResponse> {

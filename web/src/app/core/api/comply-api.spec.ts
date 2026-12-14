@@ -57,11 +57,11 @@ describe('ComplyApi', () => {
     await result;
   });
 
-  it('RGWUX03 accepts with no body and rejects with only the reason code', async () => {
-    const accepted = firstValueFrom(api.acceptProposal('d-1', 'p-1'));
+  it('RGWUX03 RGWUX07 accepts and rejects with only the reason code', async () => {
+    const accepted = firstValueFrom(api.acceptProposal('d-1', 'p-1', 'ENTAILED_AS_CITED'));
     const accept = backend.expectOne(`${DRAFTS}/d-1/ai-proposals/p-1/accept`);
     expect(accept.request.method).toBe('POST');
-    expect(accept.request.body).toBeNull();
+    expect(accept.request.body).toEqual({ reason: 'ENTAILED_AS_CITED' });
     accept.flush({ proposalId: 'p-1', status: 'ACCEPTED' });
     await expect(accepted).resolves.toEqual({ proposalId: 'p-1', status: 'ACCEPTED' });
 

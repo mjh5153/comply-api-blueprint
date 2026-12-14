@@ -67,6 +67,7 @@
 
   <section aria-labelledby="commands-heading">
     <h2 id="commands-heading">Review and publication</h2>
+    <p class="next-step" aria-live="polite">{{ next() ?? '' }}</p>
     @if (actions(); as actions) {
       @for (note of actions.notes; track note) {
         <p>{{ note }}</p>
