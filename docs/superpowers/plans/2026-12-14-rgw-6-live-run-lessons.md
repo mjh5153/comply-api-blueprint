@@ -50,7 +50,7 @@
 - Source of the findings: `docs/superpowers/evidence/RGW-5-gate.md` §15.
 - The Gate B decisions below amend the RGW-6 spec once approved.
 
-**Status:** Awaiting Gate B.
+**Status:** Gate B approved 2026-12-14. Executing.
 
 ## Decisions for Gate B
 
