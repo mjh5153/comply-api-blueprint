@@ -235,4 +235,12 @@ All 15 Java test names in section 2 are in those reports, none with a failure or
 
 ## 11. PROC-08
 
-Pending human approval.
+Approved by the human on 2026-12-15 ("Approve proc08"), on e34837c.
+
+The final whole-branch review (opus, 834f19e..e34837c) said "ready to merge with fixes". The human approved PROC-08 as it stands, with these left open for later:
+- No test pins `explanation.v2` as the default prompt version (RGW-API-09).
+- `docs/runbooks/agent-proposals.md` still describes the old contract: no accept body, no `outcome` or `impactCounts`, rate defaults, location from `region`, and no startup guard.
+- The deploy and rollback coupling is not written down for operators. Accept fails while the API and web differ in either direction. Rolling back only the API image on a V14 database breaks accept. R14 refuses once reasoned accepts exist.
+- The R14 comment should say to run it in one transaction, and it names the wrong failing constraint.
+- With AI off, Terraform sends rates `"0"` rather than blank (a D17 wording decision).
+- The RGW-OPS-02 spec row text still requires the `http_status` tag that D1 dropped.
