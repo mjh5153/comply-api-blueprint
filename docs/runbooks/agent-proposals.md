@@ -29,16 +29,22 @@ The feature is off by default. To enable it on `comply-api`, set:
 
 These are configuration, not secrets. The per-call timeout is `comply.ai.vertex.timeout` (`PT30S`).
 The cost model is `comply.ai.cost.input-micros-per-1k` and `comply.ai.cost.output-micros-per-1k`, from
-`COMPLY_AI_COST_INPUT_MICROS_PER_1K` and `COMPLY_AI_COST_OUTPUT_MICROS_PER_1K` (defaults 300 and 2500). Set them to
-the model's list price per 1,000 tokens, in micro-dollars. A call costs
+`COMPLY_AI_COST_INPUT_MICROS_PER_1K` and `COMPLY_AI_COST_OUTPUT_MICROS_PER_1K`. There are no default rates. Set them
+to the model's list price per 1,000 tokens, in micro-dollars. A call costs
 `(inputTokens x input + outputTokens x output) / 1000` micro-dollars, using integer division. This is the recorded
 cost the budgets use; the bill is what Google charges.
 
 On Cloud Run, Terraform sets all of these from `modules/comply-stack` (RGW-5): the flag from `ai_proposals_enabled`,
-the project from `project_id`, the location from `region`, the model from `ai_model_id` and the rates from
+the project from `project_id`, the location from `ai_vertex_location`, the model from `ai_model_id` and the rates from
 `ai_cost_input_micros_per_1k` and `ai_cost_output_micros_per_1k`. Prod's API gets the same settings with the flag false and no model ID; only dev's approved apply turns the flag on. While the
 flag is on, and only then, the API's service account holds `roles/aiplatform.user`; Terraform refuses the flag without
-a model ID. Each change to these settings is its own approved apply.
+a model ID, an `ai_vertex_location` (there is no fallback to `region`) and both rates. Each change to these settings is its own approved apply.
+
+With the flag on, the API refuses to start unless the model id, the location and both rates are set. The message is
+`AI is enabled, so these must be set: ` followed by each unset key (`comply.ai.vertex.model-id`,
+`comply.ai.vertex.location`, `comply.ai.cost.input-micros-per-1k`, `comply.ai.cost.output-micros-per-1k`). The same
+guard applies when the explanations flag is on. With both flags off, a missing rate is 0 because nothing calls a
+model. A rate that is not a whole number of at least 0 also fails startup.
 
 With the project **or** the location blank, a model gateway that fails every call is wired, so every run ends
 `FAILED_CLOSED` with reason `MODEL_ERROR`. This is the safe state when the flag is on but Vertex is not configured.
@@ -56,13 +62,21 @@ All four need the operator tenant and the `CATALOG_REVIEWER` role. When the flag
 
 | Endpoint | Body | Response |
 |---|---|---|
-| `POST /v1/admin/catalog-drafts/{draftId}/ai-proposals` | none | `200` `{"runId", "state": "STAGED" or "FAILED_CLOSED", "reason": null or a fail reason, "proposalIds": [...]}` |
+| `POST /v1/admin/catalog-drafts/{draftId}/ai-proposals` | none | `200` `{"runId", "state": "STAGED" or "FAILED_CLOSED", "outcome": "PROPOSED", "NO_PROPOSALS" or "FAILED_CLOSED", "reason": null or a fail reason, "proposalIds": [...], "impactCounts": {"NEW", "SUBSTANTIVE", "EDITORIAL", "UNCHANGED"}}` |
 | `GET /v1/admin/catalog-drafts/{draftId}/ai-proposals` | none | `200` `{"draftId", "proposals": [{"proposalId", "unitLocator", "status", "proposal": <rule-proposal/1 document>, "findings": [{"code", "locator"}]}]}` |
-| `POST /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/accept` | none | `200` `{"proposalId", "status": "ACCEPTED"}` |
+| `POST /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/accept` | `{"reason": "<AcceptReason>"}` | `200` `{"proposalId", "status": "ACCEPTED"}` |
 | `POST /v1/admin/catalog-drafts/{draftId}/ai-proposals/{proposalId}/reject` | `{"reason": "<RejectReason>"}` | `200` `{"proposalId", "status": "REJECTED"}` |
 
 The reject reasons are `NOT_ENTAILED`, `CITATION_WRONG`, `LOGIC_ERROR` and the five Phase 3a reasons. A
 `VERIFIER_FAILED` proposal can only be rejected. A bad or missing reject body is 400 `INVALID_REQUEST`.
+
+The accept reasons are `ENTAILED_AS_CITED`, `VERIFIED_AGAINST_SOURCE` and `MINOR_WORDING_ONLY`. The reason is
+required: a missing body, a missing or unknown reason, or an extra property is 400 `INVALID_REQUEST`.
+
+`outcome` tells a staged run from an empty one: `PROPOSED` means at least one proposal was staged (a proposal that
+failed verification still counts), `NO_PROPOSALS` means the run completed and the model classified no unit as
+needing a rule, and `FAILED_CLOSED` is a run that failed closed. `impactCounts` counts the run's units by impact
+class, with all four classes present and zero when empty. `ops/rgw5/ai_run.py` exits 3 on `NO_PROPOSALS`.
 
 Errors are problem documents with `type` `urn:comply:problem:` plus the lower-hyphen code:
 
@@ -78,6 +92,23 @@ Errors are problem documents with `type` `urn:comply:problem:` plus the lower-hy
 | `UNAVAILABLE` | 503 | Storage or an unexpected failure. A run that fails this way is recorded `FAILED_CLOSED`/`ABANDONED`. |
 
 A run that fails closed is still a `200` with `state` `FAILED_CLOSED` and a `reason`. It is not an HTTP error.
+
+### Deploy and rollback
+
+Deploy the API and the web app together. Accept fails while they differ, in both directions: an old web app sends no
+body, and the API now requires one; a new web app sends a reason body, and an old API refuses any body on accept
+(`requireNoBody`). A browser that still holds the old single-page app fails on accept until it reloads.
+
+Do not roll back the API image alone on a database that has migration V14. Flyway ignores a migration it does not
+know, so the old code starts, but it writes a null reason on accept, and `review_decision_reason_by_action` refuses
+that row: every accept fails. Roll the web app and the API back together, and roll the schema back with the scripts in
+"Rolling back a migration" in `operations.md` only if the older schema is wanted.
+
+`db/rollback/R14__accept_reason.sql` refuses once any accept with a reason is stored: the old
+`review_decision_reason_check` does not list the accept codes, so it fails to add and the script stops. This is by
+design, because decisions are append-only. It needs an operator decision before it can run. Run it in one
+transaction (`psql -1` or `--single-transaction`); otherwise the first statement commits and a later failure leaves
+the column with no constraint.
 
 ## Reading a failed run
 
