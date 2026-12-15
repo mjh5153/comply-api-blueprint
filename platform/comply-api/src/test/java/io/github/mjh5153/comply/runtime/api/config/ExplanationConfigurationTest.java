@@ -10,15 +10,23 @@ import io.github.mjh5153.comply.inference.domain.ModelRequest;
 import io.github.mjh5153.comply.scan.application.ScanReads;
 import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
 
-/** Explanations never start without a spend ceiling and a model id (SEC-06). */
-@Implements({"SEC-06"})
+/**
+ * Explanations never start without a spend ceiling and a model id (SEC-06); the default prompt version is
+ * explanation.v2 in the code and in application.yaml (RGW-API-09).
+ */
+@Implements({"SEC-06", "RGW-API-09"})
 class ExplanationConfigurationTest {
     private static final String P = "comply.ai.explanations.";
     private static final List<String> LIMIT_KEYS = List.of("max-in-flight", "per-minute", "max-input-tokens",
@@ -107,6 +115,26 @@ class ExplanationConfigurationTest {
             assertThat(root).isInstanceOf(IllegalStateException.class);
             assertThat(root.getMessage()).contains(P + "limits.max-output-tokens").doesNotContain(above);
         });
+    }
+
+    @Test
+    @Tag("RGW-API-09")
+    void RGWAPI09_theCodeDefaultPromptVersionIsExplanationV2() {
+        // allSet() never sets comply.ai.explanations.prompt-version, so the bean takes the @Value fallback.
+        runner().withPropertyValues(allSet().toArray(String[]::new)).run(context -> {
+            assertThat(context).hasNotFailed();
+            Field field = ExplainScan.class.getDeclaredField("promptVersion");
+            field.setAccessible(true);
+            assertThat(field.get(context.getBean(ExplainScan.class))).isEqualTo("explanation.v2");
+        });
+    }
+
+    @Test
+    @Tag("RGW-API-09")
+    void RGWAPI09_theApplicationYamlDefaultPromptVersionIsExplanationV2() throws IOException {
+        PropertySource<?> yaml = new YamlPropertySourceLoader()
+                .load("application", new ClassPathResource("application.yaml")).get(0);
+        assertThat(yaml.getProperty(P + "prompt-version")).isEqualTo("explanation.v2");
     }
 
     private static Throwable rootCause(Throwable failure) {
