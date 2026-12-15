@@ -244,3 +244,12 @@ The final whole-branch review (opus, 834f19e..e34837c) said "ready to merge with
 - The R14 comment should say to run it in one transaction, and it names the wrong failing constraint.
 - With AI off, Terraform sends rates `"0"` rather than blank (a D17 wording decision).
 - The RGW-OPS-02 spec row text still requires the `http_status` tag that D1 dropped.
+
+### Addendum, 2026-12-15: fixes after PROC-08
+
+The first four items above were fixed after approval, in one fix pass, and given a scoped re-review that found all three findings addressed:
+- `f13b10a`: two `RGWAPI09_` tests in `ExplanationConfigurationTest` pin `explanation.v2` as the default, in code and in `application.yaml`. Both fail with either default reverted to v1, and pass as committed.
+- `2628ab6`: `docs/runbooks/agent-proposals.md` now covers the accept body and reasons, `outcome` and `impactCounts`, no rate defaults, the startup guard, the required `ai_vertex_location`, and a "Deploy and rollback" section (deploy API and web together; an API-only rollback on V14 breaks accept; R14 refuses once reasoned accepts exist).
+- `8b22560`: the R14 comment says to run it in one transaction and names `review_decision_reason_check`. No SQL changed.
+
+Tests run: ExplanationConfigurationTest 6/6, MigrationRollbackIT and AcceptReasonMigrationIT 3/3, InfraPolicyTest, ArchitectureTest and the traceability tests 60/60. The full gate build was not re-run. Still open: the runbook paragraph on a blank project or location (lines 49-51) needs a wording fix to match the new guard; the AI-off `"0"` values (D17); the RGW-OPS-02 row text.
