@@ -2,7 +2,7 @@
 
 - Spec: `docs/superpowers/specs/2026-12-14-rgw-6-live-run-lessons-design.md` (Gate A, approved 2026-12-14 on 79d7113, recorded at 01813dd)
 - Plan: `docs/superpowers/plans/2026-12-14-rgw-6-live-run-lessons.md` (Gate B approved 2026-12-14, recorded at 834f19e)
-- Branch: `worktree-comply-crawler-normalizer-scan`. Sections 1 to 8 are local only. Nothing was pushed, planned, applied or deployed, and no Google Cloud call was made. Sections 9 to 11 are filled in by Task 9.
+- Branch: `worktree-comply-crawler-normalizer-scan`. Everything here is local. Nothing was pushed, planned, applied or deployed, and no Google Cloud call was made.
 
 ## 1. Commits
 
@@ -17,11 +17,13 @@
 | 5 | cf4e744 | Require a reason on every accept |
 | 6 | fcf448d | Ignore the service-level scaling block and drop the AI rate defaults in Terraform |
 | 7 | 9b84f5d | Hold validate until proposals are decided, name the next step and ask for an accept reason |
-| 8 | (this file's commit) | Record the RGW-6 local checks and the security and accessibility passes |
+| 8 | 12ed4fd | Record the RGW-6 local checks and the security and accessibility passes |
+
+Task 9's own commit, "Record the RGW-6 gate evidence", is not listed: a commit cannot name its own hash. It is the commit that adds this section; `git log` shows it.
 
 ## 2. What is now verified locally
 
-All nine RGW-6 rows are register rows in section A.24 (status PLANNED until Task 9). Test names are exact.
+All nine RGW-6 rows are register rows in section A.24 (status IMPLEMENTED since Task 9). Test names are exact.
 
 | Requirement | Where | Proof |
 |---|---|---|
@@ -38,7 +40,7 @@ All nine RGW-6 rows are register rows in section A.24 (status PLANNED until Task
 | RGW-UX-06, RGW-UX-07 (`P` rows) | `web/e2e-journey/journey.spec.ts`, real API with axe | `RGWUX04 RGWUX05 RGWUX06 RGWUX07 two operators take a draft from AI proposal to published by keyboard alone, with no axe violations` (section 7, run 1 of section 8) |
 | RGW-API-10 (script) | `ops/rgw5/test_rgw5.py`, 10 tests (RGW-5: 9) | Ran 10 tests, OK (section 8, item 10); `ai_run.py` reports `outcome` and `impactCounts` and exits 0, 1 or 3 (D10) |
 
-Unit: 103 tests in 20 files (RGW-5: 97 in 20). Playwright against the fakes: 18 (unchanged). Journey: 7. Ops: 10 in `ops/rgw5` and 9 in `ops/p5b`. Java: 889 tests (section 8).
+Unit: 103 tests in 20 files (RGW-5: 97 in 20). Playwright against the fakes: 18 (unchanged). Journey: 7. Ops: 10 in `ops/rgw5` and 9 in `ops/p5b`. Java: 889 tests (sections 8 and 9).
 
 ## 3. Findings closed
 
@@ -54,7 +56,7 @@ RGW-5 evidence section 15, "New findings from the dev deploy", in scope per spec
 
 ## 4. Gate B decisions applied
 
-Approved by the human on 2026-12-14, recorded at 834f19e, with D1–D21 as written. The plan's own record reads "Gate B approved 2026-12-14. Executing."; the human's exact words are not in the plan or the task reports, so none are quoted here. Verbatim from the plan:
+Approved by the human on 2026-12-14, recorded at 834f19e, with D1–D21 as written. The human's words were exactly: "Approve gate B". Verbatim from the plan:
 
 1. **D1: the failed-call log (RGW-OPS-02, spec §4.1).**
    - The WARN line is written by `ThrottleLoggingModelGateway`, which already wraps every model call and already knows the model, not by `VertexModelGateway`. It is a structured line, `model call failed`, with key-value fields `event=model_call_failed`, `model_kind`, `http_status`, `provider_status`, `model_id` and `location`, like the other structured logs, instead of the spec's text line `vertex call failed status=… code=…`.
@@ -213,12 +215,24 @@ Lock files: `infra/terraform/env/dev/.terraform.lock.hcl` and `env/prod/.terrafo
 
 ## 9. Gate build
 
-Pending: Task 9.
+| Item | Value |
+|---|---|
+| Command | `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=RGW-6 -Dcomply.gate=true` |
+| Commit | 12ed4fd, with Task 9's register edits (spec section A.24 and `platform/README.md`) in the working tree, not yet committed |
+| Result | BUILD SUCCESS, all 8 modules; the traceability check passed with the nine RGW-6 rows IMPLEMENTED |
+| Finished | 2026-12-14T21:07:50-05:00 |
+| Total time | 14:40 min |
+| Tests | 889 run, 0 failures, 0 errors, 0 skipped: unit 556 (surefire), integration 333 (failsafe), summed from the `platform/*/target/{surefire,failsafe}-reports/TEST-*.xml` files |
+
+All 15 Java test names in section 2 are in those reports, none with a failure or error. The only thing the gate run did not cover is that the build ran before the commit of these edits, which change no code. No other Maven build was running when it started.
 
 ## 10. Still open
 
-Pending: Task 9.
+- The deferred checks of D20, at the next approved dev step: `No changes.` for the scaling block at the next approved dev plan (RGW-TF-02); the log line on a real failed reply (RGW-OPS-02); `NO_PROPOSALS` on a real run (RGW-API-10).
+- The `http_status` meter tag on `comply.agent.model_calls`, if D1's departure stands: it is not built, and is one more task if the human wants it.
+- Deploying the API and the web together (spec section 7: an older comply-web cannot accept), and turning AI on in dev. Each is its own approval.
+- Every item RGW-5 section 15 carries that RGW-6 leaves out (spec section 6), as is.
 
 ## 11. PROC-08
 
-Pending: Task 9.
+Pending human approval.
