@@ -6,6 +6,7 @@ import com.google.api.client.json.webtoken.JsonWebToken;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.identity.GoogleOidcVerifier.Reason;
 import io.github.mjh5153.comply.adapters.identity.testing.OidcTestTokens;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -22,7 +23,7 @@ class GoogleOidcVerifierTest {
     static final String AUDIENCE = "comply-api-scheduler";
     static final OidcTestTokens TOKENS = OidcTestTokens.generate();
     final GoogleOidcVerifier verifier = GoogleOidcVerifier.withKey(AUDIENCE,
-            Set.of(OidcTestTokens.SCHEDULER_EMAIL), TOKENS.publicKey(), Clock.systemUTC());
+            Set.of(OidcTestTokens.SCHEDULER_EMAIL), TOKENS.publicKey(), SystemClock.utc());
 
     @Test
     @Tag("SEC-01")

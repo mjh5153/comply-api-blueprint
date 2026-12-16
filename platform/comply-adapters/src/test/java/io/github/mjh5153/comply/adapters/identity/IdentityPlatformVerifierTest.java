@@ -7,6 +7,7 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.identity.IdentityPlatformVerifier.Reason;
 import io.github.mjh5153.comply.adapters.identity.testing.IdpTestTokens;
 import io.github.mjh5153.comply.adapters.identity.testing.OidcTestTokens;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -22,7 +23,7 @@ class IdentityPlatformVerifierTest {
     static final String PROJECT = IdpTestTokens.PROJECT;
     static final OidcTestTokens TOKENS = OidcTestTokens.generate();
     final IdentityPlatformVerifier verifier = IdentityPlatformVerifier.withKey(PROJECT, TOKENS.publicKey(),
-            Clock.systemUTC());
+            SystemClock.utc());
 
     static JsonWebToken.Payload claims() {
         return IdpTestTokens.claims(PROJECT, "tenant-a1b2", "user-1", "SCAN_OPERATOR", "CATALOG_REVIEWER");

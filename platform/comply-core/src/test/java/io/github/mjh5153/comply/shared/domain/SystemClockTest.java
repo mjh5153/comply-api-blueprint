@@ -27,4 +27,21 @@ class SystemClockTest {
         }
         assertThat(Clock.systemUTC().instant()).isCloseTo(clock.instant(), within(1, ChronoUnit.SECONDS));
     }
+
+    @Test
+    @Tag("SEC-06")
+    void SEC06_theProductionClockAnswersEveryClockMethodNotOnlyInstant() {
+        Clock clock = SystemClock.utc();
+
+        long before = System.currentTimeMillis();
+        long millis = clock.millis();
+        long after = System.currentTimeMillis();
+        assertThat(millis).isBetween(before, after);
+        assertThat(clock.instant().toEpochMilli()).isCloseTo(System.currentTimeMillis(), within(1_000L));
+        assertThat(clock.withZone(ZoneOffset.UTC)).isSameAs(clock);
+        Clock paris = clock.withZone(java.time.ZoneId.of("Europe/Paris"));
+        assertThat(paris.getZone()).isEqualTo(java.time.ZoneId.of("Europe/Paris"));
+        assertThat(paris.instant().getNano() % 1_000).isZero();
+        assertThat(paris.millis()).isPositive();
+    }
 }
