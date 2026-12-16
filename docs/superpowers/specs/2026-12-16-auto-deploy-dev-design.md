@@ -33,6 +33,7 @@ Terraform apply. Nothing on `main` changes.
 | D5 | Order: `comply-api` (waits until ready; migrates the schema), then `comply-scan-worker`, then the `comply-ingestion` job's image. The first failure stops the job. |
 | D6 | No new GCP grants and no Terraform change. Terraform keeps owning the images; the drift this creates is handled by `ops/dev/live_images.py` and a runbook rule (§4). |
 | D7 | A GitHub Environment `dev` holds two new variables, `COMPLY_PROJECT` and `COMPLY_REGION`, and records each deploy. |
+| D8 | Amendment (human, 2026-12-16, "google mirror"): CI pulls every Docker Hub image through Google's mirror, `mirror.gcr.io`, with no credentials (§7). Without it no CI run can go green, so `deploy-dev` could never run. |
 
 ## Changes
 
@@ -113,6 +114,28 @@ service and a job and checks the printed tfvars lines, and that an image without
   `gcloud run services update-traffic <service> --to-revisions=<previous>=100`; the Terraform rule from §4; prod unchanged.
 - `ops/dev/README.md`: what `live_images.py` does and how to run it and its tests.
 
+### 7. Docker Hub images through `mirror.gcr.io` (D8)
+
+Since 2026-12-16 about 20:14 UTC, GitHub's runners get `401 incorrect username or password` from Docker Hub's token
+endpoint (runs 49894389488 and 49897307075, two attempts), while Docker Hub reports no incident. Every image CI pulls
+from Docker Hub was checked on `mirror.gcr.io` on 2026-12-16 and is served there, at the same digests:
+
+| Image | Used by |
+|-------|---------|
+| `postgres:16-alpine`, `testcontainers/ryuk:0.12.0`, `fsouza/fake-gcs-server:1.56.1` | Testcontainers, in `platform` and `web-journey` |
+| `node:26.14.0-alpine@sha256:454d0b04…`, `nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4…` | `web/Dockerfile`, in `web` and `web-journey` |
+| `paketobuildpacks/builder-noble-java-tiny` (`sha256:ead07b16…`), `paketobuildpacks/ubuntu-noble-run-tiny` (`sha256:3ce6d912…`) | `spring-boot:build-image`, in `images` |
+
+- The `platform` and `web-journey` jobs set `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/` (job-level `env`,
+  not workflow-level, so `main`'s workflow stays an exact prefix for the DEC-PROTO check).
+- `web/Dockerfile`'s two `FROM` lines name `mirror.gcr.io/library/node` and `mirror.gcr.io/nginxinc/nginx-unprivileged`
+  with their existing digests, so the bytes are unchanged.
+- The `images` job passes `spring-boot.build-image.builder` and `spring-boot.build-image.runImage` as
+  `mirror.gcr.io/paketobuildpacks/...@sha256:...` (pinned: the job must never name `:latest`), plus
+  `spring-boot.build-image.trustBuilder=true`, because Spring Boot treats a builder name it does not recognise as untrusted.
+- The test code keeps its plain Docker Hub names; local runs are unchanged. The Render prototype's root `Dockerfile` is
+  not touched.
+
 ## Consequences
 
 - Every migration on `platform` reaches dev's database on the next green push, without a separate approval. Migrations
@@ -129,8 +152,7 @@ Each step needs its own human approval:
 2. Fast-forward and push `platform`.
 3. Watch the first `deploy-dev` run. It moves dev to the head of `platform`, including any pending migrations.
 
-CI must also be able to pull Docker Hub images again (CI runs 49894389488 and 49897307075 failed with Docker Hub 401s
-on the runners); that fix is separate from this spec.
+The first push also carries the mirror change (§7), which is what lets CI go green again.
 
 ## Out of scope
 
@@ -139,4 +161,4 @@ on the runners); that fix is separate from this spec.
 - Terraform changes, Terraform in CI, and Google Cloud Deploy.
 - Binary Authorization and a `cosign verify` gate before deploy.
 - An HTTP smoke test after deploy; Cloud Run's readiness is the gate.
-- The Docker Hub pull failures.
+- A Docker Hub login or credentials of any kind.
