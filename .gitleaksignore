@@ -68,3 +68,12 @@ f0262bdb9475bccccd97adc9e9d5f9326db7a341:platform/comply-traceability-check/src/
 # RGW-2: gate evidence prose quoting a TypeScript type annotation, not a value (reworded in aaadf34). Human decision 2026-12-05 (D19).
 5f1c368a5abf4c0ac84ba8b6b0416230c2ece59b:docs/superpowers/evidence/RGW-2-gate.md:property-password-literal:95
 5f1c368a5abf4c0ac84ba8b6b0416230c2ece59b:docs/superpowers/evidence/RGW-2-gate.md:property-password-literal:120
+
+# Platform deploy branch: false positives found by the first CI run on platform (run 49828204955). Human decision 2026-12-16.
+# Shell indirection and a test pattern for PGPASSWORD, runbook commands that read Secret Manager, gate evidence quoting them, and a test key.
+2e9c147625295d72a06881d11553f85db52b8a11:docs/runbooks/operations.md:property-password-literal:271
+439d33a3e21513eea9a2a53c4c2f8f7ff9572715:docs/superpowers/evidence/RGW-5-gate.md:property-password-literal:272
+981782f631b5313ea9766503392a89679e21ba03:platform/comply-traceability-check/src/test/java/io/github/mjh5153/comply/trace/InfraPolicyTest.java:property-password-literal:213
+9c20886b18f2a0a161351cefefc4742dfc0df44e:infra/terraform/modules/comply-stack/db-bootstrap.sh:property-password-literal:38
+c23bab99cc22231f983a9aa160cca5d9ee2d9b81:platform/comply-observability/src/test/java/io/github/mjh5153/comply/observability/TenantRefHasherTest.java:generic-api-key:51
+dec127c2e0c8b656b125486dc0f464d513b7ee7e:docs/runbooks/operations.md:property-password-literal:272
