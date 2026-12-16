@@ -38,6 +38,8 @@ jobs:
     permissions:
       contents: read
     env:
+      # Docker Hub refuses GitHub's runners (401 since 2026-12-16); Testcontainers pulls through Google's mirror.
+      TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -151,7 +153,10 @@ jobs:
             ref="$REGISTRY/$module:${{ github.sha }}"
             ./platform/mvnw -B -f platform/pom.xml -pl $module -am -DskipTests install
             ./platform/mvnw -B -f platform/pom.xml -pl $module -DskipTests spring-boot:build-image \
-              -Dspring-boot.build-image.classifier=exec -Dspring-boot.build-image.imageName="$ref"
+              -Dspring-boot.build-image.classifier=exec -Dspring-boot.build-image.imageName="$ref" \
+              -Dspring-boot.build-image.builder=mirror.gcr.io/paketobuildpacks/builder-noble-java-tiny@sha256:ead07b167ab6e86955533bfc1f0900dbe138f2afd445e328808167cd3ba58efa \
+              -Dspring-boot.build-image.runImage=mirror.gcr.io/paketobuildpacks/ubuntu-noble-run-tiny@sha256:3ce6d9122f214bcb9607645d47e6ee4a1e8ab9fabb921673227bccde7d25a590 \
+              -Dspring-boot.build-image.trustBuilder=true
             docker push "$ref"
             image="$REGISTRY/$module"
             digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$ref" | cut -d@ -f2)"
@@ -220,6 +225,9 @@ jobs:
     # with a scripted model, so no Vertex call; Playwright drives the locally built nginx image with only Google sign-in
     # mocked, and scans each screen with axe. Everything binds to localhost and nothing is pushed (RGW-5).
     runs-on: ubuntu-latest
+    env:
+      # Docker Hub refuses GitHub's runners (401 since 2026-12-16); Testcontainers pulls through Google's mirror.
+      TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
     permissions:
       contents: read
     steps:

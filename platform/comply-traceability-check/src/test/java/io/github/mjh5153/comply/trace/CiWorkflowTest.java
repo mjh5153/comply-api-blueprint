@@ -201,4 +201,29 @@ class CiWorkflowTest {
         // The web job reads no secrets, gets no identity token and pushes nothing.
         assertThat(web).doesNotContain("secrets.", "id-token", "docker push", "needs:");
     }
+
+    @Test
+    @Tag("GCP-09")
+    void GCP09_ciPullsEveryDockerHubImageThroughTheGoogleMirrorPinnedByDigest() throws Exception {
+        Path root = RepoPaths.repoRoot();
+        String workflow = Files.readString(root.resolve(CI));
+
+        for (String name : List.of("platform", "web-journey")) {
+            assertThat(job(workflow, name)).as(name).contains("TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/");
+        }
+        // Job-level only: the workflow head stays main's, for the DEC-PROTO prefix check.
+        assertThat(withoutTriggers(workflow).split("\n  build:", 2)[0]).doesNotContain("TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX");
+
+        String images = job(workflow, "images");
+        assertThat(images).contains(
+                "-Dspring-boot.build-image.builder=mirror.gcr.io/paketobuildpacks/builder-noble-java-tiny@sha256:ead07b167ab6e86955533bfc1f0900dbe138f2afd445e328808167cd3ba58efa",
+                "-Dspring-boot.build-image.runImage=mirror.gcr.io/paketobuildpacks/ubuntu-noble-run-tiny@sha256:3ce6d9122f214bcb9607645d47e6ee4a1e8ab9fabb921673227bccde7d25a590",
+                "-Dspring-boot.build-image.trustBuilder=true");
+
+        List<String> froms = Files.readString(root.resolve("web/Dockerfile")).lines()
+                .filter(line -> line.startsWith("FROM ")).toList();
+        assertThat(froms).hasSize(2).allSatisfy(from -> assertThat(from)
+                .startsWith("FROM mirror.gcr.io/")
+                .containsPattern("@sha256:[0-9a-f]{64}"));
+    }
 }
