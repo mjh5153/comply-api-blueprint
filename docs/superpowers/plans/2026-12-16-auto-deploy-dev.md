@@ -23,7 +23,7 @@ with `unittest` (`ops/dev`). No dependency changes.
 - This work: `docs/superpowers/specs/2026-12-16-auto-deploy-dev-design.md`, approved at Gate A on 2026-12-16 ("Approve", on 36264b2), with amendment D8 (§7, "google mirror", same message).
 - Context: ADR-014 (platform deploy branch); `docs/runbooks/operations.md` "Platform deploy branch".
 
-**Status:** Awaiting Gate B.
+**Status:** Gate B approved 2026-12-16 ("Approve", on a977dcf). Executing.
 
 ## Decisions for Gate B
 
