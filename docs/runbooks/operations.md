@@ -237,21 +237,31 @@ The platform never merges into `main`. `main` feeds Render (`render.yaml` deploy
   runs every CI job except `images`.
 - A push to `platform` runs the full CI, then the `images` job. It builds `comply-api`, `comply-scan-worker` and
   `comply-ingestion`, tags them with the commit, pushes them to `COMPLY_REGISTRY`, signs them keylessly and attests
-  the SBOM. It does not deploy.
+  the SBOM. The `images` job itself does not deploy.
 - GCP accepts CI sign-ins only from `refs/heads/platform` (`infra/terraform/modules/wif-github`).
-- Deploying to Cloud Run stays a manual Terraform apply of the image variables (`api_image`, `scan_worker_image`,
-  `ingestion_image`, `bootstrap_image`, `web_image`), each with approval.
+- A green push to `platform` now deploys dev (ADR-015). The `deploy-dev` job (environment `dev`) points `comply-api`,
+  then `comply-scan-worker`, then the `comply-ingestion` job at the digests `images` just pushed, and stops at the
+  first failure. Prod stays a manual, approved Terraform apply. `comply-web` and the bootstrap image stay manual.
 - The branch name matches the `platform/` directory. In git commands, name the branch as `refs/heads/platform`, or put
   `--` before any path.
 
+**Seeing a deploy.** GitHub, Environments, `dev`, or the Cloud Run revisions list for each workload.
+
+**Rolling back dev.** With approval, run
+`gcloud run services update-traffic <service> --to-revisions=<previous revision>=100 --region=<region> --project=<project>`,
+or push a fix.
+
+**Before any dev Terraform plan.** Run `python3 -I ops/dev/live_images.py --project <project> --region <region>` and
+paste its three lines into the dev tfvars. A plan that changes these three images means this step was missed.
+
+**Docker Hub images.** CI pulls them through `mirror.gcr.io`: the Testcontainers prefix, `web/Dockerfile`, and the pinned
+buildpack builder and run image. To bump the builder, update both digests in `ci.yml` and in `CiWorkflowTest`.
+
 First rollout, each step approved on its own:
 
-1. `terraform plan`, then `terraform apply`, in `infra/terraform/env/dev`, for the changed trust condition. Prod uses the
-   same module and picks up the change at its next approved plan and apply.
-2. Set the repository variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY` from the Terraform
-   outputs.
-3. Push `platform` to `origin`.
-4. Watch the CI run through the `images` job. Until step 1 is applied, `images` fails at GCP sign-in.
+1. Create the GitHub environment `dev` with the variables `COMPLY_PROJECT` and `COMPLY_REGION`.
+2. Push `platform`.
+3. Watch `deploy-dev`.
 
 ## First deployment
 
