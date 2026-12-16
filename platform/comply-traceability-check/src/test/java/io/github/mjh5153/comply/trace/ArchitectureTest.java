@@ -25,9 +25,11 @@ import io.github.mjh5153.comply.scan.application.ScanExecution;
 import io.github.mjh5153.comply.scan.application.port.ScanResultRepository;
 import io.github.mjh5153.comply.scan.domain.ScanResult;
 import io.github.mjh5153.comply.scan.domain.ScanState;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import io.github.mjh5153.comply.tenancy.application.port.TenantAuthenticator;
 import io.github.mjh5153.comply.tenancy.domain.AuthenticatedPrincipal;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -142,6 +144,16 @@ class ArchitectureTest {
                 .check(classes);
         classes().that().resideInAPackage("..runtime..dto..")
                 .should().beAssignableTo(Record.class)
+                .check(classes);
+    }
+
+    @Test
+    @Tag("SEC-06")
+    void SEC06_productionCodeTakesItsClockOnlyFromTheMicrosecondSystemClock() {
+        // A raw Clock.systemUTC() reads nanoseconds on Linux; PostgreSQL keeps microseconds, so an idempotent repeat
+        // that reads the stored row would return a different time from the first response.
+        noClasses().that().doNotBelongToAnyOf(SystemClock.class)
+                .should().callMethod(Clock.class, "systemUTC")
                 .check(classes);
     }
 

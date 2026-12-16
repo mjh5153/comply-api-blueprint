@@ -25,6 +25,7 @@ import io.github.mjh5153.comply.scan.application.port.ScanTelemetry;
 import io.github.mjh5153.comply.scan.application.port.ScopeRepository;
 import io.github.mjh5153.comply.scan.domain.ScanCostPolicy;
 import io.github.mjh5153.comply.shared.domain.CostModel;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -137,14 +138,14 @@ class WorkerConfiguration {
     @Bean
     EvidenceBundleStore evidenceBundleStore(DataSource workerPool, ObjectProvider<DerivedCopyRegistry> registry) {
         return JdbcFailures.translating(EvidenceBundleStore.class, ScanAdapters.evidenceBundleStore(workerPool,
-                Clock.systemUTC(), Optional.ofNullable(registry.getIfAvailable())));
+                SystemClock.utc(), Optional.ofNullable(registry.getIfAvailable())));
     }
 
     @Bean
     ScanExecution scanExecution(ScanRepository scans, ScanResultRepository results, ContextRepository contexts,
             ScopeRepository scopes, PublishedRulesetReader reader, EvidenceBundleStore store, ScanTelemetry telemetry,
             ScanSettings settings, ScanCostPolicy cost) {
-        Clock clock = Clock.systemUTC();
+        Clock clock = SystemClock.utc();
         return new ScanExecution(scans, results, contexts, scopes, reader, new EvidenceAssembler(reader, store, clock),
                 telemetry, settings, cost, clock);
     }

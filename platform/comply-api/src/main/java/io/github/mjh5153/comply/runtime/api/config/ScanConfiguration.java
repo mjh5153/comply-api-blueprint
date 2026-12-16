@@ -33,11 +33,11 @@ import io.github.mjh5153.comply.runtime.api.observability.MicrometerScanTelemetr
 import io.github.mjh5153.comply.observability.Traceparents;
 import io.github.mjh5153.comply.runtime.api.observability.TracingCommandPublisher;
 import io.github.mjh5153.comply.shared.application.port.TraceparentSource;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.tracing.Tracer;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
-import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.Duration;
@@ -71,7 +71,7 @@ public class ScanConfiguration {
     @Bean
     ContextService contextService(JdbcContextRepository contexts, JdbcPublishedRulesetReader published,
             ScanSettings settings) {
-        return new ContextService(contexts, published, settings, Clock.systemUTC());
+        return new ContextService(contexts, published, settings, SystemClock.utc());
     }
 
     @Bean
@@ -109,12 +109,12 @@ public class ScanConfiguration {
     OutboxRelay outboxRelay(CommandPublisher publisher, JdbcOutboxRelayRepository outbox, JdbcScanRepository scans,
             ScanMessageCodec codec, ScanTelemetry telemetry, ScanSettings settings,
             @Value("${comply.pubsub.topic}") String topic, TraceparentSource traceparents) {
-        return new OutboxRelay(new TracingCommandPublisher(publisher, traceparents), outbox, scans, codec, telemetry, settings, topic, Clock.systemUTC());
+        return new OutboxRelay(new TracingCommandPublisher(publisher, traceparents), outbox, scans, codec, telemetry, settings, topic, SystemClock.utc());
     }
 
     @Bean
     ScanReplay scanReplay(OutboxRelay relay, JdbcScanAudit audit) {
-        return new ScanReplay(relay, audit, Clock.systemUTC());
+        return new ScanReplay(relay, audit, SystemClock.utc());
     }
 
     @Bean
@@ -127,22 +127,22 @@ public class ScanConfiguration {
             JdbcPublishedRulesetReader published, JdbcScanRepository scans, ScanMessageCodec codec,
             OutboxRelay relay, ScanTelemetry telemetry, ScanSettings settings) {
         return new ScanAcceptance(contexts, scopes, published, scans, codec, relay, telemetry, settings,
-                Clock.systemUTC());
+                SystemClock.utc());
     }
 
     @Bean
     ScanReads scanReads(JdbcScanRepository scans, JdbcScanResultRepository results, ScanSettings settings) {
-        return new ScanReads(scans, results, settings, Clock.systemUTC());
+        return new ScanReads(scans, results, settings, SystemClock.utc());
     }
 
     @Bean
     DerivedStateCheck derivedStateCheck(DataSource dataSource) {
         return new DerivedStateCheck(new PublishedPointerReconciler(new JdbcPublicationLedger(dataSource)),
-                new JdbcSourceFreshness(dataSource), Clock.systemUTC());
+                new JdbcSourceFreshness(dataSource), SystemClock.utc());
     }
 
     @Bean
     ScopeService scopeService(JdbcScopeRepository scopes, JdbcContextRepository contexts) {
-        return new ScopeService(scopes, contexts, Clock.systemUTC());
+        return new ScopeService(scopes, contexts, SystemClock.utc());
     }
 }

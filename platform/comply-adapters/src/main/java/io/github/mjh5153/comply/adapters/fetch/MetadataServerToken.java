@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.scan.domain.TransientFailure;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
@@ -39,7 +40,7 @@ public final class MetadataServerToken implements Supplier<String> {
     }
 
     public static MetadataServerToken forCloudRun(OkHttpClient client) {
-        return new MetadataServerToken(client, DEFAULT_URL, Clock.systemUTC());
+        return new MetadataServerToken(client, DEFAULT_URL, SystemClock.utc());
     }
 
     @Override

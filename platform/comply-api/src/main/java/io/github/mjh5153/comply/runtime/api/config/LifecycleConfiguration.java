@@ -12,8 +12,8 @@ import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicies;
 import io.github.mjh5153.comply.lifecycle.domain.DispositionPolicyId;
 import io.github.mjh5153.comply.observability.TenantRefHasher;
 import io.github.mjh5153.comply.observability.MeteredDispositionTelemetry;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.EnumMap;
@@ -83,7 +83,7 @@ public class LifecycleConfiguration {
     @Bean
     RetentionRun retentionRun(JdbcDisposalStore store, DispositionPolicies policies, DispositionTelemetry telemetry,
             DerivedCopyRegistry registry) {
-        return new RetentionRun(store, policies, telemetry, Clock.systemUTC(), registry);
+        return new RetentionRun(store, policies, telemetry, SystemClock.utc(), registry);
     }
 
     /** Every derived copy registers itself here; tenant deletion purges them all (DATA-15, DATA-27). */
@@ -94,13 +94,13 @@ public class LifecycleConfiguration {
 
     @Bean
     LegalHolds legalHolds(JdbcDisposalStore store) {
-        return new LegalHolds(store, Clock.systemUTC());
+        return new LegalHolds(store, SystemClock.utc());
     }
 
     @Bean
     TenantDeletionService tenantDeletionService(JdbcDisposalStore store,
             @Value("${comply.operator-tenant-id:}") String operatorTenantId) {
-        return new TenantDeletionService(store, Clock.systemUTC(), operatorTenantId);
+        return new TenantDeletionService(store, SystemClock.utc(), operatorTenantId);
     }
 
 }

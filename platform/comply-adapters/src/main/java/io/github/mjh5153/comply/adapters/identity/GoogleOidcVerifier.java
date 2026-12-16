@@ -8,6 +8,7 @@ import com.google.api.client.json.webtoken.JsonWebSignature;
 import com.google.api.client.json.webtoken.JsonWebToken;
 import com.google.auth.oauth2.TokenVerifier;
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import java.io.IOException;
 import java.security.PublicKey;
 import java.time.Clock;
@@ -77,7 +78,7 @@ public final class GoogleOidcVerifier {
 
     /** Production: Google's published certificates, fetched and cached by the library. */
     public static GoogleOidcVerifier google(String audience, Set<String> allowedEmails) {
-        return new GoogleOidcVerifier(audience, allowedEmails, null, Clock.systemUTC());
+        return new GoogleOidcVerifier(audience, allowedEmails, null, SystemClock.utc());
     }
 
     /** Tests: a fixed public key, so verification never touches the network. */

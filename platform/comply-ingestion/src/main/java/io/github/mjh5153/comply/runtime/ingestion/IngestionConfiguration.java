@@ -33,6 +33,7 @@ import io.github.mjh5153.comply.normalization.application.port.NormalizationRepo
 import io.github.mjh5153.comply.normalization.application.port.NormalizationTelemetry;
 import io.github.mjh5153.comply.normalization.domain.HipaaRecordBuilder;
 import io.github.mjh5153.comply.normalization.domain.NistRecordBuilder;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.nio.file.Path;
@@ -64,7 +65,7 @@ public class IngestionConfiguration {
 
     @Bean
     Clock clock() {
-        return Clock.systemUTC();
+        return SystemClock.utc();
     }
 
     @Bean

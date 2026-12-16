@@ -14,8 +14,8 @@ import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerExplanationTelemetry;
 import io.github.mjh5153.comply.scan.application.ScanReads;
 import io.github.mjh5153.comply.scan.application.port.EvidenceBundleStore;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -88,7 +88,7 @@ public class ExplanationConfiguration {
     /** The shared evidence bundle table is read on the API pool; the API never builds a bundle. */
     @Bean
     EvidenceBundleStore explanationEvidenceBundles(DataSource dataSource) {
-        return ScanAdapters.evidenceBundleStore(dataSource, Clock.systemUTC(), Optional.empty());
+        return ScanAdapters.evidenceBundleStore(dataSource, SystemClock.utc(), Optional.empty());
     }
 
     @Bean
@@ -108,6 +108,6 @@ public class ExplanationConfiguration {
         }
         return new ExplainScan(reads, explanationEvidenceBundles, store, gateway, codec, limits,
                 costModel, promptVersion, modelId, Duration.parse(timeout), telemetry,
-                Clock.systemUTC());
+                SystemClock.utc());
     }
 }

@@ -12,9 +12,9 @@ import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerReviewTelemetry;
 import io.github.mjh5153.comply.runtime.api.observability.ReviewGauges;
 import io.github.mjh5153.comply.runtime.api.security.OperatorAccess;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
-import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,7 +36,7 @@ public class ReviewConfiguration {
 
     @Bean
     ReviewService reviewService(JdbcReviewRepository repository, ReviewTelemetry telemetry) {
-        return new ReviewService(repository, repository, telemetry, Clock.systemUTC());
+        return new ReviewService(repository, repository, telemetry, SystemClock.utc());
     }
 
     @Bean
@@ -46,11 +46,11 @@ public class ReviewConfiguration {
 
     @Bean
     PublicationService publicationService(PublicationRepository repository, ReviewTelemetry telemetry) {
-        return new PublicationService(repository, telemetry, Clock.systemUTC());
+        return new PublicationService(repository, telemetry, SystemClock.utc());
     }
 
     @Bean
     ReviewGauges reviewGauges(JdbcReviewRepository source, MeterRegistry registry) {
-        return new ReviewGauges(source, registry, Clock.systemUTC());
+        return new ReviewGauges(source, registry, SystemClock.utc());
     }
 }

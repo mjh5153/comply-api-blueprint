@@ -19,9 +19,9 @@ import io.github.mjh5153.comply.shared.domain.CostModel;
 import io.github.mjh5153.comply.inference.domain.RunBudget;
 import io.github.mjh5153.comply.review.application.ProposalReviewService;
 import io.github.mjh5153.comply.runtime.api.observability.MicrometerAgentTelemetry;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
-import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -56,11 +56,11 @@ public class AiConfiguration {
             @Value("${comply.ai.vertex.model-id:}") String modelId, CostModel costModel) {
         return new AgentWorkflow(evidence, records, proposals, model, new JacksonStageCodec(), telemetry,
                 facts.facts(), modelId.isBlank() ? "unconfigured" : modelId, costModel,
-                RunBudget.DEFAULT, Clock.systemUTC());
+                RunBudget.DEFAULT, SystemClock.utc());
     }
 
     @Bean
     ProposalReviewService proposalReviewService(JdbcProposalDecisionRepository proposals) {
-        return new ProposalReviewService(proposals, Clock.systemUTC());
+        return new ProposalReviewService(proposals, SystemClock.utc());
     }
 }
