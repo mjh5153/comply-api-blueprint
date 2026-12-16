@@ -22,7 +22,7 @@
 - This work: `docs/superpowers/specs/2026-12-16-microsecond-clock-design.md`, approved at Gate A on 2026-12-16 ("Approve", on bba2325).
 - Failure evidence: CI run 49832671736 on `platform` at `bc21c9c`.
 
-**Status:** Awaiting Gate B.
+**Status:** Gate B approved 2026-12-16 ("Approve microsecond clock plan", on 84eee44). Executing.
 
 ## Decisions for Gate B
 
