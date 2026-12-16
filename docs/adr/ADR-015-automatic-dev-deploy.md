@@ -35,6 +35,9 @@ Option 1.
 - D8: CI pulls every Docker Hub image through Google's mirror, `mirror.gcr.io`, with no credentials: Testcontainers
   through `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX`, `web/Dockerfile` through its `FROM` lines, and the buildpack builder
   and run image by name and digest.
+- D9: only the head of `platform` deploys. `deploy-dev` first asks GitHub for the branch head and skips the deploy when
+  its own commit is not it, so a slower or re-run older workflow cannot move dev back onto an older image after a newer
+  push migrated the schema.
 
 ## Consequences
 - Every migration on `platform` reaches dev's database on the next green push, without a separate approval. Audited
@@ -43,7 +46,8 @@ Option 1.
 - A broken API image leaves dev on the old revision and fails the job; the worker and ingestion are not touched.
 - CI now depends on `mirror.gcr.io` for Docker Hub images. The builder and run image are pinned by digest, so bumping
   them is a deliberate change.
-- Known caveat: spring-boot-maven-plugin 3.5.6's image builder speaks Docker API 1.24. A Docker 29+ engine (minimum
-  API 1.40) refuses it; this was seen locally on Docker 29.8. The `images` job on GitHub's runners is the first real
-  check.
+- Known caveat: spring-boot-maven-plugin 3.5.6's image builder speaks Docker API 1.24, and Docker 29+ (minimum API
+  1.40) refuses it; GitHub's runners have had Docker 29 since 2026-02-09. CI mitigates this: a step in `images` sets
+  the daemon's `min-api-version` to 1.24 and restarts Docker before the build. The real fix is a Spring Boot bump to
+  3.5.8 or later, after which the step can go.
 - Out of scope: prod, `comply-web` and the bootstrap image, Binary Authorization, a smoke test after deploy.

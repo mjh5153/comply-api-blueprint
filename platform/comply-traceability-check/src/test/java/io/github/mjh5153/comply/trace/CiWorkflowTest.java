@@ -218,7 +218,12 @@ class CiWorkflowTest {
         assertThat(images).contains(
                 "-Dspring-boot.build-image.builder=mirror.gcr.io/paketobuildpacks/builder-noble-java-tiny@sha256:ead07b167ab6e86955533bfc1f0900dbe138f2afd445e328808167cd3ba58efa",
                 "-Dspring-boot.build-image.runImage=mirror.gcr.io/paketobuildpacks/ubuntu-noble-run-tiny@sha256:3ce6d9122f214bcb9607645d47e6ee4a1e8ab9fabb921673227bccde7d25a590",
-                "-Dspring-boot.build-image.trustBuilder=true");
+                "-Dspring-boot.build-image.trustBuilder=true",
+                "\"min-api-version\": \"1.24\"",
+                "sudo systemctl restart docker");
+        // Docker 29 refuses the buildpack client's API version unless the daemon minimum is lowered first.
+        assertThat(images.indexOf("sudo systemctl restart docker")).isPositive()
+                .isLessThan(images.indexOf("spring-boot:build-image"));
 
         List<String> froms = Files.readString(root.resolve("web/Dockerfile")).lines()
                 .filter(line -> line.startsWith("FROM ")).toList();
@@ -266,10 +271,18 @@ class CiWorkflowTest {
                 "gcloud run services update comply-scan-worker --image=\"$REGISTRY/comply-scan-worker@$SCAN_WORKER_DIGEST\"");
         int ingestion = deploy.indexOf(
                 "gcloud run jobs update comply-ingestion --image=\"$REGISTRY/comply-ingestion@$INGESTION_DIGEST\"");
+        // Only the head of platform deploys; an older or re-run workflow must not move dev backwards.
+        assertThat(deploy).contains("commits/platform", "GH_TOKEN: ${{ github.token }}", "id: head",
+                ": \"${REGISTRY:?COMPLY_REGISTRY is not set}\"",
+                "\"${PROJECT:?COMPLY_PROJECT is not set}\"",
+                "\"${REGION:?COMPLY_REGION is not set}\"");
+        assertThat(deploy.split("if: steps.head.outputs.current == 'true'", -1)).hasSize(4);
+        assertThat(deploy.indexOf("id: head")).isPositive().isLessThan(deploy.indexOf("google-github-actions/auth@v2"));
         assertThat(api).isPositive();
         assertThat(worker).isGreaterThan(api);
         assertThat(ingestion).isGreaterThan(worker);
         assertThat(deploy).contains("set -euo pipefail")
-                .doesNotContain("--async", "terraform", "prod", ":latest", "github.sha", "secrets.", "refs/heads/main");
+                .doesNotContain("--async", "terraform", ":latest", ":${{ github.sha }}", "secrets.", "refs/heads/main");
+        assertThat(deploy.toLowerCase()).doesNotContain("prod");
     }
 }

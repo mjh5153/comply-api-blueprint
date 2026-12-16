@@ -136,6 +136,17 @@ jobs:
           service_account: ${{ vars.COMPLY_DEPLOY_SA }}
           token_format: access_token
 
+      - name: Let the buildpack client reach Docker 29
+        # Docker 29 refuses API versions below 1.40; spring-boot-maven-plugin 3.5.6's image builder speaks 1.24.
+        # Lowering the daemon's minimum is Docker's documented escape hatch until Spring Boot moves to 3.5.8 or later.
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/docker
+          if sudo test -s /etc/docker/daemon.json; then config="$(sudo cat /etc/docker/daemon.json)"; else config='{}'; fi
+          echo "$config" | jq '. + {"min-api-version": "1.24"}' | sudo tee /etc/docker/daemon.json > /dev/null
+          sudo systemctl restart docker
+          docker version
+
       - name: Log in to Artifact Registry
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
@@ -297,8 +308,8 @@ jobs:
     # implements: GCP-09, SEC-20, SEC-21
     # After every green push to platform, points dev's three workloads at the digests images just pushed and signed.
     # API first: its new revision runs the Flyway migrations and must be ready before the worker and ingestion move.
-    # A revision that never becomes ready fails this job and Cloud Run keeps the previous one. Prod is never deployed
-    # here. Needs the repository variables COMPLY_WIF_PROVIDER, COMPLY_DEPLOY_SA and COMPLY_REGISTRY, and the dev
+    # A revision that never becomes ready fails this job and Cloud Run keeps the previous one. Never deploys any environment
+    # but dev. Needs the repository variables COMPLY_WIF_PROVIDER, COMPLY_DEPLOY_SA and COMPLY_REGISTRY, and the dev
     # environment's COMPLY_PROJECT and COMPLY_REGION.
     needs: [images, build, web, web-journey]
     if: github.event_name == 'push' && github.ref == 'refs/heads/platform'
@@ -311,16 +322,34 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Deploy only the head of platform
+        id: head
+        # A slower or re-run older workflow must not move dev back onto a schema a newer push already migrated.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(gh api "repos/${{ github.repository }}/commits/platform" --jq .sha)"
+          if [ "$head" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deploying: ${{ github.sha }} is no longer the head of platform ($head)."
+          fi
+
       - name: Authenticate to Google Cloud (workload identity federation)
+        if: steps.head.outputs.current == 'true'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.COMPLY_WIF_PROVIDER }}
           service_account: ${{ vars.COMPLY_DEPLOY_SA }}
 
       - name: Set up gcloud
+        if: steps.head.outputs.current == 'true'
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy the new digests to dev
+        if: steps.head.outputs.current == 'true'
         env:
           REGISTRY: ${{ vars.COMPLY_REGISTRY }}
           PROJECT: ${{ vars.COMPLY_PROJECT }}
@@ -330,6 +359,7 @@ jobs:
           INGESTION_DIGEST: ${{ needs.images.outputs.ingestion_digest }}
         run: |
           set -euo pipefail
+          : "${REGISTRY:?COMPLY_REGISTRY is not set}" "${PROJECT:?COMPLY_PROJECT is not set}" "${REGION:?COMPLY_REGION is not set}"
           gcloud run services update comply-api --image="$REGISTRY/comply-api@$API_DIGEST" \
             --region="$REGION" --project="$PROJECT" --quiet
           gcloud run services update comply-scan-worker --image="$REGISTRY/comply-scan-worker@$SCAN_WORKER_DIGEST" \

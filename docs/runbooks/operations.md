@@ -249,12 +249,19 @@ The platform never merges into `main`. `main` feeds Render (`render.yaml` deploy
 
 **Seeing a deploy.** GitHub, Environments, `dev`, or the Cloud Run revisions list for each workload.
 
-**Rolling back dev.** With approval, run
-`gcloud run services update-traffic <service> --to-revisions=<previous revision>=100 --region=<region> --project=<project>`,
-or push a fix.
+**Rolling back dev.** With approval, redeploy the previous digest:
+`gcloud run services update <service> --image=<registry>/<service>@<previous digest> --region=<region> --project=<project>`,
+and `gcloud run jobs update comply-ingestion --image=<registry>/comply-ingestion@<previous digest> ...` for ingestion.
+Do not pin traffic to an old revision. If traffic was ever pinned with `update-traffic`, run
+`gcloud run services update-traffic <service> --to-latest --region=<region> --project=<project>` afterwards, or later
+deploys get 0% traffic. A rollback does not undo migrations the newer API already ran; the older code must tolerate
+the newer schema. Only the newest push to `platform` deploys: an older or re-run workflow skips its deploy. Or push a
+fix.
 
 **Before any dev Terraform plan.** Run `python3 -I ops/dev/live_images.py --project <project> --region <region>` and
-paste its three lines into the dev tfvars. A plan that changes these three images means this step was missed.
+paste its three lines into the dev tfvars. A plan that changes these three images means this step was missed. After a
+`gcloud` deploy the plan may also show `client` and `client_version` changes on the services; those are expected,
+image changes are not.
 
 **Docker Hub images.** CI pulls them through `mirror.gcr.io`: the Testcontainers prefix, `web/Dockerfile`, and the pinned
 buildpack builder and run image. To bump the builder, update both digests in `ci.yml` and in `CiWorkflowTest`.
