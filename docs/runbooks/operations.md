@@ -246,7 +246,8 @@ The platform never merges into `main`. `main` feeds Render (`render.yaml` deploy
 
 First rollout, each step approved on its own:
 
-1. `terraform plan`, then `terraform apply`, in `infra/terraform/env/dev`, for the changed trust condition.
+1. `terraform plan`, then `terraform apply`, in `infra/terraform/env/dev`, for the changed trust condition. Prod uses the
+   same module and picks up the change at its next approved plan and apply.
 2. Set the repository variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY` from the Terraform
    outputs.
 3. Push `platform` to `origin`.
