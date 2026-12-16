@@ -496,6 +496,85 @@ git commit -m "Document the automatic dev deploy and the Docker Hub mirror (runb
 
 ---
 
+### Final-review fix wave (amendment, human-approved 2026-12-16, "Yes then move it forward")
+
+The final review (26e59e2..c8ff396) found three Important issues and two Minor ones worth fixing before the push. One fix
+dispatch, one scoped re-review.
+
+**Files:** `.github/workflows/ci.yml`, `CiWorkflowTest.java`, `docs/runbooks/operations.md`, `docs/adr/ADR-015-automatic-dev-deploy.md`.
+
+1. **F1 (Important): Docker 29 refuses the buildpack client.** GitHub's ubuntu-24.04 runners run Docker 29.1.x since
+   2026-02-09; Docker 29's minimum API is 1.40, and spring-boot-maven-plugin 3.5.6's image builder speaks 1.24. Add this
+   step to `images`, before "Log in to Artifact Registry" (Docker's documented v29 escape hatch; no dependency change):
+
+```yaml
+      - name: Let the buildpack client reach Docker 29
+        # Docker 29 refuses API versions below 1.40; spring-boot-maven-plugin 3.5.6's image builder speaks 1.24.
+        # Lowering the daemon's minimum is Docker's documented escape hatch until Spring Boot moves to 3.5.8 or later.
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/docker
+          if sudo test -s /etc/docker/daemon.json; then config="$(sudo cat /etc/docker/daemon.json)"; else config='{}'; fi
+          echo "$config" | jq '. + {"min-api-version": "1.24"}' | sudo tee /etc/docker/daemon.json > /dev/null
+          sudo systemctl restart docker
+          docker version
+```
+
+2. **F2 (Important): an older run must not deploy over a newer one.** Make the first step of `deploy-dev`:
+
+```yaml
+      - name: Deploy only the head of platform
+        id: head
+        # A slower or re-run older workflow must not move dev back onto a schema a newer push already migrated.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(gh api "repos/${{ github.repository }}/commits/platform" --jq .sha)"
+          if [ "$head" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deploying: ${{ github.sha }} is no longer the head of platform ($head)."
+          fi
+```
+
+   and give each later step (auth, setup-gcloud, deploy) `if: steps.head.outputs.current == 'true'`. No new
+   permission is needed (`contents: read` covers the commits API).
+
+3. **F3 (Important, docs): rollback must not pin traffic.** In the runbook, replace the `update-traffic --to-revisions`
+   rollback with: roll back by redeploying the previous digest (`gcloud run services update <service> --image=<registry>/<service>@<previous digest>`,
+   `gcloud run jobs update comply-ingestion --image=...` for ingestion), with approval; if traffic was ever pinned with
+   `update-traffic`, run `gcloud run services update-traffic <service> --to-latest` afterwards or later deploys get 0% traffic.
+   Add: a rollback does not undo migrations the newer API ran; the older code must tolerate the newer schema. Also say
+   only the newest push to `platform` deploys (F2).
+
+4. **F4 (Minor): no empty settings.** In the deploy step, right after `set -euo pipefail`:
+   `: "${REGISTRY:?COMPLY_REGISTRY is not set}" "${PROJECT:?COMPLY_PROJECT is not set}" "${REGION:?COMPLY_REGION is not set}"`
+
+5. **F5 (Minor, docs): Terraform noise.** In the runbook's "Before any dev Terraform plan", add that after a `gcloud`
+   deploy the plan may also show `client`/`client_version` changes on the services; those are expected, image changes are not.
+
+**ADR-015:** update the Docker 29 caveat in Consequences (now mitigated in CI by the `min-api-version` step; the
+real fix is a Spring Boot bump to 3.5.8 or later) and add the head-of-branch rule to the Decision.
+
+**Tests (`CiWorkflowTest`):**
+- `GCP09_ciPullsEveryDockerHubImageThroughTheGoogleMirrorPinnedByDigest`: assert `images` contains
+  `"min-api-version": "1.24"` and `sudo systemctl restart docker`, and that the step comes before `spring-boot:build-image`.
+- `GCP09_SEC20_SEC21_greenPlatformPushesDeployDevByDigestApiFirst`:
+  - assert `commits/platform`, `GH_TOKEN: ${{ github.token }}`, `id: head`, and `if: steps.head.outputs.current == 'true'`
+    exactly three times; the head step comes before `google-github-actions/auth@v2`;
+  - assert the three `:?` guards;
+  - replace `doesNotContain(... "github.sha" ...)` with `doesNotContain(":${{ github.sha }}")` (the head check
+    legitimately reads `github.sha`; tags by commit stay forbidden);
+  - make the prod check case-insensitive: `assertThat(deploy.toLowerCase()).doesNotContain("prod")`, after rewording the
+    job's header comment if it says "Prod" (e.g. "Never deploys any environment but dev.").
+
+**Verify:** CI tests, then module tests; `ruby -ryaml -e 'YAML.load_file(".github/workflows/ci.yml")'` parses.
+**Commit:** `Make dev deploys reach Docker 29, deploy only the head, and roll back without pinning traffic`.
+
+---
+
 ## After the tasks
 
 1. Final whole-branch review over `36264b2..HEAD`.
