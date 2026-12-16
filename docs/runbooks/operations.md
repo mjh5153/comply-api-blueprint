@@ -228,6 +228,30 @@ Otherwise the call gets 401, and the API logs `tenant_token_refused` with a `rea
 
 Never paste a password, an ID token or an API key into a ticket, a log or a commit. Use placeholders.
 
+## Platform deploy branch
+
+The platform never merges into `main`. `main` feeds Render (`render.yaml` deploys `branch: main`, and the root
+`Dockerfile` builds only the prototype). The platform lives on its own branch, `platform` (ADR-014).
+
+- Work happens on other branches and merges into `platform` through pull requests. A pull request into `platform`
+  runs every CI job except `images`.
+- A push to `platform` runs the full CI, then the `images` job. It builds `comply-api`, `comply-scan-worker` and
+  `comply-ingestion`, tags them with the commit, pushes them to `COMPLY_REGISTRY`, signs them keylessly and attests
+  the SBOM. It does not deploy.
+- GCP accepts CI sign-ins only from `refs/heads/platform` (`infra/terraform/modules/wif-github`).
+- Deploying to Cloud Run stays a manual Terraform apply of the image variables (`api_image`, `scan_worker_image`,
+  `ingestion_image`, `bootstrap_image`, `web_image`), each with approval.
+- The branch name matches the `platform/` directory. In git commands, name the branch as `refs/heads/platform`, or put
+  `--` before any path.
+
+First rollout, each step approved on its own:
+
+1. `terraform plan`, then `terraform apply`, in `infra/terraform/env/dev`, for the changed trust condition.
+2. Set the repository variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY` from the Terraform
+   outputs.
+3. Push `platform` to `origin`.
+4. Watch the CI run through the `images` job. Until step 1 is applied, `images` fails at GCP sign-in.
+
 ## First deployment
 
 This is the order used for the P5b dev deployment (spec `2026-12-02-phase-5b-deployment-design.md`, §6). Run each step
