@@ -234,6 +234,25 @@ git commit -m "Take every production clock from the microsecond SystemClock"
 
 ---
 
+### Task 3 (amendment, human-approved 2026-12-16 "Yes"): `TenantDeletionIT` uses a microsecond `NOW`
+
+Added after CI run 49894389488 (`969b398`) failed `TenantDeletionIT.DATA15_DATA26_TEST13_deletionPurgesAndReports:204`:
+expected `...48.594210Z`, got `...48.594211Z`. The test's `static final Instant NOW = Instant.now()` carries nanoseconds on
+Linux; pgjdbc rounds them to the nearest microsecond, while the test expects truncation, so it fails whenever the
+sub-microsecond part is 500 ns or more. Production is unaffected (`SystemClock` values have no sub-microsecond part).
+This is a test-code change, a narrow exception to the spec's "test code unchanged".
+
+**Files:**
+- Modify: `platform/comply-adapters/src/test/java/io/github/mjh5153/comply/adapters/jdbc/TenantDeletionIT.java` (`NOW`, one import)
+
+- [x] **Step 1:** `static final Instant NOW = SystemClock.utc().instant();` with a two-line comment saying why, and `import io.github.mjh5153.comply.shared.domain.SystemClock;`.
+- [x] **Step 2:** Run `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml -pl comply-adapters -am verify -Dit.test='TenantDeletionIT' -Dtest='none' -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`. Expected: TenantDeletionIT passes. (macOS cannot show the flake; Linux CI is the proof.)
+- [x] **Step 3:** Commit: `Give TenantDeletionIT a microsecond NOW so pgjdbc rounding cannot flake it`.
+
+`JdbcExplanationStoreIT` also has a nanosecond `NOW` but never compares a stored time to it exactly, so it stays.
+
+---
+
 ## After the tasks
 
 1. Final whole-branch review over `bba2325..HEAD`.

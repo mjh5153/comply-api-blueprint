@@ -27,6 +27,7 @@ import io.github.mjh5153.comply.lifecycle.domain.LifecycleException;
 import io.github.mjh5153.comply.lifecycle.domain.RunSummary;
 import io.github.mjh5153.comply.lifecycle.domain.StepOutcome;
 import io.github.mjh5153.comply.lifecycle.domain.TenantDeletion;
+import io.github.mjh5153.comply.shared.domain.SystemClock;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -55,7 +56,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Implements({"DATA-15", "DATA-26", "DATA-29", "INV-14", "TEST-13"})
 class TenantDeletionIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
-    static final Instant NOW = Instant.now();
+    // Whole microseconds, like production: pgjdbc rounds sub-microsecond nanos to the nearest microsecond, so a
+    // nanosecond NOW would make the truncated expectations below fail about half the time on Linux.
+    static final Instant NOW = SystemClock.utc().instant();
     static final List<String> PURGED_TABLES = List.of("applicability_result", "scan_result", "scan_explanation",
             "scan_idempotency_key", "outbox_event", "scan", "scope_item", "scope_regulation",
             "assessment_scope_version", "fact_assertion", "operating_context_version", "tenant_model_usage");
