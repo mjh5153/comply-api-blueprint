@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [platform]
   pull_request:
-    branches: [main, master]
+    branches: [platform]
 
 jobs:
   build:
@@ -103,11 +103,11 @@ jobs:
 
   images:
     # implements: SEC-22
-    # Builds the three service images on main only, tags them with the commit, signs them keylessly by digest and
+    # Builds the three service images on platform only, tags them with the commit, signs them keylessly by digest and
     # attaches the CycloneDX SBOM as an attestation. Needs the repository variables COMPLY_WIF_PROVIDER,
     # COMPLY_DEPLOY_SA and COMPLY_REGISTRY.
     needs: platform
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/platform'
     runs-on: ubuntu-latest
     permissions:
       contents: read

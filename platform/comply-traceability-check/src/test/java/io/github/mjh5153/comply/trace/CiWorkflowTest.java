@@ -29,6 +29,36 @@ class CiWorkflowTest {
         return block.toString();
     }
 
+    /** The top-level "on:" block, from "on:" up to the next top-level key, without trailing blank lines. */
+    static String triggers(String workflow) {
+        StringBuilder block = new StringBuilder();
+        boolean inside = false;
+        for (String line : workflow.lines().toList()) {
+            if (!line.isBlank() && !line.startsWith(" ")) {
+                inside = line.equals("on:");
+            }
+            if (inside) {
+                block.append(line).append('\n');
+            }
+        }
+        return block.toString().stripTrailing();
+    }
+
+    /** The workflow without its top-level "on:" block (and the blank lines that follow it). */
+    static String withoutTriggers(String workflow) {
+        StringBuilder rest = new StringBuilder();
+        boolean inside = false;
+        for (String line : workflow.lines().toList()) {
+            if (!line.isBlank() && !line.startsWith(" ")) {
+                inside = line.equals("on:");
+            }
+            if (!inside) {
+                rest.append(line).append('\n');
+            }
+        }
+        return rest.toString();
+    }
+
     @Test
     @Tag("SEC-19")
     @Tag("TF-02")
@@ -61,8 +91,9 @@ class CiWorkflowTest {
 
     /**
      * Guards branches and pull requests: the prototype part of the workflow (everything the base already had) must be
-     * an exact prefix of the current file, so lines are only appended. On a push to main the merge-base is HEAD, so
-     * this test is vacuous there.
+     * an exact prefix of the current file, so lines are only appended. The trigger block is left out of the comparison:
+     * the platform copy runs only for the platform branch, and {@link #DECPROTO_ciRunsOnlyForThePlatformBranch()} pins
+     * it. On a push to platform the merge-base with main is not HEAD, so this test is not vacuous there.
      */
     @Test
     @Tag("DEC-PROTO")
@@ -73,10 +104,23 @@ class CiWorkflowTest {
         String baseWorkflow = Git.run(root, "show", base + ":" + CI);
         String current = Files.readString(root.resolve(CI));
 
-        assertThat(current).startsWith(baseWorkflow);
+        assertThat(withoutTriggers(current)).startsWith(withoutTriggers(baseWorkflow));
         // Readable second assertion; the blank separator line before the appended job is not part of the build job.
         assertThat(job(current, "build").stripTrailing()).isNotEmpty()
                 .isEqualTo(job(baseWorkflow, "build").stripTrailing());
+    }
+
+    @Test
+    @Tag("DEC-PROTO")
+    void DECPROTO_ciRunsOnlyForThePlatformBranch() throws Exception {
+        String workflow = Files.readString(RepoPaths.repoRoot().resolve(CI));
+
+        assertThat(triggers(workflow)).isEqualTo("""
+                on:
+                  push:
+                    branches: [platform]
+                  pull_request:
+                    branches: [platform]""");
     }
 
     @Test
@@ -105,13 +149,13 @@ class CiWorkflowTest {
 
     @Test
     @Tag("SEC-22")
-    void SEC22_imagesAreBuiltOnMainOnlyTaggedByCommitSignedKeylesslyAndCarryTheSbom() throws Exception {
+    void SEC22_imagesAreBuiltOnPlatformOnlyTaggedByCommitSignedKeylesslyAndCarryTheSbom() throws Exception {
         String workflow = Files.readString(RepoPaths.repoRoot().resolve(CI));
         String images = job(workflow, "images");
 
         assertThat(images).isNotEmpty().contains(
                 "needs: platform",
-                "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
+                "if: github.event_name == 'push' && github.ref == 'refs/heads/platform'",
                 "id-token: write",
                 "contents: read",
                 "google-github-actions/auth@v2",
@@ -126,6 +170,7 @@ class CiWorkflowTest {
         assertThat(images).containsPattern("cosign sign --yes \"\\$\\{?\\w+\\}?@\\$\\{?\\w+\\}?\"");
         // No long-lived key: no secrets are read by this job.
         assertThat(images).doesNotContain("secrets.");
+        assertThat(images).doesNotContain("refs/heads/main");
     }
 
     @Test
