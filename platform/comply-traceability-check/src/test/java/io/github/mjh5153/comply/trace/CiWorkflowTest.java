@@ -226,4 +226,50 @@ class CiWorkflowTest {
                 .startsWith("FROM mirror.gcr.io/")
                 .containsPattern("@sha256:[0-9a-f]{64}"));
     }
+
+    @Test
+    @Tag("GCP-09")
+    @Tag("SEC-20")
+    @Tag("SEC-21")
+    void GCP09_SEC20_SEC21_greenPlatformPushesDeployDevByDigestApiFirst() throws Exception {
+        String workflow = Files.readString(RepoPaths.repoRoot().resolve(CI));
+
+        String images = job(workflow, "images");
+        assertThat(images).contains(
+                "api_digest: ${{ steps.build.outputs.api_digest }}",
+                "scan_worker_digest: ${{ steps.build.outputs.scan_worker_digest }}",
+                "ingestion_digest: ${{ steps.build.outputs.ingestion_digest }}",
+                "id: build",
+                ">> \"$GITHUB_OUTPUT\"");
+
+        String deploy = job(workflow, "deploy-dev");
+        assertThat(deploy).isNotEmpty().contains(
+                "needs: [images, build, web, web-journey]",
+                "if: github.event_name == 'push' && github.ref == 'refs/heads/platform'",
+                "environment: dev",
+                "group: deploy-dev",
+                "cancel-in-progress: false",
+                "id-token: write",
+                "contents: read",
+                "google-github-actions/auth@v2",
+                "workload_identity_provider: ${{ vars.COMPLY_WIF_PROVIDER }}",
+                "service_account: ${{ vars.COMPLY_DEPLOY_SA }}",
+                "google-github-actions/setup-gcloud@v2",
+                "PROJECT: ${{ vars.COMPLY_PROJECT }}",
+                "REGION: ${{ vars.COMPLY_REGION }}",
+                "API_DIGEST: ${{ needs.images.outputs.api_digest }}",
+                "SCAN_WORKER_DIGEST: ${{ needs.images.outputs.scan_worker_digest }}",
+                "INGESTION_DIGEST: ${{ needs.images.outputs.ingestion_digest }}");
+        // API first (its new revision migrates the schema and must be ready), then the worker, then the ingestion job.
+        int api = deploy.indexOf("gcloud run services update comply-api --image=\"$REGISTRY/comply-api@$API_DIGEST\"");
+        int worker = deploy.indexOf(
+                "gcloud run services update comply-scan-worker --image=\"$REGISTRY/comply-scan-worker@$SCAN_WORKER_DIGEST\"");
+        int ingestion = deploy.indexOf(
+                "gcloud run jobs update comply-ingestion --image=\"$REGISTRY/comply-ingestion@$INGESTION_DIGEST\"");
+        assertThat(api).isPositive();
+        assertThat(worker).isGreaterThan(api);
+        assertThat(ingestion).isGreaterThan(worker);
+        assertThat(deploy).contains("set -euo pipefail")
+                .doesNotContain("--async", "terraform", "prod", ":latest", "github.sha", "secrets.", "refs/heads/main");
+    }
 }

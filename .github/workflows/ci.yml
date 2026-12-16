@@ -106,11 +106,15 @@ jobs:
   images:
     # implements: SEC-22
     # Builds the three service images on platform only, tags them with the commit, signs them keylessly by digest and
-    # attaches the CycloneDX SBOM as an attestation. Needs the repository variables COMPLY_WIF_PROVIDER,
-    # COMPLY_DEPLOY_SA and COMPLY_REGISTRY.
+    # attaches the CycloneDX SBOM as an attestation. It also hands the three digests to deploy-dev. Needs the repository
+    # variables COMPLY_WIF_PROVIDER, COMPLY_DEPLOY_SA and COMPLY_REGISTRY.
     needs: platform
     if: github.event_name == 'push' && github.ref == 'refs/heads/platform'
     runs-on: ubuntu-latest
+    outputs:
+      api_digest: ${{ steps.build.outputs.api_digest }}
+      scan_worker_digest: ${{ steps.build.outputs.scan_worker_digest }}
+      ingestion_digest: ${{ steps.build.outputs.ingestion_digest }}
     permissions:
       contents: read
       id-token: write
@@ -145,6 +149,7 @@ jobs:
         run: ./platform/mvnw -B -f platform/pom.xml org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
 
       - name: Build, push, sign and attest
+        id: build
         env:
           REGISTRY: ${{ vars.COMPLY_REGISTRY }}
         run: |
@@ -162,6 +167,8 @@ jobs:
             digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$ref" | cut -d@ -f2)"
             cosign sign --yes "${image}@${digest}"
             cosign attest --yes --type cyclonedx --predicate platform/target/bom.json "${image}@${digest}"
+            key="${module#comply-}"
+            echo "${key//-/_}_digest=$digest" >> "$GITHUB_OUTPUT"
           done
 
   web:
@@ -285,3 +292,47 @@ jobs:
             web/playwright-report-journey
             journey-server.log
           if-no-files-found: ignore
+
+  deploy-dev:
+    # implements: GCP-09, SEC-20, SEC-21
+    # After every green push to platform, points dev's three workloads at the digests images just pushed and signed.
+    # API first: its new revision runs the Flyway migrations and must be ready before the worker and ingestion move.
+    # A revision that never becomes ready fails this job and Cloud Run keeps the previous one. Prod is never deployed
+    # here. Needs the repository variables COMPLY_WIF_PROVIDER, COMPLY_DEPLOY_SA and COMPLY_REGISTRY, and the dev
+    # environment's COMPLY_PROJECT and COMPLY_REGION.
+    needs: [images, build, web, web-journey]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/platform'
+    runs-on: ubuntu-latest
+    environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Authenticate to Google Cloud (workload identity federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.COMPLY_WIF_PROVIDER }}
+          service_account: ${{ vars.COMPLY_DEPLOY_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy the new digests to dev
+        env:
+          REGISTRY: ${{ vars.COMPLY_REGISTRY }}
+          PROJECT: ${{ vars.COMPLY_PROJECT }}
+          REGION: ${{ vars.COMPLY_REGION }}
+          API_DIGEST: ${{ needs.images.outputs.api_digest }}
+          SCAN_WORKER_DIGEST: ${{ needs.images.outputs.scan_worker_digest }}
+          INGESTION_DIGEST: ${{ needs.images.outputs.ingestion_digest }}
+        run: |
+          set -euo pipefail
+          gcloud run services update comply-api --image="$REGISTRY/comply-api@$API_DIGEST" \
+            --region="$REGION" --project="$PROJECT" --quiet
+          gcloud run services update comply-scan-worker --image="$REGISTRY/comply-scan-worker@$SCAN_WORKER_DIGEST" \
+            --region="$REGION" --project="$PROJECT" --quiet
+          gcloud run jobs update comply-ingestion --image="$REGISTRY/comply-ingestion@$INGESTION_DIGEST" \
+            --region="$REGION" --project="$PROJECT" --quiet
