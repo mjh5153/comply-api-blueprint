@@ -253,6 +253,126 @@ This is a test-code change, a narrow exception to the spec's "test code unchange
 
 ---
 
+### Task 4 (amendment, human-approved 2026-12-16 "Start SystemClock fix"): `SystemClock.millis()` must work
+
+The first automatic dev deploy (CI run 49917413271, `e6636ce`, revision `comply-api-00012-47h`) broke every scheduler
+call (`/internal/outbox/drain` 500 from 22:19 UTC) with `java.lang.ArithmeticException: / by zero at
+java.time.Clock$TickClock.millis` from `GoogleOidcVerifier.check:130`. In Java 17, `Clock.tick(base, 1 µs).millis()`
+divides by the tick in whole milliseconds, which is 0. `GoogleOidcVerifier` and `IdentityPlatformVerifier` call
+`clock.millis()` (lines 71/130 and 88/149), so scheduler auth and tenant sign-in both fail. Task 1's test checked only
+`instant()`, and the verifier tests build `Clock.systemUTC()` themselves, so no test ran the production clock's `millis()`.
+
+**Files:**
+- Modify: `platform/comply-core/src/main/java/io/github/mjh5153/comply/shared/domain/SystemClock.java`
+- Modify: `platform/comply-core/src/test/java/io/github/mjh5153/comply/shared/domain/SystemClockTest.java`
+- Modify: `platform/comply-adapters/src/test/java/io/github/mjh5153/comply/adapters/identity/GoogleOidcVerifierTest.java`
+- Modify: `platform/comply-adapters/src/test/java/io/github/mjh5153/comply/adapters/identity/IdentityPlatformVerifierTest.java`
+
+- [ ] **Step 1: Failing tests.**
+  - In `SystemClockTest`, add:
+
+```java
+    @Test
+    @Tag("SEC-06")
+    void SEC06_theProductionClockAnswersEveryClockMethodNotOnlyInstant() {
+        Clock clock = SystemClock.utc();
+
+        long before = System.currentTimeMillis();
+        long millis = clock.millis();
+        long after = System.currentTimeMillis();
+        assertThat(millis).isBetween(before, after);
+        assertThat(clock.instant().toEpochMilli()).isCloseTo(System.currentTimeMillis(), within(1_000L));
+        assertThat(clock.withZone(ZoneOffset.UTC)).isSameAs(clock);
+        Clock paris = clock.withZone(java.time.ZoneId.of("Europe/Paris"));
+        assertThat(paris.getZone()).isEqualTo(java.time.ZoneId.of("Europe/Paris"));
+        assertThat(paris.instant().getNano() % 1_000).isZero();
+        assertThat(paris.millis()).isPositive();
+    }
+```
+
+  - In `GoogleOidcVerifierTest` and `IdentityPlatformVerifierTest`, build the class-level `verifier` with
+    `SystemClock.utc()` instead of `Clock.systemUTC()` (import `io.github.mjh5153.comply.shared.domain.SystemClock`;
+    remove the `java.time.Clock` import only if unused). The other `Clock.systemUTC()` uses in those files stay.
+  - Run: `./platform/mvnw -B -f platform/pom.xml -pl comply-adapters -am test -Dtest='SystemClockTest,GoogleOidcVerifierTest,IdentityPlatformVerifierTest' -Dsurefire.failIfNoSpecifiedTests=false`.
+    Expected RED: `ArithmeticException: / by zero` from `TickClock.millis` in the new test and in the verifier tests.
+
+- [ ] **Step 2: Fix `SystemClock`.** Replace `Clock.tick` with a private nested clock:
+
+```java
+public final class SystemClock {
+
+    private static final Clock UTC = new MicrosecondClock(Clock.systemUTC());
+
+    private SystemClock() {
+    }
+
+    public static Clock utc() {
+        return UTC;
+    }
+
+    /**
+     * Truncates {@link #instant()} to whole microseconds and reads {@link #millis()} from the base clock. Not
+     * {@code Clock.tick(base, 1 µs)}: in Java 17 its {@code millis()} divides by the tick in whole milliseconds (0) and
+     * throws {@code ArithmeticException}.
+     */
+    private static final class MicrosecondClock extends Clock {
+        private final Clock base;
+
+        MicrosecondClock(Clock base) {
+            this.base = base;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return base.getZone();
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return zone.equals(base.getZone()) ? this : new MicrosecondClock(base.withZone(zone));
+        }
+
+        @Override
+        public long millis() {
+            return base.millis();
+        }
+
+        @Override
+        public Instant instant() {
+            return base.instant().truncatedTo(ChronoUnit.MICROS);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof MicrosecondClock that && base.equals(that.base);
+        }
+
+        @Override
+        public int hashCode() {
+            return base.hashCode() ^ 0x4d494352;
+        }
+
+        @Override
+        public String toString() {
+            return "MicrosecondClock[" + base + "]";
+        }
+    }
+}
+```
+
+  Update the class Javadoc to name the Java 17 `TickClock.millis()` trap. Imports: `java.time.Clock`, `java.time.Instant`,
+  `java.time.ZoneId`, `java.time.temporal.ChronoUnit` (drop `Duration`). The ArchUnit rule still allows only
+  `SystemClock` to call `Clock.systemUTC()`; a nested class belongs to it — check `ArchitectureTest` still passes
+  (`doNotBelongToAnyOf(SystemClock.class)` covers nested classes; if not, widen it to the nested class too).
+
+- [ ] **Step 3: GREEN.** Same command: all pass. Then `-pl comply-traceability-check -am test -Dtest='ArchitectureTest'`.
+
+- [ ] **Step 4: Full build.** `DOCKER_HOST=unix:///Users/mickeyjoelhess/.docker/run/docker.sock ./platform/mvnw -B -f platform/pom.xml clean verify -Dcomply.phase=RGW-5` → BUILD SUCCESS.
+
+- [ ] **Step 5: Commit:** `Keep SystemClock.millis() working: truncate instant() instead of Clock.tick`.
+
+---
+
 ## After the tasks
 
 1. Final whole-branch review over `bba2325..HEAD`.
