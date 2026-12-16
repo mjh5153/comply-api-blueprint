@@ -239,6 +239,8 @@ The platform never merges into `main`. `main` feeds Render (`render.yaml` deploy
   `comply-ingestion`, tags them with the commit, pushes them to `COMPLY_REGISTRY`, signs them keylessly and attests
   the SBOM. The `images` job itself does not deploy.
 - GCP accepts CI sign-ins only from `refs/heads/platform` (`infra/terraform/modules/wif-github`).
+- Prod uses the same `wif-github` module. Its trust change to `refs/heads/platform` has not been applied yet and needs
+  an approved plan and apply in `infra/terraform/env/prod` before CI can sign in to prod. Prod is never deployed by CI.
 - A green push to `platform` now deploys dev (ADR-015). The `deploy-dev` job (environment `dev`) points `comply-api`,
   then `comply-scan-worker`, then the `comply-ingestion` job at the digests `images` just pushed, and stops at the
   first failure. Prod stays a manual, approved Terraform apply. `comply-web` and the bootstrap image stay manual.
@@ -259,7 +261,8 @@ buildpack builder and run image. To bump the builder, update both digests in `ci
 
 First rollout, each step approved on its own:
 
-1. Create the GitHub environment `dev` with the variables `COMPLY_PROJECT` and `COMPLY_REGION`.
+1. Create the GitHub environment `dev` with the variables `COMPLY_PROJECT` and `COMPLY_REGION`. The repository
+   variables `COMPLY_WIF_PROVIDER`, `COMPLY_DEPLOY_SA` and `COMPLY_REGISTRY` are already set.
 2. Push `platform`.
 3. Watch `deploy-dev`.
 
