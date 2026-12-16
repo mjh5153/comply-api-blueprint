@@ -26,7 +26,7 @@
 - This work: `docs/superpowers/specs/2026-12-15-platform-deploy-branch-design.md`, approved at Gate A on 2026-12-15 ("Approve", on 8fc9d51).
 - Context: ADR-001 (side-by-side platform reactor); DEC-PROTO in `docs/superpowers/specs/2026-11-07-comply-crawler-normalizer-scan-design.md`.
 
-**Status:** Awaiting Gate B.
+**Status:** Gate B approved 2026-12-15 ("Approve gate b", on c71ab20). Executing.
 
 ## Decisions for Gate B
 
