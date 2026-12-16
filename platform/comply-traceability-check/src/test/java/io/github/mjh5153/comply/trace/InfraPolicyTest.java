@@ -440,7 +440,8 @@ class InfraPolicyTest {
         assertThat(wif).contains("issuer_uri = \"https://token.actions.githubusercontent.com\"")
                 .contains("attribute_condition")
                 .contains("assertion.repository ==")
-                .contains("assertion.ref == \\\"refs/heads/main\\\"");
+                .contains("assertion.ref == \\\"refs/heads/platform\\\"")
+                .doesNotContain("refs/heads/main");
     }
 
     @Test
