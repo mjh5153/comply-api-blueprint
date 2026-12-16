@@ -1,4 +1,9 @@
+import contextlib
+import io
+import json
+import subprocess
 import unittest
+from unittest import mock
 
 import live_images
 
@@ -48,6 +53,67 @@ class LiveImagesTest(unittest.TestCase):
         self.assertEqual(live_images.describe_command("jobs", "comply-ingestion", "p", "us-central1"),
                          ["gcloud", "run", "jobs", "describe", "comply-ingestion", "--project=p",
                           "--region=us-central1", "--format=json"])
+
+
+def fake_run(outcomes):
+    """Stand in for subprocess.run. outcomes maps a workload name to a described dict or an exception to raise."""
+    def run(cmd, **kwargs):
+        outcome = outcomes[cmd[4]]
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(outcome), stderr="")
+    return run
+
+
+HEALTHY = {"comply-api": service(API), "comply-scan-worker": service(WORKER), "comply-ingestion": job(INGESTION)}
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, run):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("live_images.subprocess.run", side_effect=run), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = live_images.main(["--project", "p", "--region", "us-central1"])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_success_prints_the_three_lines_and_returns_zero(self):
+        code, out, err = self.run_main(fake_run(HEALTHY))
+
+        self.assertEqual(code, 0)
+        self.assertEqual(out, f'api_image = "{API}"\nscan_worker_image = "{WORKER}"\n'
+                              f'ingestion_image = "{INGESTION}"\n')
+        self.assertEqual(err, "")
+
+    def test_gcloud_failure_shows_gcloud_stderr_and_prints_nothing_to_stdout(self):
+        gcloud_error = subprocess.CalledProcessError(
+            1, ["gcloud", "run", "services", "describe", "comply-api"],
+            stderr="ERROR: (gcloud.run.services.describe) You do not currently have an active account selected.\n")
+        outcomes = dict(HEALTHY, **{"comply-api": gcloud_error})
+
+        code, out, err = self.run_main(fake_run(outcomes))
+
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("You do not currently have an active account selected.", err)
+        self.assertIn("gcloud run services describe comply-api", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_missing_gcloud_says_so_and_prints_nothing_to_stdout(self):
+        code, out, err = self.run_main(fake_run(dict(HEALTHY, **{"comply-api": FileNotFoundError("gcloud")})))
+
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("gcloud not found", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_unexpected_json_names_the_workload_and_prints_nothing_to_stdout(self):
+        broken = {"kind": "Service"}  # no "spec"
+        code, out, err = self.run_main(fake_run(dict(HEALTHY, **{"comply-api": broken})))
+
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("comply-api", err)
+        self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":
