@@ -1,0 +1,10 @@
+# Every push: 5 sources, one per host, fast rate, warm. Not reported to Bencher.
+name: smoke
+sources: 5
+ecfrShare: 0.4
+sourcesPerHost: 1
+maxRequestsPerMinute: 60
+changedShare: 0.2
+cold: false
+capSeconds: 300
+report: false

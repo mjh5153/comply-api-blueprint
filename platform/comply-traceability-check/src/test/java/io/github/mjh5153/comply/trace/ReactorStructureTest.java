@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.trace;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -19,6 +20,7 @@ class ReactorStructureTest {
             "comply-api",
             "comply-ingestion",
             "comply-scan-worker",
+            "comply-crawler-perf",
             "comply-traceability-check");
 
     @Test
@@ -39,6 +41,21 @@ class ReactorStructureTest {
      * A deployable reads application.yaml at startup, so snakeyaml must reach its packaged image. A direct test-scoped
      * declaration overrides the starter's compile scope and drops it from the image (found on the P5b dev deploy).
      */
+    @Test
+    @Tag("PERF-07")
+    void PERF07_thePerfHarnessIsTestOnlyAndNoModuleDependsOnIt() throws Exception {
+        Path platform = RepoPaths.platformRoot();
+        assertThat(platform.resolve("comply-crawler-perf/src/test/java")).isDirectory();
+        assertThat(platform.resolve("comply-crawler-perf/src/main")).doesNotExist();
+        for (String module : APPROVED_MODULES) {
+            if (module.equals("comply-crawler-perf")) {
+                continue;
+            }
+            assertThat(Files.readString(platform.resolve(module).resolve("pom.xml")))
+                    .as(module).doesNotContain("<artifactId>comply-crawler-perf</artifactId>");
+        }
+    }
+
     @Test
     @Tag("ARCH-03")
     @Tag("GCP-09")

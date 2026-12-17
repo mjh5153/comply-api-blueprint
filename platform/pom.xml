@@ -26,6 +26,7 @@
         <module>comply-api</module>
         <module>comply-ingestion</module>
         <module>comply-scan-worker</module>
+        <module>comply-crawler-perf</module>
         <module>comply-traceability-check</module>
     </modules>
 
