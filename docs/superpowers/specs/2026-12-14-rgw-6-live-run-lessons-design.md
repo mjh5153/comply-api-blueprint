@@ -54,7 +54,7 @@ Vitest and Playwright runs.
 
 | ID | Phase | Requirement | Verification |
 |---|---|---|---|
-| RGW-OPS-02 | RGW-6 | On a non-2xx model reply the gateway logs one WARN line with the HTTP status, the model ID, the location and the Vertex error `status` code. It logs no message text, request content or response body. `comply.agent.model_calls` carries an `http_status` tag. The exception stays message-free. | T |
+| RGW-OPS-02 | RGW-6 | On a non-2xx model reply the gateway logs one WARN line with the HTTP status, the model ID, the location and the Vertex error `status` code. It logs no message text, request content or response body. `comply.agent.model_calls` carries no `http_status` tag (D1, `RGW-6-gate.md` §4). The exception stays message-free. | T |
 | RGW-API-09 | RGW-6 | Prompt `explanation.v2` gives the exact `explanation/1` output shape, and the default explanation prompt version is `explanation.v2`. `explanation.v1` stays registered. | T |
 | RGW-API-10 | RGW-6 | The start-run response carries `outcome` (`PROPOSED` when `STAGED` with at least one proposal, `NO_PROPOSALS` when `STAGED` with none, `FAILED_CLOSED` otherwise) and `impactCounts` (units per `NEW`, `SUBSTANTIVE`, `EDITORIAL`, `UNCHANGED`). Telemetry records `staged_empty` for `NO_PROPOSALS`. | T |
 | RGW-API-11 | RGW-6 | Accepting a proposal requires a reason from `AcceptReason`. A missing body, a missing reason or an unknown reason gets `INVALID_REQUEST`. The reason is stored on the decision and returned in decision history. | T |
@@ -71,7 +71,7 @@ Vitest and Playwright runs.
 - `VertexModelGateway` reads the error JSON's `error.status` field (for example `NOT_FOUND`). If it is missing or
   not `^[A-Z_]{1,64}$`, the code is `UNKNOWN`. Nothing else from the body is read.
 - On a non-2xx it logs one WARN line: `vertex call failed status=<http> code=<status> model=<id> location=<loc>`.
-- The gateway also passes the status to the existing telemetry port as an `http_status` tag on
+- Superseded by D1 (`RGW-6-gate.md` §4): no `http_status` tag is added. As first designed, the gateway would also pass the status to the existing telemetry port as an `http_status` tag on
   `comply.agent.model_calls`. The tag uses the numeric status, so it cannot carry content.
 - `ModelCallException` keeps its kinds and stays message-free.
 - Tests:

@@ -46,8 +46,9 @@ With the flag on, the API refuses to start unless the model id, the location and
 guard applies when the explanations flag is on. With both flags off, a missing rate is 0 because nothing calls a
 model. A rate that is not a whole number of at least 0 also fails startup.
 
-With the project **or** the location blank, a model gateway that fails every call is wired, so every run ends
-`FAILED_CLOSED` with reason `MODEL_ERROR`. This is the safe state when the flag is on but Vertex is not configured.
+With the flag on, a blank location stops startup (the guard above). The guard does not cover the project: with the
+flag on and the project blank, the API starts with a model gateway that fails every call, so every run ends
+`FAILED_CLOSED` with reason `MODEL_ERROR`. With both flags off, the project and location may both be blank.
 A project or location that is set but malformed (the location must match `[a-z0-9-]{1,64}`, the project a plain path
 segment) is different: it fails application startup, even with the flag off. Leave both blank or set both correctly.
 

@@ -253,3 +253,13 @@ The first four items above were fixed after approval, in one fix pass, and given
 - `8b22560`: the R14 comment says to run it in one transaction and names `review_decision_reason_check`. No SQL changed.
 
 Tests run: ExplanationConfigurationTest 6/6, MigrationRollbackIT and AcceptReasonMigrationIT 3/3, InfraPolicyTest, ArchitectureTest and the traceability tests 60/60. The full gate build was not re-run. Still open: the runbook paragraph on a blank project or location (lines 49-51) needs a wording fix to match the new guard; the AI-off `"0"` values (D17); the RGW-OPS-02 row text.
+
+### Addendum, 2026-12-16: the last open items
+
+The human asked for the remaining items to be done ("Yes do all 1 to 5").
+- `docs/runbooks/agent-proposals.md`: the paragraph on a blank project or location now matches the startup guard. With
+  AI on, a blank location stops startup. Only a blank project still wires the gateway that fails every call.
+- RGW-OPS-02: the spec row and §4.1 now say the meter carries no `http_status` tag, as D1 (§4) decided.
+- D17: the AI-off rates stay `"0"`. With both flags off nothing reads them, and `"0"` is a valid rate. Dev picks them up
+  at its next approved apply.
+- Billing is still open: the human reads the Vertex AI figure for 2026-12-12 and 2026-12-13 from the Cloud Console.
