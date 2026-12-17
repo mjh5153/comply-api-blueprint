@@ -1590,3 +1590,17 @@ Rows from `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-desig
 | RGW-TF-02 | RGW-6 | (session decision) | RGW-6 | T | IMPLEMENTED |
 | RGW-TF-03 | RGW-6 | (session decision) | RGW-6 | T | IMPLEMENTED |
 | DEC-RGW-ORDER | RGW-1 | (session decision) | 16, RGW | T | IMPLEMENTED |
+
+Rows with spec § `PERF` are from `docs/superpowers/specs/2026-12-17-crawler-performance-testing-design.md`
+("Testing").
+
+| ID | Phase | Source quote | Spec § | Verification | Status |
+|---|---|---|---|---|---|
+| PERF-01 | PERF-1 | (session decision) | PERF | C | PLANNED |
+| PERF-02 | PERF-1 | (session decision) | PERF | C | PLANNED |
+| PERF-03 | PERF-1 | (session decision) | PERF | T | PLANNED |
+| PERF-04 | PERF-1 | (session decision) | PERF | T | PLANNED |
+| PERF-05 | PERF-1 | (session decision) | PERF | C | PLANNED |
+| PERF-06 | PERF-1 | (session decision) | PERF | T | PLANNED |
+| PERF-07 | PERF-1 | (session decision) | PERF | T | PLANNED |
+| DEC-PERF-ORDER | PERF-1 | (session decision) | 16, PERF | T | IMPLEMENTED |

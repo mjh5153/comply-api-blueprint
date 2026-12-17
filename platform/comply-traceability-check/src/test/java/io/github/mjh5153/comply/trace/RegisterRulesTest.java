@@ -140,4 +140,19 @@ class RegisterRulesTest {
         assertThat(SpecRegister.parse("| RGW-API 99 | RGW-1 | (session decision) | RGW | T | PLANNED |\n")
                 .malformedLines()).hasSize(1);
     }
+
+    @Test
+    @Tag("DEC-PERF-ORDER")
+    @Implements({"DEC-PERF-ORDER"})
+    void DECPERFORDER_perfSliceRanksAfterP5b() {
+        assertThat(Phase.rank("P5b")).isLessThan(Phase.rank("PERF-1"));
+        assertThat(Phase.isDue("PERF-1", "P5b")).isFalse();
+        assertThat(Phase.isDue("P5b", "PERF-1")).isTrue();
+        for (String bad : List.of("PERF", "PERF-0", "PERF-2", "perf-1")) {
+            assertThatThrownBy(() -> Phase.rank(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+        // A PERF row with a broken ID is reported as malformed, not silently skipped.
+        assertThat(SpecRegister.parse("| PERF 99 | PERF-1 | (session decision) | PERF | T | PLANNED |\n")
+                .malformedLines()).hasSize(1);
+    }
 }
