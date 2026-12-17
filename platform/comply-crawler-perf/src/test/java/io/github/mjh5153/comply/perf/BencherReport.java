@@ -41,6 +41,7 @@ public final class BencherReport {
         m.putObject("origin-serve-time").put("p95", run.originServeP95Ms());
         value(m, "politeness-wait", c.sleptSeconds());
         value(m, "politeness-violations", run.politenessViolations());
+        value(m, "politeness-first-gap-shortfall", run.firstGapShortfallMaxMs());
         value(m, "heap-peak", c.heapPeakMiB());
         if (c.rssPeakMiB() != null) {
             value(m, "rss-peak", c.rssPeakMiB());

@@ -13,7 +13,8 @@ class TargetCheckTest {
 
     static RunResult result(double seconds, Double rss, boolean oom, boolean timedOut) {
         ChildResult child = new ChildResult(0, seconds, 1, 2, 3, 4, 5, 100, rss, 6, 7, 0, 0);
-        return new RunResult("load-warm-1x", 50, "container", child, oom, timedOut, 0, 0, 95, Map.of(), List.of());
+        return new RunResult("load-warm-1x", 50, "container", child, oom, timedOut, 0, 0, 0, 95, Map.of(),
+                List.of());
     }
 
     @Test
@@ -35,8 +36,17 @@ class TargetCheckTest {
     void PERF06_aNonZeroExitStatusIsABreach() {
         RunResult r = result(500, 700.0, false, false);
         RunResult failed = new RunResult(r.scenario(), r.sources(), r.mode(), r.child().withExitCode(3), false,
-                false, 0, 0, 95, Map.of(), List.of());
+                false, 0, 0, 0, 95, Map.of(), List.of());
         assertThat(TargetCheck.breaches(ONE_X, failed, Map.of(), Map.of())).containsExactly("exit status 3");
+    }
+
+    @Test
+    @Tag("PERF-03")
+    void PERF03_aFirstGapShortfallIsTrackedButNeverABreach() {
+        RunResult r = result(500, 700.0, false, false);
+        RunResult shortFirstGap = new RunResult(r.scenario(), r.sources(), r.mode(), r.child(), false, false, 0,
+                9_000, 0, 95, Map.of(), List.of());
+        assertThat(TargetCheck.breaches(ONE_X, shortFirstGap, Map.of(), Map.of())).isEmpty();
     }
 
     @Test

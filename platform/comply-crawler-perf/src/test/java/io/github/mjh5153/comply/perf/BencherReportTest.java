@@ -18,7 +18,7 @@ class BencherReportTest {
     @Tag("PERF-05")
     void PERF05_theReportIsBencherMetricFormatWithEveryMeasure(@TempDir Path dir) throws Exception {
         ChildResult child = new ChildResult(0, 420, 110, 250, 900, 80, 300, 350, 610.0, 1200, 12.5, 1, 0);
-        RunResult run = new RunResult("load-warm-1x", 50, "container", child, false, false, 0, 40, 94,
+        RunResult run = new RunResult("load-warm-1x", 50, "container", child, false, false, 0, 434, 40, 94,
                 Map.of("TRANSIENT", 2), List.of());
         Path file = dir.resolve("results.json");
 
@@ -30,6 +30,7 @@ class BencherReportTest {
         assertThat(m.get("run-duration").get("value").asDouble()).isEqualTo(420);
         assertThat(m.get("fetch-latency").get("p95").asDouble()).isEqualTo(250);
         assertThat(m.get("politeness-violations").get("value").asDouble()).isZero();
+        assertThat(m.get("politeness-first-gap-shortfall").get("value").asDouble()).isEqualTo(434);
         assertThat(m.get("target-breaches").get("value").asDouble()).isZero();
         assertThat(m.get("rss-peak").get("value").asDouble()).isEqualTo(610);
         assertThat(m.get("failures").get("transient").asDouble()).isEqualTo(2);
@@ -42,9 +43,9 @@ class BencherReportTest {
     @Tag("PERF-05")
     void PERF05_aNullRssIsOmittedAndSameScenarioEntriesShareOneArray(@TempDir Path dir) throws Exception {
         ChildResult child = new ChildResult(0, 60, 1, 2, 3, 4, 5, 100, null, 6, 7, 0, 0);
-        RunResult a = new RunResult("ramp", 50, "container", child, false, false, 0, 0, 90, Map.of(),
+        RunResult a = new RunResult("ramp", 50, "container", child, false, false, 0, 0, 0, 90, Map.of(),
                 List.of("x", "y"));
-        RunResult b = new RunResult("ramp", 100, "container", child, true, false, 0, 0, 90, Map.of(), List.of());
+        RunResult b = new RunResult("ramp", 100, "container", child, true, false, 0, 0, 0, 90, Map.of(), List.of());
         Path file = dir.resolve("results.json");
 
         BencherReport.write(List.of(a, b), file);
