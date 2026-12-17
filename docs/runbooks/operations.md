@@ -239,8 +239,8 @@ The platform never merges into `main`. `main` feeds Render (`render.yaml` deploy
   `comply-ingestion`, tags them with the commit, pushes them to `COMPLY_REGISTRY`, signs them keylessly and attests
   the SBOM. The `images` job itself does not deploy.
 - GCP accepts CI sign-ins only from `refs/heads/platform` (`infra/terraform/modules/wif-github`).
-- Prod uses the same `wif-github` module. Its trust change to `refs/heads/platform` has not been applied yet and needs
-  an approved plan and apply in `infra/terraform/env/prod` before CI can sign in to prod. Prod is never deployed by CI.
+- Prod uses the same `wif-github` module, so it trusts only `refs/heads/platform` from its first apply. As of
+  2026-12-16 prod has never been created: no project, state bucket or tfvars. Prod is never deployed by CI.
 - A green push to `platform` now deploys dev (ADR-015). The `deploy-dev` job (environment `dev`) points `comply-api`,
   then `comply-scan-worker`, then the `comply-ingestion` job at the digests `images` just pushed, and stops at the
   first failure. Prod stays a manual, approved Terraform apply. `comply-web` and the bootstrap image stay manual.
@@ -285,12 +285,12 @@ Set these in your terminal first. None is a secret.
 PROJECT=<dev project id>
 REGION=us-central1
 REGISTRY=$REGION-docker.pkg.dev/$PROJECT/comply
-VARS=<scratchpad>/dev.tfvars            # project_id, github_repository, image digests, bootstrap_image, operator_tenant_id
+VARS=~/.config/comply/dev/dev.tfvars    # mode 0600, outside the repo: project_id, github_repository, image digests, bootstrap_image, operator_tenant_id
 ```
 
 **Secrets never pass through a file, an argument or the terminal.** Each one is generated and piped straight into
-Secret Manager. The test-user passwords and the web API key live only in the P5b config file (mode 0600, in the
-scratchpad).
+Secret Manager. The test-user passwords and the web API key live only in the P5b config file
+(`~/.config/comply/dev/p5b-config.json`, mode 0600, outside the repo).
 
 **Bootstrap job rules.** Run the bootstrap job without env overrides, except `COMPLY_BOOTSTRAP_TENANTS` on the
 `tenants` step (and the restore drill's overrides below). Anyone holding `run.jobs.runWithOverrides` could redirect
