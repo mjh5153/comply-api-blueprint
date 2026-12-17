@@ -91,10 +91,7 @@ public final class Orchestrator implements AutoCloseable {
             Path registry = writeRegistry(tag + "-prime", RegistryGenerator.files(sources, 60));
             origin.stub(plan.stubs(Epoch.PRIME));
             ChildLauncher.Launch prime = launcher.run(config(tag + "-prime", registry, Duration.ofDays(-1)), cap);
-            if (prime.exitCode() != 0 || prime.timedOut()) {
-                throw new IllegalStateException("priming run failed for " + s.name() + ": " + prime
-                        + " (see the child logs in " + workDir + ")");
-            }
+            checkPriming(s.name(), prime, workDir.resolve("result-" + tag + "-prime.json"), workDir);
         }
 
         Path registry = writeRegistry(tag + "-timed", RegistryGenerator.files(sources, s.maxRequestsPerMinute()));
@@ -191,6 +188,22 @@ public final class Orchestrator implements AutoCloseable {
         }
         int exit = launch.exitCode() != 0 ? launch.exitCode() : 1;
         return new ChildResult(exit, 0, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0);
+    }
+
+    /**
+     * A priming run counts only if the child exited 0 within the cap and wrote a readable result; anything else
+     * aborts the scenario, since the timed run would measure against a missing baseline.
+     */
+    static void checkPriming(String scenario, ChildLauncher.Launch prime, Path resultFile, Path workDir) {
+        List<String> problems = new ArrayList<>();
+        ChildResult result = readResult(resultFile, prime, problems);
+        if (prime.timedOut()) {
+            problems.add("timed out");
+        }
+        if (result.exitCode() != 0 || !problems.isEmpty()) {
+            throw new IllegalStateException("priming run failed for " + scenario + ": " + prime + " "
+                    + problems + " (see the child logs in " + workDir + ")");
+        }
     }
 
     /** Nearest-rank p95 of the origin's total serve time per request. */
