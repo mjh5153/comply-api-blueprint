@@ -17,10 +17,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * TEST-16, PRE-06: no test can reach a live authority. Tests never use the real network, every fetcher a test builds
- * comes with the TLS upstream stub, and every job test passes IngestionTestBeans. Main code reaches the real
+ * comes with the TLS upstream stub, and every job test passes IngestionTestBeans, or, in comply-crawler-perf,
+ * PerfBeans (PERF-07). Main code reaches the real
  * network in one place only.
  */
-@Implements({"TEST-16", "PRE-06"})
+@Implements({"TEST-16", "PRE-06", "PERF-07"})
 class LiveHostIsolationTest {
     private static final String JOB = "ComplyIngestionApplication";
     /** Any way of naming the real network: FetcherNetwork.system(), FetcherNetwork::system, a static import. */
@@ -30,7 +31,7 @@ class LiveHostIsolationTest {
             "new SecureFetcher\\(|SecureFetcher::new|FetcherFixtures\\.fetcher\\(");
     /** The stub is actually started or asked for a network, not merely mentioned in a comment or an import. */
     private static final Pattern STUB_USED = Pattern.compile(
-            "TlsUpstreams\\.start\\(|\\.(network|networkResolvingTo|untrustedNetwork)\\(");
+            "TlsUpstreams\\.start\\(|\\.(network|networkResolvingTo|untrustedNetwork)\\(|PerfNetwork\\.forOrigin\\(");
     private static final Pattern JOB_CLASS = Pattern.compile(JOB + "\\.class");
     private static final Pattern JOB_EXECUTE = Pattern.compile(JOB + "\\.execute\\(([^,]*)");
     private static final Pattern JOB_OTHER_ENTRY = Pattern.compile(
@@ -39,13 +40,15 @@ class LiveHostIsolationTest {
     @Test
     @Tag("TEST-16")
     @Tag("PRE-06")
-    void TEST16_PRE06_noTestCanReachALiveAuthority() throws IOException {
+    @Tag("PERF-07")
+    void TEST16_PRE06_PERF07_noTestCanReachALiveAuthority() throws IOException {
         Path platform = RepoPaths.repoRoot().resolve("platform");
         List<Path> tests = javaFiles(platform, "src/test/java");
         List<Path> main = javaFiles(platform, "src/main/java");
         List<String> violations = new ArrayList<>();
         int fetchers = 0;
         int jobStarts = 0;
+        boolean perfStartsJob = false;
 
         for (Path file : tests) {
             if (file.getFileName().toString().equals("LiveHostIsolationTest.java")) {
@@ -76,7 +79,10 @@ class LiveHostIsolationTest {
             Matcher jobClass = JOB_CLASS.matcher(flat);
             while (jobClass.find()) {
                 jobStarts++;
-                if (!argumentsContainTestBeans(flat, jobClass.end())) {
+                boolean perfChild = name.startsWith("comply-crawler-perf/")
+                        && argumentsContain(flat, jobClass.end(), "PerfBeans.class");
+                perfStartsJob |= perfChild;
+                if (!perfChild && !argumentsContainTestBeans(flat, jobClass.end())) {
                     violations.add(name + " starts the job without IngestionTestBeans");
                 }
             }
@@ -96,6 +102,16 @@ class LiveHostIsolationTest {
                 violations.add(name + " uses @SpringBootTest, which would wire the real network");
             }
         }
+        if (perfStartsJob) {
+            Path perfBeans = platform.resolve(
+                    "comply-crawler-perf/src/test/java/io/github/mjh5153/comply/perf/PerfBeans.java");
+            String beans = Files.exists(perfBeans) ? Files.readString(perfBeans, StandardCharsets.UTF_8) : "";
+            if (!beans.contains("@Primary") || !beans.contains("PerfNetwork.forOrigin(")
+                    || beans.contains("@Configuration")) {
+                violations.add("PerfBeans must override beans with @Primary, build its network through "
+                        + "PerfNetwork.forOrigin( and not be a @Configuration");
+            }
+        }
         List<String> realNetwork = new ArrayList<>();
         for (Path file : main) {
             if (REAL_NETWORK.matcher(Files.readString(file, StandardCharsets.UTF_8)).find()) {
@@ -112,6 +128,10 @@ class LiveHostIsolationTest {
 
     /** True when the call whose argument list starts at {@code from} (just after a class literal) names the test beans. */
     private static boolean argumentsContainTestBeans(String flat, int from) {
+        return argumentsContain(flat, from, "IngestionTestBeans.class");
+    }
+
+    private static boolean argumentsContain(String flat, int from, String needle) {
         int depth = 1;
         int i = from;
         while (i < flat.length() && depth > 0) {
@@ -122,7 +142,7 @@ class LiveHostIsolationTest {
                 depth--;
             }
         }
-        return flat.substring(from, i).contains("IngestionTestBeans.class");
+        return flat.substring(from, i).contains(needle);
     }
 
     private static List<Path> javaFiles(Path platform, String root) throws IOException {
