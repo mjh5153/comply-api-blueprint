@@ -9,6 +9,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.startupcheck.IsRunningStartupCheckStrategy;
+import org.testcontainers.shaded.com.github.dockerjava.core.command.WaitContainerResultCallback;
+import org.testcontainers.utility.DockerImageName;
 
 /** Starts one crawler child (PerfCrawler) and waits for it, at most the scenario's cap. */
 public interface ChildLauncher {
@@ -31,13 +35,7 @@ public interface ChildLauncher {
         if (!Files.isRegularFile(hosts)) {
             throw new IllegalStateException("missing " + hosts + ": the child must resolve only localhost");
         }
-        String classpath;
-        try {
-            classpath = module.resolve("target/test-classes") + ":"
-                    + Files.readString(module.resolve("target/perf-classpath.txt"), StandardCharsets.UTF_8).strip();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        String classpath = classpath(module);
         String java = ProcessHandle.current().info().command()
                 .orElse(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         AtomicInteger launches = new AtomicInteger();
@@ -48,6 +46,85 @@ public interface ChildLauncher {
                     configFile.toString());
             return await(new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()), log, cap);
         };
+    }
+
+    String CONTAINER_IMAGE =
+            "eclipse-temurin:17-jre@sha256:7b3f930567d8ba7b2abb76dda6a57a4ee8d626e561358e59913dd10a86284acf";
+
+    /**
+     * The child in the CI shape: a container of 1 CPU and 1 GiB (no swap) on the host network, with the heap at 75%
+     * of the container (768 MiB). The platform directory, the Maven repository and the work directory are bound at
+     * the same paths, so the classpath and the config file mean the same inside. The host network lets the child
+     * reach the harness's ports on localhost; Docker Desktop for Mac cannot do that, so this runs in CI only.
+     */
+    static ChildLauncher container(Path workDir, Path platformDir, Path m2Repository) {
+        Path module = platformDir.resolve("comply-crawler-perf");
+        String classpath = classpath(module);
+        AtomicInteger launches = new AtomicInteger();
+        return (configFile, cap) -> {
+            Path log = workDir.resolve("child-" + launches.incrementAndGet() + ".log");
+            try (GenericContainer<?> container = containerFor(workDir, platformDir, m2Repository, configFile,
+                    classpath)) {
+                container.start();
+                String id = container.getContainerId();
+                var docker = org.testcontainers.DockerClientFactory.instance().client();
+                Integer status = null;
+                boolean timedOut = false;
+                try {
+                    status = docker.waitContainerCmd(id).exec(new WaitContainerResultCallback())
+                            .awaitStatusCode(cap.toSeconds(), TimeUnit.SECONDS);
+                } catch (RuntimeException e) {
+                    timedOut = true;
+                }
+                boolean oomKilled = false;
+                if (timedOut) {
+                    docker.killContainerCmd(id).exec();
+                } else {
+                    oomKilled = Boolean.TRUE.equals(docker.inspectContainerCmd(id).exec().getState().getOOMKilled());
+                }
+                String logs = container.getLogs();
+                Files.writeString(log, logs, StandardCharsets.UTF_8);
+                int exit = status != null ? status : 137;
+                return containerLaunch(exit, oomKilled, logs, timedOut);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        };
+    }
+
+    /** The create spec, not started: image digest, host network, 1 CPU, 1 GiB with no swap, binds, command. */
+    static GenericContainer<?> containerFor(Path workDir, Path platformDir, Path m2Repository, Path configFile,
+            String classpath) {
+        String hosts = platformDir.resolve("test-hosts.txt").toString();
+        return new GenericContainer<>(DockerImageName.parse(CONTAINER_IMAGE))
+                .withNetworkMode("host")
+                .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withNanoCPUs(1_000_000_000L)
+                        .withMemory(1_073_741_824L).withMemorySwap(1_073_741_824L))
+                .withFileSystemBind(m2Repository.toString(), m2Repository.toString(),
+                        org.testcontainers.containers.BindMode.READ_ONLY)
+                .withFileSystemBind(platformDir.toString(), platformDir.toString(),
+                        org.testcontainers.containers.BindMode.READ_ONLY)
+                .withFileSystemBind(workDir.toString(), workDir.toString(),
+                        org.testcontainers.containers.BindMode.READ_WRITE)
+                .withCommand("java", "-Djdk.net.hosts.file=" + hosts, "-XX:MaxRAMPercentage=75",
+                        "-XX:+ExitOnOutOfMemoryError", "-cp", classpath, PerfCrawler.class.getName(),
+                        configFile.toString())
+                .withStartupCheckStrategy(new IsRunningStartupCheckStrategy());
+    }
+
+    /** Out of memory is Docker's OOMKilled flag, a 137 exit that no cap caused, or the JVM's own error in the log. */
+    static Launch containerLaunch(int exit, boolean oomKilled, String logs, boolean timedOut) {
+        boolean oom = oomKilled || logs.contains("OutOfMemoryError") || (!timedOut && exit == 137);
+        return new Launch(exit, oom, timedOut);
+    }
+
+    static String classpath(Path module) {
+        try {
+            return module.resolve("target/test-classes") + ":"
+                    + Files.readString(module.resolve("target/perf-classpath.txt"), StandardCharsets.UTF_8).strip();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Runs the child to its end or the cap; on the cap it is killed and the launch is marked timed out. */

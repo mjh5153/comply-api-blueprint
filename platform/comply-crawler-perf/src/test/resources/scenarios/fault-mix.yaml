@@ -1,0 +1,16 @@
+# 50 sources with slow, rate-limited, failing and hanging origins plus one off-allow-list redirect: the run must survive and classify each.
+name: fault-mix
+sources: 50
+ecfrShare: 0.4
+sourcesPerHost: 2
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: false
+capSeconds: 2700
+faults:
+  slowShare: 0.10
+  rateLimitedShare: 0.05
+  serverErrorShare: 0.05
+  hangShare: 0.02
+  offAllowRedirects: 1
+report: true

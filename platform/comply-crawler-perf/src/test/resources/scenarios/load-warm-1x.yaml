@@ -1,0 +1,13 @@
+# The baseline: 50 sources, warm, two per host at 6 requests a minute, against the 600 s and 768 MiB targets.
+name: load-warm-1x
+sources: 50
+ecfrShare: 0.4
+sourcesPerHost: 2
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: false
+capSeconds: 900
+targets:
+  runSeconds: 600
+  rssMiB: 768
+report: true

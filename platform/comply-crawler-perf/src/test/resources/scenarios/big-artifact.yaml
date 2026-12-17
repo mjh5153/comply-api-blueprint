@@ -1,0 +1,14 @@
+# A 45 MiB artifact must be stored and a 60 MiB one must fail LIMIT_EXCEEDED, within 768 MiB of memory.
+name: big-artifact
+sources: 2
+ecfrShare: 0.0
+sourcesPerHost: 1
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: true
+capSeconds: 900
+targets:
+  rssMiB: 768
+bigArtifactMiB: 45
+oversizeArtifactMiB: 60
+report: true

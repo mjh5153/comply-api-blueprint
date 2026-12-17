@@ -1,10 +1,16 @@
 package io.github.mjh5153.comply.perf;
 
+import com.github.tomakehurst.wiremock.client.HttpAdminClient;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.security.NoClientAuthenticator;
 import java.util.List;
+import wiremock.org.apache.hc.client5.http.config.RequestConfig;
+import wiremock.org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import wiremock.org.apache.hc.client5.http.impl.classic.HttpClients;
+import wiremock.org.apache.hc.core5.util.Timeout;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
@@ -20,7 +26,12 @@ public final class PerfOrigin implements AutoCloseable {
 
     private PerfOrigin(GenericContainer<?> container) {
         this.container = container;
-        this.admin = new WireMock(container.getHost(), container.getMappedPort(8080));
+        // The big-artifact stubs carry 45 and 60 MiB bodies through the admin API, so one call can outlast the
+        // client's default read timeout.
+        CloseableHttpClient client = HttpClients.custom().setDefaultRequestConfig(
+                RequestConfig.custom().setResponseTimeout(Timeout.ofMinutes(10)).build()).build();
+        this.admin = new WireMock(new HttpAdminClient("http", container.getHost(), container.getMappedPort(8080), "",
+                null, NoClientAuthenticator.noClientAuthenticator(), client));
     }
 
     public static PerfOrigin start(PerfCertificates certs) {

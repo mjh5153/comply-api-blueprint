@@ -1,0 +1,13 @@
+# 50 sources with no priming run: every source is fetched and stored, against the 600 s and 768 MiB targets.
+name: load-cold-1x
+sources: 50
+ecfrShare: 0.4
+sourcesPerHost: 2
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: true
+capSeconds: 900
+targets:
+  runSeconds: 600
+  rssMiB: 768
+report: true

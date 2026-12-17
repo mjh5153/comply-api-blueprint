@@ -1,0 +1,10 @@
+# Ten times the registry (500 sources), warm: how run time and memory scale, no targets.
+name: load-warm-10x
+sources: 500
+ecfrShare: 0.4
+sourcesPerHost: 2
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: false
+capSeconds: 2700
+report: true

@@ -84,10 +84,11 @@ public final class PerfMain {
             List<RunResult> results = new ArrayList<>();
             try (Orchestrator orchestrator = Orchestrator.start(work, launcher(options.mode(), work), options.mode())) {
                 for (Scenario s : scenarios.values()) {
-                    if (!s.ramp().isEmpty()) {
-                        throw new IllegalArgumentException(s.name() + ": ramp scenarios are not supported yet");
+                    if (s.ramp().isEmpty()) {
+                        results.add(orchestrator.run(s));
+                    } else {
+                        results.addAll(Ramp.run(s, orchestrator::run));
                     }
-                    results.add(orchestrator.run(s));
                 }
             }
             Map<String, Boolean> report = new LinkedHashMap<>();
@@ -102,7 +103,9 @@ public final class PerfMain {
 
     private static ChildLauncher launcher(String mode, Path work) {
         if (mode.equals("container")) {
-            throw new IllegalArgumentException("--mode container is not supported yet");
+            Path platform = ChildLauncher.moduleDir(Path.of("").toAbsolutePath()).getParent();
+            return ChildLauncher.container(work, platform,
+                    Path.of(System.getProperty("user.home"), ".m2", "repository"));
         }
         return ChildLauncher.process(work);
     }

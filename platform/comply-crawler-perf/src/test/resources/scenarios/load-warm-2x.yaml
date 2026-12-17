@@ -1,0 +1,10 @@
+# Twice the registry (100 sources), warm: run time and memory with headroom, no targets.
+name: load-warm-2x
+sources: 100
+ecfrShare: 0.4
+sourcesPerHost: 2
+maxRequestsPerMinute: 6
+changedShare: 0.05
+cold: false
+capSeconds: 2700
+report: true
