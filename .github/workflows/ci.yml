@@ -136,17 +136,6 @@ jobs:
           service_account: ${{ vars.COMPLY_DEPLOY_SA }}
           token_format: access_token
 
-      - name: Let the buildpack client reach Docker 29
-        # Docker 29 refuses API versions below 1.40; spring-boot-maven-plugin 3.5.6's image builder speaks 1.24.
-        # Lowering the daemon's minimum is Docker's documented escape hatch until Spring Boot moves to 3.5.8 or later.
-        run: |
-          set -euo pipefail
-          sudo mkdir -p /etc/docker
-          if sudo test -s /etc/docker/daemon.json; then config="$(sudo cat /etc/docker/daemon.json)"; else config='{}'; fi
-          echo "$config" | jq '. + {"min-api-version": "1.24"}' | sudo tee /etc/docker/daemon.json > /dev/null
-          sudo systemctl restart docker
-          docker version
-
       - name: Log in to Artifact Registry
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}

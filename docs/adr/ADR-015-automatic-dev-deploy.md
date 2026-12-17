@@ -46,8 +46,8 @@ Option 1.
 - A broken API image leaves dev on the old revision and fails the job; the worker and ingestion are not touched.
 - CI now depends on `mirror.gcr.io` for Docker Hub images. The builder and run image are pinned by digest, so bumping
   them is a deliberate change.
-- Known caveat: spring-boot-maven-plugin 3.5.6's image builder speaks Docker API 1.24, and Docker 29+ (minimum API
-  1.40) refuses it; GitHub's runners have had Docker 29 since 2026-02-09. CI mitigates this: a step in `images` sets
-  the daemon's `min-api-version` to 1.24 and restarts Docker before the build. The real fix is a Spring Boot bump to
-  3.5.8 or later, after which the step can go.
+- Docker 29+ (minimum API 1.40) refused spring-boot-maven-plugin 3.5.6's image builder, which spoke Docker API 1.24;
+  GitHub's runners have had Docker 29 since 2026-02-09. CI first lowered the daemon's `min-api-version` to 1.24. Since
+  2026-12-16 the platform is on Spring Boot 3.5.16, whose builder negotiates a supported API version, and that step is
+  gone. `CiWorkflowTest` keeps Boot at 3.5.8 or later.
 - Out of scope: prod, `comply-web` and the bootstrap image, Binary Authorization, a smoke test after deploy.

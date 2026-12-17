@@ -218,12 +218,15 @@ class CiWorkflowTest {
         assertThat(images).contains(
                 "-Dspring-boot.build-image.builder=mirror.gcr.io/paketobuildpacks/builder-noble-java-tiny@sha256:ead07b167ab6e86955533bfc1f0900dbe138f2afd445e328808167cd3ba58efa",
                 "-Dspring-boot.build-image.runImage=mirror.gcr.io/paketobuildpacks/ubuntu-noble-run-tiny@sha256:3ce6d9122f214bcb9607645d47e6ee4a1e8ab9fabb921673227bccde7d25a590",
-                "-Dspring-boot.build-image.trustBuilder=true",
-                "\"min-api-version\": \"1.24\"",
-                "sudo systemctl restart docker");
-        // Docker 29 refuses the buildpack client's API version unless the daemon minimum is lowered first.
-        assertThat(images.indexOf("sudo systemctl restart docker")).isPositive()
-                .isLessThan(images.indexOf("spring-boot:build-image"));
+                "-Dspring-boot.build-image.trustBuilder=true");
+        // Docker 29 refuses Docker API versions below 1.40. Spring Boot 3.5.8+ negotiates a newer one, so the runner's
+        // daemon is left alone; 3.5.6's image builder spoke 1.24 and needed the daemon minimum lowered.
+        assertThat(images).doesNotContain("min-api-version", "systemctl restart docker");
+        String bootParent = Files.readString(root.resolve("platform/pom.xml"))
+                .replaceAll("(?s).*<artifactId>spring-boot-starter-parent</artifactId>\\s*<version>([^<]+)</version>.*", "$1");
+        int[] boot = java.util.Arrays.stream(bootParent.split("\\.")).mapToInt(Integer::parseInt).toArray();
+        assertThat(boot[0] * 1_000_000 + boot[1] * 1_000 + boot[2]).as("Spring Boot %s", bootParent)
+                .isGreaterThanOrEqualTo(3_005_008);
 
         List<String> froms = Files.readString(root.resolve("web/Dockerfile")).lines()
                 .filter(line -> line.startsWith("FROM ")).toList();
