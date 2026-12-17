@@ -23,9 +23,19 @@ public final class MemorySampler implements AutoCloseable {
     }
 
     public static MemorySampler start() {
+        return start(1_000);
+    }
+
+    /** Test seam: a shorter sampling interval. */
+    static MemorySampler start(long periodMillis) {
         MemorySampler sampler = new MemorySampler();
-        sampler.timer.scheduleAtFixedRate(sampler::sample, 0, 1, TimeUnit.SECONDS);
+        sampler.timer.scheduleAtFixedRate(sampler::sample, 0, periodMillis, TimeUnit.MILLISECONDS);
         return sampler;
+    }
+
+    /** Test seam: the peak the background thread has recorded, without taking a sample here. */
+    double recordedPeakMiB() {
+        return heapPeak.get() / 1048576.0;
     }
 
     private void sample() {

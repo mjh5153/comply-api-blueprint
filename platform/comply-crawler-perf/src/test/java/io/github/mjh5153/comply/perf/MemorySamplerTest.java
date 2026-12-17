@@ -17,15 +17,26 @@ class MemorySamplerTest {
 
     @Test
     @Tag("PERF-06")
-    void PERF06_theSamplerKeepsTheHighestHeapItSaw() throws Exception {
-        try (MemorySampler sampler = MemorySampler.start()) {
+    void PERF06_theBackgroundSamplerRecordsAPeakThatNeverDrops() throws Exception {
+        try (MemorySampler sampler = MemorySampler.start(25)) {
+            Thread.sleep(150);
+            double before = sampler.recordedPeakMiB();
+            assertThat(before).isPositive();
+
             byte[][] garbage = new byte[8][];
             for (int i = 0; i < garbage.length; i++) {
-                garbage[i] = new byte[1024 * 1024];
+                garbage[i] = new byte[8 * 1024 * 1024];
             }
-            Thread.sleep(1_200);
-            assertThat(sampler.heapPeakMiB()).isPositive();
+            Thread.sleep(300);
+            // Only the timer thread can have seen the 64 MiB: the test never samples inline here.
+            double raised = sampler.recordedPeakMiB();
+            assertThat(raised).isGreaterThan(before + 32);
             assertThat((Object[]) garbage).hasSize(8);
+
+            garbage = null;
+            System.gc();
+            Thread.sleep(150);
+            assertThat(sampler.recordedPeakMiB()).isGreaterThanOrEqualTo(raised);
         }
     }
 }
