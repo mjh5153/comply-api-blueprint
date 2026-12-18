@@ -72,7 +72,39 @@ public final class PerfMain {
         System.exit(execute(args, System.getenv()));
     }
 
+    /** One scenario's runs; the production one wraps an Orchestrator, tests substitute a fake. */
+    interface Runner extends AutoCloseable {
+        List<RunResult> run(Scenario scenario) throws Exception;
+
+        @Override
+        void close() throws Exception;
+    }
+
     static int execute(String[] args, Map<String, String> env) {
+        return execute(args, env, PerfMain::orchestratorRunner);
+    }
+
+    private static Runner orchestratorRunner(Options options) throws Exception {
+        Path work = Files.createTempDirectory("comply-perf-");
+        Orchestrator orchestrator = Orchestrator.start(work, launcher(options.mode(), work), options.mode());
+        return new Runner() {
+            @Override
+            public List<RunResult> run(Scenario s) throws Exception {
+                return s.ramp().isEmpty() ? List.of(orchestrator.run(s)) : Ramp.run(s, orchestrator::run);
+            }
+
+            @Override
+            public void close() throws Exception {
+                orchestrator.close();
+            }
+        };
+    }
+
+    interface RunnerFactory {
+        Runner create(Options options) throws Exception;
+    }
+
+    static int execute(String[] args, Map<String, String> env, RunnerFactory factory) {
         try {
             Options options = Options.parse(args);
             Map<String, Scenario> scenarios = new LinkedHashMap<>();
@@ -80,23 +112,21 @@ public final class PerfMain {
                 Scenario s = Scenario.load(name);
                 scenarios.put(name, options.sources() == null ? s : s.withSources(options.sources()));
             }
-            Path work = Files.createTempDirectory("comply-perf-");
-            List<RunResult> results = new ArrayList<>();
-            try (Orchestrator orchestrator = Orchestrator.start(work, launcher(options.mode(), work), options.mode())) {
-                for (Scenario s : scenarios.values()) {
-                    if (s.ramp().isEmpty()) {
-                        results.add(orchestrator.run(s));
-                    } else {
-                        results.addAll(Ramp.run(s, orchestrator::run));
-                    }
-                }
-            }
             Map<String, Boolean> report = new LinkedHashMap<>();
             scenarios.values().forEach(s -> report.put(s.name(), s.report()));
+            List<RunResult> results = new ArrayList<>();
+            try (Runner runner = factory.create(options)) {
+                for (Scenario s : scenarios.values()) {
+                    results.addAll(runner.run(s));
+                    // A job killed at its timeout keeps every scenario finished so far.
+                    writeBencher(results, report, options.out());
+                }
+            }
             publish(results, report, options.out(), env);
             return exitCode(results);
-        } catch (Exception e) {
-            System.err.println("perf harness error: " + e.getMessage());
+        } catch (Throwable e) {
+            System.err.println("perf harness error: " + e);
+            e.printStackTrace();
             return 2;
         }
     }
@@ -114,13 +144,17 @@ public final class PerfMain {
         return results.stream().allMatch(r -> r.breaches().isEmpty()) ? 0 : 1;
     }
 
-    /** Bencher gets only report:true scenarios; stdout and the GitHub step summary get every run. */
-    static void publish(List<RunResult> results, Map<String, Boolean> reportByScenario, Path out,
-            Map<String, String> env) {
+    static void writeBencher(List<RunResult> results, Map<String, Boolean> reportByScenario, Path out) {
         if (out != null) {
             BencherReport.write(results.stream()
                     .filter(r -> reportByScenario.getOrDefault(r.scenario(), false)).toList(), out);
         }
+    }
+
+    /** Bencher gets only report:true scenarios; stdout and the GitHub step summary get every run. */
+    static void publish(List<RunResult> results, Map<String, Boolean> reportByScenario, Path out,
+            Map<String, String> env) {
+        writeBencher(results, reportByScenario, out);
         for (RunResult r : results) {
             System.out.println(String.format(Locale.ROOT,
                     "%s: %d sources, %.1f s, rss %s MiB, %d politeness violations, breaches: %s",

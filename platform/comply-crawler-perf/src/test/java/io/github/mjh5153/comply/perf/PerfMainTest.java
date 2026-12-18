@@ -84,4 +84,68 @@ class PerfMainTest {
                 .contains("| smoke | 5 | 42.5 | 512 | 0 | none |")
                 .contains("| load-warm-1x | 5 | 42.5 | 512 | 0 | run-duration 700 s > 600 s |");
     }
+
+    @Test
+    @Tag("PERF-05")
+    void PERF05_resultsAreWrittenAfterEachScenarioSoAKilledJobKeepsFinishedOnes(@TempDir Path dir) throws Exception {
+        Path out = dir.resolve("results.json");
+        List<String> seenBeforeEachRun = new java.util.ArrayList<>();
+        PerfMain.RunnerFactory factory = options -> new PerfMain.Runner() {
+            @Override
+            public List<RunResult> run(Scenario scenario) throws Exception {
+                seenBeforeEachRun.add(Files.exists(out)
+                        ? String.join(",", iterable(new ObjectMapper().readTree(Files.readString(out)).fieldNames()))
+                        : "none");
+                if (scenario.name().equals("fault-mix")) {
+                    throw new IllegalStateException("job killed here");
+                }
+                return List.of(result(scenario.name(), List.of()));
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+
+        int exit = quietly(() -> PerfMain.execute(
+                new String[] {"--scenario", "load-warm-1x,fault-mix", "--out", out.toString()}, Map.of(), factory));
+
+        assertThat(exit).isEqualTo(2);
+        assertThat(seenBeforeEachRun).containsExactly("none", "load-warm-1x");
+        assertThat(new ObjectMapper().readTree(Files.readString(out)).fieldNames())
+                .toIterable().containsExactly("load-warm-1x");
+    }
+
+    @Test
+    @Tag("PERF-06")
+    void PERF06_aHarnessErrorExitsTwoAndPrintsTheThrowable() {
+        PerfMain.RunnerFactory factory = options -> {
+            throw new AssertionError("harness exploded");
+        };
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        PrintStream originalErr = System.err;
+        System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+        int exit;
+        try {
+            exit = PerfMain.execute(new String[] {"--scenario", "smoke"}, Map.of(), factory);
+        } finally {
+            System.setErr(originalErr);
+        }
+        assertThat(exit).isEqualTo(2);
+        assertThat(err.toString(StandardCharsets.UTF_8)).contains("java.lang.AssertionError: harness exploded");
+    }
+
+    private static Iterable<String> iterable(java.util.Iterator<String> it) {
+        return () -> it;
+    }
+
+    private static int quietly(java.util.function.IntSupplier call) {
+        PrintStream originalErr = System.err;
+        System.setErr(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        try {
+            return call.getAsInt();
+        } finally {
+            System.setErr(originalErr);
+        }
+    }
 }
