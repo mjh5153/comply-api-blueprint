@@ -42,11 +42,15 @@ public interface ChildLauncher {
         AtomicInteger launches = new AtomicInteger();
         return (configFile, cap) -> {
             Path log = workDir.resolve("child-" + launches.incrementAndGet() + ".log");
-            List<String> command = List.of(java, "-Djdk.net.hosts.file=" + hosts, "-Xmx768m",
-                    "-XX:+ExitOnOutOfMemoryError", "-cp", classpath, PerfCrawler.class.getName(),
-                    configFile.toString());
+            List<String> command = processCommand(java, hosts, classpath, configFile);
             return await(new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()), log, cap);
         };
+    }
+
+    /** The child's command line in process mode, as plain data. */
+    static List<String> processCommand(String java, Path hostsFile, String classpath, Path configFile) {
+        return List.of(java, "-Djdk.net.hosts.file=" + hostsFile, "-Xmx768m", "-XX:+ExitOnOutOfMemoryError", "-cp",
+                classpath, PerfCrawler.class.getName(), configFile.toString());
     }
 
     String CONTAINER_IMAGE =

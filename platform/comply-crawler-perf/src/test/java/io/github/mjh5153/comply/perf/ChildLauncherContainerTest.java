@@ -88,4 +88,16 @@ class ChildLauncherContainerTest {
         assertThatThrownBy(() -> ChildLauncher.container(dir, dir, dir))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("test-hosts.txt");
     }
+
+    @Test
+    @Tag("PERF-06")
+    void PERF06_theProcessChildResolvesOnlyTheTestHostsFileAndHasAFixedHeapCap() {
+        List<String> command = ChildLauncher.processCommand("/jdk/bin/java", PLATFORM.resolve("test-hosts.txt"),
+                "/cp/a.jar", Path.of("/tmp/c.properties"));
+        assertThat(command).contains("-Djdk.net.hosts.file=/repo/platform/test-hosts.txt", "-Xmx768m",
+                "-XX:+ExitOnOutOfMemoryError");
+        assertThat(command).noneMatch(a -> a.contains("MaxRAMPercentage"));
+        assertThat(command.get(0)).isEqualTo("/jdk/bin/java");
+        assertThat(command.get(command.size() - 1)).isEqualTo("/tmp/c.properties");
+    }
 }

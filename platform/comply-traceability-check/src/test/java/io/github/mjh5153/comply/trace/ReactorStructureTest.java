@@ -37,10 +37,6 @@ class ReactorStructureTest {
         assertThat(modules).containsExactlyElementsOf(APPROVED_MODULES);
     }
 
-    /**
-     * A deployable reads application.yaml at startup, so snakeyaml must reach its packaged image. A direct test-scoped
-     * declaration overrides the starter's compile scope and drops it from the image (found on the P5b dev deploy).
-     */
     @Test
     @Tag("PERF-07")
     void PERF07_thePerfHarnessIsTestOnlyAndNoModuleDependsOnIt() throws Exception {
@@ -56,6 +52,10 @@ class ReactorStructureTest {
         }
     }
 
+    /**
+     * A deployable reads application.yaml at startup, so snakeyaml must reach its packaged image. A direct test-scoped
+     * declaration overrides the starter's compile scope and drops it from the image (found on the P5b dev deploy).
+     */
     @Test
     @Tag("ARCH-03")
     @Tag("GCP-09")
