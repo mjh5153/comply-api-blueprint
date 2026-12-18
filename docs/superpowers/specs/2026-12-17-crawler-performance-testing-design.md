@@ -40,9 +40,9 @@ plus ETag/Last-Modified, freshness as last-success metrics. The measures in "Mea
 | # | Decision |
 |---|----------|
 | D1 | Scale target about 50 sources, tested at 1× (50), 2× (100) and 10× (500), plus a stress ramp to the breaking point (human, 2026-12-17, "A with C's stress test"). |
-| D2 | Runs on GitHub Actions, weekly and on demand (human, 2026-12-17, "A"). |
+| D2 | Runs on GitHub Actions, manual (workflow_dispatch) for now; weekly automation decided at rollout (GitHub schedules only from the default branch) (human, 2026-12-17, "A"). |
 | D3 | Run history in Bencher (bencher.dev); the live crawler's trends in Grafana through the observability work (human, 2026-12-17, "A"). |
-| D4 | Product targets at 50 sources on 1 vCPU / 1 GiB: run under 600 s, peak RSS under 768 MiB, zero politeness violations, a bad host cannot fail the run, fetch p95 within +20% of the previous weekly run (human, 2026-12-17, "A"). |
+| D4 | Product targets at 50 sources on 1 vCPU / 1 GiB: run under 600 s, peak RSS under 768 MiB, zero politeness violations, a bad host cannot fail the run, fetch p95 within +20% of the previous run (human, 2026-12-17, "A"). |
 | D5 | Approach 1: a separate harness module runs the real crawler code with only `FetcherNetwork` swapped; the shipped image and its SSRF protection do not change (human, 2026-12-17, "1"). |
 | D6 | No faked clock: real politeness waits and real timeouts, so run times mean what they say. |
 | D7 | Load and stress never touch eCFR, GitHub or GCP. Only the live dev crawler talks to the real sources, at its normal schedule. |
@@ -50,7 +50,7 @@ plus ETag/Last-Modified, freshness as last-success metrics. The measures in "Mea
 ## Architecture
 
 ```
-GitHub Actions: crawler-perf.yml (weekly + manual)
+GitHub Actions: crawler-perf.yml (manual for now; weekly automation decided at rollout)
  ├─ fake origin: WireMock container (own CPU)
  │    N synthetic hosts, eCFR-like and OSCAL-like replies, injected latency/429/5xx/hangs/large bodies
  ├─ Postgres + fake GCS (Testcontainers, as in the existing ITs)
@@ -64,7 +64,7 @@ GitHub Actions: crawler-perf.yml (weekly + manual)
 
 | Unit | Responsibility | Depends on |
 |------|----------------|------------|
-| Scenario file | YAML in `platform/comply-crawler-perf/scenarios/`: source count, mix, host count, changed ratio, faults, targets, time cap | nothing |
+| Scenario file | YAML in `platform/comply-crawler-perf/src/test/resources/scenarios/`: source count, mix, host count, changed ratio, faults, targets, time cap | nothing |
 | Registry generator | Writes N source YAML files that the real `SourceRegistryLoader` accepts; hosts are `src-NNN.perf.invalid` | scenario |
 | Fake-origin mappings | WireMock stubs for every generated request; bodies are the existing eCFR and NIST test fixtures, scaled for big-artifact | scenario, generator output |
 | Harness runner | Builds the ingestion Spring context in a `perf` profile with the generated registry and the swapped network, runs one `IngestionRun`, samples heap, RSS and GC every second | crawler modules (test scope only) |
@@ -98,7 +98,7 @@ Default mix: 40% eCFR-like (three parts), 60% single-document OSCAL-like, two so
 
 ### Schedule
 
-- Weekly, Sunday 06:00 UTC: load-warm-1x, -2x, -10x, load-cold-1x, fault-mix, big-artifact (about 45 minutes).
+- Manual for now (weekly automation decided at rollout; GitHub schedules only from the default branch): load-warm-1x, -2x, -10x, load-cold-1x, fault-mix, big-artifact (about 45 minutes).
 - On demand (`workflow_dispatch`): any one scenario, with an optional source count; stress-ramp runs only this way.
 - Every push and PR: smoke, inside the existing CI, so a broken harness shows the day it breaks.
 - Soak: the live crawler in dev every 8 hours (its trends reach Grafana when the observability work lands).
@@ -130,7 +130,7 @@ this work.
 ### Thresholds (Bencher)
 
 - Static, 50-source scenarios: run_duration < 600 s, peak_rss < 768 MiB, politeness_violations = 0.
-- Percentage: fetch_p95 at most +20% against the previous weekly run on `platform`.
+- Percentage: fetch_p95 at most +20% against the previous run on `platform`.
 - A breached threshold fails the workflow and raises a Bencher alert; GitHub's failed-workflow email is the
   notification.
 
@@ -167,7 +167,7 @@ Results carry branch `platform` (or the PR branch for manual runs), the commit S
   - PERF-02 peak RSS under 768 MiB at 50 sources and for the 50 MB artifact;
   - PERF-03 zero politeness violations in every scenario;
   - PERF-04 fault-mix and big-artifact exit 0 with correct failure classes;
-  - PERF-05 fetch p95 within +20% of the previous weekly run;
+  - PERF-05 fetch p95 within +20% of the previous run;
   - PERF-06 stress-ramp reports the first limit broken;
   - PERF-07 the harness never ships in a production image and never reaches a non-local host.
 

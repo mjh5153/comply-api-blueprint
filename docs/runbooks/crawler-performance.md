@@ -8,8 +8,10 @@ use a fake origin and synthetic `.invalid` hosts. Nothing here touches a cloud p
 
 - **Manual, for now.** Start a run with `gh workflow run crawler-perf.yml --ref platform` (the `weekly` scenario set:
   `load-warm-1x`, `load-warm-2x`, `load-warm-10x`, `load-cold-1x`, `fault-mix`, `big-artifact`; about 2.5 hours) or
-  with `-f scenario=<name>[,<name>...]` (optionally `-f sources=<n>`). In the web page: Actions, `crawler-perf`, Run
-  workflow. Always run it with `--ref platform`, never main.
+  with `-f scenario=<name>[,<name>...]` (optionally `-f sources=<n>`). Always run it with `--ref platform`, never main. There is no "Run
+  workflow" button in the web page: it appears only for workflows on the default branch. That `workflow_dispatch`
+  registers on `platform` through the first push is unproven until that push happens. If `gh workflow run` returns
+  404, the remaining trigger is a push that touches the workflow file.
 - **No cron.** GitHub runs `schedule:` workflows only from the default branch, and the platform never touches main,
   so a cron here would never fire. Whether and how to automate is decided at rollout.
 - **On a push to `platform` that changes the workflow file:** the `smoke` scenario runs in container mode. This
@@ -30,6 +32,8 @@ The Bencher step fails the run on:
 - `target-breaches` above 0
 - `politeness-violations` above 0
 - `fetch-latency` p95 more than 20% above the previous run
+
+`run-duration` includes the child's Spring startup, so the 600 second target covers startup as well as the crawl.
 
 The first cold baseline is expected to breach run duration on `load-cold-1x` (about 17 minutes against the
 600 second target). That result is the reason for the parallel-host fetch follow-up spec, not a fault in the harness.
@@ -68,6 +72,10 @@ These parts could not be proven on the developer machine (Docker was down, and D
 networking): container mode, the 45 MiB and 60 MiB `big-artifact` check, and the origin re-runs. The first manual
 `workflow_dispatch` run is where they are proven. Start it with `big-artifact` (the shortest container-mode proof),
 watch it to the end, and only then run `weekly`. The push-triggered smoke run comes first and already exercises container mode. Expect to fix small things on that run.
+
+The in-build smoke run paces hosts at 60 requests a minute, so the 100 ms politeness tolerance is tight on a busy CI
+runner. Watch the first ten or so CI runs; if it flakes, widen the tolerance for smoke only rather than adding
+reruns.
 
 ## One-time setup (human)
 
