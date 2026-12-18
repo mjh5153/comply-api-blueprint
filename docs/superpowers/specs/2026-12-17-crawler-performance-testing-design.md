@@ -98,7 +98,7 @@ Default mix: 40% eCFR-like (three parts), 60% single-document OSCAL-like, two so
 
 ### Schedule
 
-- Manual for now (weekly automation decided at rollout; GitHub schedules only from the default branch): load-warm-1x, -2x, -10x, load-cold-1x, fault-mix, big-artifact (about 45 minutes).
+- Manual for now (weekly automation decided at rollout; GitHub schedules only from the default branch): load-warm-1x, -2x, -10x, load-cold-1x, fault-mix, big-artifact (about 2.5 hours, each scenario run once).
 - On demand (`workflow_dispatch`): any one scenario, with an optional source count; stress-ramp runs only this way.
 - Every push and PR: smoke, inside the existing CI, so a broken harness shows the day it breaks.
 - Soak: the live crawler in dev every 8 hours (its trends reach Grafana when the observability work lands).
