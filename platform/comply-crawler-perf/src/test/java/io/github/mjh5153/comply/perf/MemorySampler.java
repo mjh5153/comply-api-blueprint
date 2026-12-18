@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 /** Samples used heap every second; peak RSS is the kernel's high-water mark (Linux only, null elsewhere). */
 @Implements({"PERF-06"})
@@ -20,17 +21,19 @@ public final class MemorySampler implements AutoCloseable {
         return t;
     });
     private final AtomicLong heapPeak = new AtomicLong();
+    private final LongSupplier usedBytes;
 
-    private MemorySampler() {
+    private MemorySampler(LongSupplier usedBytes) {
+        this.usedBytes = usedBytes;
     }
 
     public static MemorySampler start() {
-        return start(1_000);
+        return start(1_000, () -> ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
     }
 
-    /** Test seam: a shorter sampling interval. */
-    static MemorySampler start(long periodMillis) {
-        MemorySampler sampler = new MemorySampler();
+    /** Test seam: a shorter interval and a fake source of used-heap bytes. */
+    static MemorySampler start(long periodMillis, LongSupplier usedBytes) {
+        MemorySampler sampler = new MemorySampler(usedBytes);
         sampler.timer.scheduleAtFixedRate(sampler::sample, 0, periodMillis, TimeUnit.MILLISECONDS);
         return sampler;
     }
@@ -41,7 +44,7 @@ public final class MemorySampler implements AutoCloseable {
     }
 
     private void sample() {
-        long used = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
+        long used = usedBytes.getAsLong();
         heapPeak.accumulateAndGet(used, Math::max);
     }
 

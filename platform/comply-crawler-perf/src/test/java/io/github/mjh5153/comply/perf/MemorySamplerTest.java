@@ -17,26 +17,25 @@ class MemorySamplerTest {
 
     @Test
     @Tag("PERF-06")
-    void PERF06_theBackgroundSamplerRecordsAPeakThatNeverDrops() throws Exception {
-        try (MemorySampler sampler = MemorySampler.start(25)) {
-            Thread.sleep(150);
-            double before = sampler.recordedPeakMiB();
-            assertThat(before).isPositive();
-
-            byte[][] garbage = new byte[8][];
-            for (int i = 0; i < garbage.length; i++) {
-                garbage[i] = new byte[8 * 1024 * 1024];
-            }
-            Thread.sleep(300);
-            // Only the timer thread can have seen the 64 MiB: the test never samples inline here.
-            double raised = sampler.recordedPeakMiB();
-            assertThat(raised).isGreaterThan(before + 32);
-            assertThat((Object[]) garbage).hasSize(8);
-
-            garbage = null;
-            System.gc();
-            Thread.sleep(150);
-            assertThat(sampler.recordedPeakMiB()).isGreaterThanOrEqualTo(raised);
+    void PERF06_theBackgroundSamplerKeepsTheHighestHeapItSaw() throws Exception {
+        long mib = 1048576L;
+        java.util.concurrent.atomic.AtomicLong used = new java.util.concurrent.atomic.AtomicLong(100 * mib);
+        try (MemorySampler sampler = MemorySampler.start(5, used::get)) {
+            awaitPeak(sampler, 100);
+            used.set(300 * mib);
+            awaitPeak(sampler, 300);
+            used.set(50 * mib);
+            Thread.sleep(100);
+            // The timer thread has sampled the drop several times; the peak must not follow it down.
+            assertThat(sampler.recordedPeakMiB()).isEqualTo(300.0);
         }
+    }
+
+    private static void awaitPeak(MemorySampler sampler, double expectedMiB) throws InterruptedException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (sampler.recordedPeakMiB() < expectedMiB && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+        assertThat(sampler.recordedPeakMiB()).isEqualTo(expectedMiB);
     }
 }
