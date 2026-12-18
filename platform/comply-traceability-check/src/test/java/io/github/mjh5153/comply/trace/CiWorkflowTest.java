@@ -299,7 +299,7 @@ class CiWorkflowTest {
             throws Exception {
         String workflow = Files.readString(RepoPaths.repoRoot().resolve(PERF));
 
-        assertThat(workflow).contains("cron: '0 6 * * 0'", "workflow_dispatch:", "timeout-minutes: 300",
+        assertThat(workflow).contains("workflow_dispatch:", "timeout-minutes: 300",
                 "--mode container", "uses: bencherdev/bencher@v0.6.20",
                 "--project comply-crawler", "--testbed gha-ubuntu-1cpu-1g", "--adapter json", "--error-on-alert",
                 "--threshold-measure target-breaches --threshold-metric value --threshold-test static --threshold-upper-boundary 0",
@@ -309,6 +309,18 @@ class CiWorkflowTest {
                 "TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/", "retention-days: 90");
         // No cloud access (PERF-07): no workload identity, no OIDC token, no gcloud.
         assertThat(workflow).doesNotContain("id-token", "google-github-actions", "gcloud", "COMPLY_WIF_PROVIDER");
+        // Manual for now: cron runs only from the default branch, which the platform never touches.
+        assertThat(workflow).doesNotContain("schedule:", "cron:");
+        // A push of the workflow file itself runs only the smoke scenario, and smoke is never sent to Bencher.
+        assertThat(workflow).contains("push:", "branches: [platform]",
+                "paths: ['.github/workflows/crawler-perf.yml']",
+                "github.event_name == 'push' && 'smoke' || github.event.inputs.scenario || 'weekly'",
+                "github.event_name != 'push' && github.event.inputs.scenario != 'smoke'");
+        // Failure gating: the harness step may fail, but the job fails afterwards.
+        assertThat(workflow).contains("continue-on-error: true", "io.github.mjh5153.comply.perf.PerfMain",
+                "permissions:\n  contents: read", "--out results.json", "--file results.json");
+        assertThat(workflow).containsPattern("steps\\.perf\\.outcome == 'failure'\\n\\s+run: \\|(\\n[^\\n]*)*?\\n\\s+exit 1");
+        assertThat(workflow).doesNotContain("GITHUB_TOKEN");
         // The key is never exposed to pull requests.
         assertThat(workflow).doesNotContain("pull_request");
     }

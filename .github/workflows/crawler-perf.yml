@@ -3,8 +3,11 @@
 name: crawler-perf
 
 on:
-  schedule:
-    - cron: '0 6 * * 0'
+  # Not scheduled: GitHub runs cron only from the default branch (main), and the platform never touches main.
+  # A push that changes this file runs the smoke scenario, which registers the workflow on platform.
+  push:
+    branches: [platform]
+    paths: ['.github/workflows/crawler-perf.yml']
   workflow_dispatch:
     inputs:
       scenario:
@@ -43,7 +46,7 @@ jobs:
         id: perf
         continue-on-error: true
         env:
-          SCENARIO: ${{ github.event.inputs.scenario || 'weekly' }}
+          SCENARIO: ${{ github.event_name == 'push' && 'smoke' || github.event.inputs.scenario || 'weekly' }}
           SOURCES: ${{ github.event.inputs.sources }}
         run: |
           set -euo pipefail
@@ -61,13 +64,12 @@ jobs:
           path: results.json
           retention-days: 90
       - name: Install Bencher CLI
-        if: always() && hashFiles('results.json') != ''
+        if: always() && github.event_name != 'push' && github.event.inputs.scenario != 'smoke' && hashFiles('results.json') != ''
         uses: bencherdev/bencher@v0.6.20
       - name: Upload to Bencher
-        if: always() && hashFiles('results.json') != ''
+        if: always() && github.event_name != 'push' && github.event.inputs.scenario != 'smoke' && hashFiles('results.json') != ''
         env:
           BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           bencher run --project comply-crawler --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
             --testbed gha-ubuntu-1cpu-1g --adapter json --file results.json --error-on-alert \

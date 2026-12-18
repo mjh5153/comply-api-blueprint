@@ -6,12 +6,16 @@ use a fake origin and synthetic `.invalid` hosts. Nothing here touches a cloud p
 
 ## What runs when
 
-- **Weekly:** Sunday 06:00 UTC, the `weekly` scenario set (`load-warm-1x`, `load-warm-2x`, `load-warm-10x`,
-  `load-cold-1x`, `fault-mix`, `big-artifact`). About 2.5 hours.
-- **On demand:** Actions, then `crawler-perf`, then Run workflow. Give scenario names (comma-separated) or `weekly`,
-  and optionally a source count to override the scenario's own.
-- **Smoke:** on every push, inside the `platform` job (a small run of the harness in process mode). It is not
-  reported to Bencher.
+- **Manual, for now.** Start a run with `gh workflow run crawler-perf.yml --ref platform` (the `weekly` scenario set:
+  `load-warm-1x`, `load-warm-2x`, `load-warm-10x`, `load-cold-1x`, `fault-mix`, `big-artifact`; about 2.5 hours) or
+  with `-f scenario=<name>[,<name>...]` (optionally `-f sources=<n>`). In the web page: Actions, `crawler-perf`, Run
+  workflow. Always run it with `--ref platform`, never main.
+- **No cron.** GitHub runs `schedule:` workflows only from the default branch, and the platform never touches main,
+  so a cron here would never fire. Whether and how to automate is decided at rollout.
+- **On a push to `platform` that changes the workflow file:** the `smoke` scenario runs in container mode. This
+  registers the workflow on `platform` (a workflow must have run once on a branch before it can be dispatched there)
+  and is the first container-mode proof in CI. Smoke is not reported to Bencher.
+- **Smoke in the build:** on every push, inside the `platform` job (a small run of the harness in process mode).
 
 ## Reading a run
 
@@ -63,7 +67,7 @@ The crawler child gets `-Xmx768m` in process mode. In container mode it runs in 
 These parts could not be proven on the developer machine (Docker was down, and Docker Desktop on a Mac cannot do host
 networking): container mode, the 45 MiB and 60 MiB `big-artifact` check, and the origin re-runs. The first manual
 `workflow_dispatch` run is where they are proven. Start it with `big-artifact` (the shortest container-mode proof),
-watch it to the end, and only then run `weekly`. Expect to fix small things on that run.
+watch it to the end, and only then run `weekly`. The push-triggered smoke run comes first and already exercises container mode. Expect to fix small things on that run.
 
 ## One-time setup (human)
 
