@@ -77,3 +77,8 @@ f0262bdb9475bccccd97adc9e9d5f9326db7a341:platform/comply-traceability-check/src/
 9c20886b18f2a0a161351cefefc4742dfc0df44e:infra/terraform/modules/comply-stack/db-bootstrap.sh:property-password-literal:38
 c23bab99cc22231f983a9aa160cca5d9ee2d9b81:platform/comply-observability/src/test/java/io/github/mjh5153/comply/observability/TenantRefHasherTest.java:generic-api-key:51
 dec127c2e0c8b656b125486dc0f464d513b7ee7e:docs/runbooks/operations.md:property-password-literal:272
+
+# PerfCertificates.java: false positives (2026-12-17, approved with the crawler-perf rollout). Both lines assign a
+# variable, not a literal: line 21 copies the constructor argument, line 30 is a random per-run UUID for a temp test keystore.
+536231b818c9a7eeae0e82a42c1d014aa4d2e98c:platform/comply-crawler-perf/src/test/java/io/github/mjh5153/comply/perf/PerfCertificates.java:property-password-literal:21
+536231b818c9a7eeae0e82a42c1d014aa4d2e98c:platform/comply-crawler-perf/src/test/java/io/github/mjh5153/comply/perf/PerfCertificates.java:property-password-literal:30
