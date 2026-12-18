@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.startupcheck.IsRunningStartupCheckStrategy;
+import org.testcontainers.containers.BindMode;
+import org.testcontainers.containers.startupcheck.StartupCheckStrategy;
 import org.testcontainers.shaded.com.github.dockerjava.core.command.WaitContainerResultCallback;
 import org.testcontainers.utility.DockerImageName;
 
@@ -58,27 +59,41 @@ public interface ChildLauncher {
      * reach the harness's ports on localhost; Docker Desktop for Mac cannot do that, so this runs in CI only.
      */
     static ChildLauncher container(Path workDir, Path platformDir, Path m2Repository) {
+        Path hosts = platformDir.resolve("test-hosts.txt");
+        if (!Files.isRegularFile(hosts)) {
+            throw new IllegalStateException("missing " + hosts + ": the child must resolve only localhost");
+        }
         Path module = platformDir.resolve("comply-crawler-perf");
         String classpath = classpath(module);
         AtomicInteger launches = new AtomicInteger();
         return (configFile, cap) -> {
             Path log = workDir.resolve("child-" + launches.incrementAndGet() + ".log");
-            try (GenericContainer<?> container = containerFor(workDir, platformDir, m2Repository, configFile,
-                    classpath)) {
+            ContainerSpec spec = containerSpec(workDir, platformDir, m2Repository, configFile, classpath);
+            try (GenericContainer<?> container = spec.toContainer()) {
                 container.start();
                 String id = container.getContainerId();
                 var docker = org.testcontainers.DockerClientFactory.instance().client();
                 Integer status = null;
                 boolean timedOut = false;
-                try {
-                    status = docker.waitContainerCmd(id).exec(new WaitContainerResultCallback())
-                            .awaitStatusCode(cap.toSeconds(), TimeUnit.SECONDS);
+                long began = System.nanoTime();
+                try (WaitContainerResultCallback wait = new WaitContainerResultCallback()) {
+                    status = docker.waitContainerCmd(id).exec(wait).awaitStatusCode(cap.toSeconds(), TimeUnit.SECONDS);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
                 } catch (RuntimeException e) {
+                    // Only the cap running out is a timeout; any other docker-client error is a harness error.
+                    if (Duration.ofNanos(System.nanoTime() - began).compareTo(cap) < 0) {
+                        throw e;
+                    }
                     timedOut = true;
                 }
                 boolean oomKilled = false;
                 if (timedOut) {
-                    docker.killContainerCmd(id).exec();
+                    try {
+                        docker.killContainerCmd(id).exec();
+                    } catch (com.github.dockerjava.api.exception.DockerException e) {
+                        // already exited between the cap and the kill: nothing left to stop
+                    }
                 } else {
                     oomKilled = Boolean.TRUE.equals(docker.inspectContainerCmd(id).exec().getState().getOOMKilled());
                 }
@@ -92,24 +107,47 @@ public interface ChildLauncher {
         };
     }
 
-    /** The create spec, not started: image digest, host network, 1 CPU, 1 GiB with no swap, binds, command. */
-    static GenericContainer<?> containerFor(Path workDir, Path platformDir, Path m2Repository, Path configFile,
+    /** One bind mount: the same path on the host and inside. */
+    record Bind(String path, boolean readOnly) {
+    }
+
+    /** The create spec as plain data, so it can be checked without Docker; toContainer() builds the real thing. */
+    record ContainerSpec(String image, String networkMode, long nanoCpus, long memoryBytes, long memorySwapBytes,
+            List<Bind> binds, List<String> command) {
+
+        GenericContainer<?> toContainer() {
+            GenericContainer<?> c = new GenericContainer<>(DockerImageName.parse(image))
+                    .withNetworkMode(networkMode)
+                    .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withNanoCPUs(nanoCpus)
+                            .withMemory(memoryBytes).withMemorySwap(memorySwapBytes))
+                    .withCommand(command.toArray(String[]::new))
+                    // A child that exits within the startup poll window is a finished run, not a failed start:
+                    // its exit code, OOM flag and log are read afterwards like any other.
+                    .withStartupCheckStrategy(new StartupCheckStrategy() {
+                        @Override
+                        public StartupStatus checkStartupState(com.github.dockerjava.api.DockerClient client,
+                                String containerId) {
+                            return StartupStatus.SUCCESSFUL;
+                        }
+                    });
+            for (Bind bind : binds) {
+                c.withFileSystemBind(bind.path(), bind.path(),
+                        bind.readOnly() ? BindMode.READ_ONLY : BindMode.READ_WRITE);
+            }
+            return c;
+        }
+    }
+
+    /** Image digest, host network, 1 CPU, 1 GiB with no swap, binds and command; nothing is started. */
+    static ContainerSpec containerSpec(Path workDir, Path platformDir, Path m2Repository, Path configFile,
             String classpath) {
         String hosts = platformDir.resolve("test-hosts.txt").toString();
-        return new GenericContainer<>(DockerImageName.parse(CONTAINER_IMAGE))
-                .withNetworkMode("host")
-                .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withNanoCPUs(1_000_000_000L)
-                        .withMemory(1_073_741_824L).withMemorySwap(1_073_741_824L))
-                .withFileSystemBind(m2Repository.toString(), m2Repository.toString(),
-                        org.testcontainers.containers.BindMode.READ_ONLY)
-                .withFileSystemBind(platformDir.toString(), platformDir.toString(),
-                        org.testcontainers.containers.BindMode.READ_ONLY)
-                .withFileSystemBind(workDir.toString(), workDir.toString(),
-                        org.testcontainers.containers.BindMode.READ_WRITE)
-                .withCommand("java", "-Djdk.net.hosts.file=" + hosts, "-XX:MaxRAMPercentage=75",
+        return new ContainerSpec(CONTAINER_IMAGE, "host", 1_000_000_000L, 1_073_741_824L, 1_073_741_824L,
+                List.of(new Bind(m2Repository.toString(), true), new Bind(platformDir.toString(), true),
+                        new Bind(workDir.toString(), false)),
+                List.of("java", "-Djdk.net.hosts.file=" + hosts, "-XX:MaxRAMPercentage=75",
                         "-XX:+ExitOnOutOfMemoryError", "-cp", classpath, PerfCrawler.class.getName(),
-                        configFile.toString())
-                .withStartupCheckStrategy(new IsRunningStartupCheckStrategy());
+                        configFile.toString()));
     }
 
     /** Out of memory is Docker's OOMKilled flag, a 137 exit that no cap caused, or the JVM's own error in the log. */

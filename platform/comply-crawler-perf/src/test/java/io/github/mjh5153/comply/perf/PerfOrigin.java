@@ -23,15 +23,16 @@ public final class PerfOrigin implements AutoCloseable {
 
     private final GenericContainer<?> container;
     private final WireMock admin;
+    private final CloseableHttpClient adminClient;
 
     private PerfOrigin(GenericContainer<?> container) {
         this.container = container;
         // The big-artifact stubs carry 45 and 60 MiB bodies through the admin API, so one call can outlast the
         // client's default read timeout.
-        CloseableHttpClient client = HttpClients.custom().setDefaultRequestConfig(
+        this.adminClient = HttpClients.custom().setDefaultRequestConfig(
                 RequestConfig.custom().setResponseTimeout(Timeout.ofMinutes(10)).build()).build();
         this.admin = new WireMock(new HttpAdminClient("http", container.getHost(), container.getMappedPort(8080), "",
-                null, NoClientAuthenticator.noClientAuthenticator(), client));
+                null, NoClientAuthenticator.noClientAuthenticator(), adminClient));
     }
 
     public static PerfOrigin start(PerfCertificates certs) {
@@ -74,6 +75,12 @@ public final class PerfOrigin implements AutoCloseable {
 
     @Override
     public void close() {
-        container.stop();
+        try {
+            adminClient.close();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            container.stop();
+        }
     }
 }
