@@ -1,10 +1,12 @@
 package io.github.mjh5153.comply.perf;
 
+import io.github.mjh5153.comply.Implements;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
 /** The stress ramp: the scenario at each size in turn, stopping after the first run that breaks a limit. */
+@Implements({"PERF-06"})
 public final class Ramp {
     private Ramp() {
     }

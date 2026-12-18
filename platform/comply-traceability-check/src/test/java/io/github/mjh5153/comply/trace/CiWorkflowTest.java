@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 class CiWorkflowTest {
 
     static final String CI = ".github/workflows/ci.yml";
+    static final String PERF = ".github/workflows/crawler-perf.yml";
 
     /** Text of a top-level job: from "  name:" up to the next two-space-indented key, or end of file. */
     static String job(String workflow, String name) {
@@ -287,5 +288,28 @@ class CiWorkflowTest {
         assertThat(deploy).contains("set -euo pipefail")
                 .doesNotContain("--async", "terraform", ":latest", ":${{ github.sha }}", "secrets.", "refs/heads/main");
         assertThat(deploy.toLowerCase()).doesNotContain("prod");
+    }
+
+    @Test
+    @Tag("PERF-01")
+    @Tag("PERF-02")
+    @Tag("PERF-05")
+    @Tag("PERF-07")
+    void PERF01_PERF02_PERF05_PERF07_perfWorkflowGatesOnTargetsPolitenessAndFetchTrendWithoutCloudAccess()
+            throws Exception {
+        String workflow = Files.readString(RepoPaths.repoRoot().resolve(PERF));
+
+        assertThat(workflow).contains("cron: '0 6 * * 0'", "workflow_dispatch:", "timeout-minutes: 300",
+                "--mode container", "uses: bencherdev/bencher@v0.6.20",
+                "--project comply-crawler", "--testbed gha-ubuntu-1cpu-1g", "--adapter json", "--error-on-alert",
+                "--threshold-measure target-breaches --threshold-metric value --threshold-test static --threshold-upper-boundary 0",
+                "--threshold-measure politeness-violations --threshold-metric value --threshold-test static --threshold-upper-boundary 0",
+                "--threshold-measure fetch-latency --threshold-metric p95 --threshold-test percentage --threshold-max-sample-size 1 --threshold-upper-boundary 0.20",
+                "--thresholds-reset", "BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}",
+                "TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/", "retention-days: 90");
+        // No cloud access (PERF-07): no workload identity, no OIDC token, no gcloud.
+        assertThat(workflow).doesNotContain("id-token", "google-github-actions", "gcloud", "COMPLY_WIF_PROVIDER");
+        // The key is never exposed to pull requests.
+        assertThat(workflow).doesNotContain("pull_request");
     }
 }

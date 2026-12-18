@@ -1,5 +1,6 @@
 package io.github.mjh5153.comply.perf;
 
+import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.perf.PerfOrigin.OriginRequest;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,6 +18,7 @@ import java.util.stream.Collectors;
  * finish time. Overlaps are violations for every pair. The tolerance absorbs transport jitter (about 60 ms measured
  * through Docker Desktop).
  */
+@Implements({"PERF-03"})
 public final class PolitenessAuditor {
     static final long TOLERANCE_MILLIS = 100;
 

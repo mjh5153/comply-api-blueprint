@@ -1,0 +1,82 @@
+# implements: PERF-01, PERF-02, PERF-05, PERF-07
+# Crawler performance, load and stress runs against a fake origin (spec 2026-12-17). No cloud access.
+name: crawler-perf
+
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'Scenario name(s), comma-separated, or "weekly"'
+        required: true
+        default: weekly
+      sources:
+        description: 'Optional source count override'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawler-perf
+  cancel-in-progress: false
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: mirror.gcr.io/
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build the harness
+        run: ./platform/mvnw -B -f platform/pom.xml -pl comply-crawler-perf -am test-compile -DskipTests
+      - name: Run scenarios
+        id: perf
+        continue-on-error: true
+        env:
+          SCENARIO: ${{ github.event.inputs.scenario || 'weekly' }}
+          SOURCES: ${{ github.event.inputs.sources }}
+        run: |
+          set -euo pipefail
+          args=(--mode container --out results.json)
+          if [ "$SCENARIO" = "weekly" ]; then args+=(--weekly); else args+=(--scenario "$SCENARIO"); fi
+          if [ -n "$SOURCES" ]; then args+=(--sources "$SOURCES"); fi
+          java -Dapi.version=1.44 -Djdk.net.hosts.file=platform/test-hosts.txt \
+            -cp "platform/comply-crawler-perf/target/test-classes:$(cat platform/comply-crawler-perf/target/perf-classpath.txt)" \
+            io.github.mjh5153.comply.perf.PerfMain "${args[@]}"
+      - name: Keep raw results
+        if: always() && hashFiles('results.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: crawler-perf-results
+          path: results.json
+          retention-days: 90
+      - name: Install Bencher CLI
+        if: always() && hashFiles('results.json') != ''
+        uses: bencherdev/bencher@v0.6.20
+      - name: Upload to Bencher
+        if: always() && hashFiles('results.json') != ''
+        env:
+          BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bencher run --project comply-crawler --branch "$GITHUB_REF_NAME" --hash "$GITHUB_SHA" \
+            --testbed gha-ubuntu-1cpu-1g --adapter json --file results.json --error-on-alert \
+            --threshold-measure target-breaches --threshold-metric value --threshold-test static --threshold-upper-boundary 0 \
+            --threshold-measure politeness-violations --threshold-metric value --threshold-test static --threshold-upper-boundary 0 \
+            --threshold-measure fetch-latency --threshold-metric p95 --threshold-test percentage --threshold-max-sample-size 1 --threshold-upper-boundary 0.20 \
+            --thresholds-reset
+      - name: Fail when a target broke
+        if: steps.perf.outcome == 'failure'
+        run: |
+          echo "::error::A scenario breached a target or the harness failed; see the step summary and results.json."
+          exit 1

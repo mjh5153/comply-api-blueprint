@@ -1,10 +1,12 @@
 package io.github.mjh5153.comply.perf;
 
+import io.github.mjh5153.comply.Implements;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /** Compares a run with its scenario's targets and the outcome each faulted source must reach (PERF-04, PERF-06). */
+@Implements({"PERF-04"})
 public final class TargetCheck {
     private TargetCheck() {
     }

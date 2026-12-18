@@ -1,5 +1,6 @@
 package io.github.mjh5153.comply.perf;
 
+import io.github.mjh5153.comply.Implements;
 import com.google.cloud.NoCredentials;
 import com.google.cloud.storage.Storage;
 import com.google.cloud.storage.StorageOptions;
@@ -34,6 +35,7 @@ import org.springframework.context.annotation.Primary;
  * meter registry are swapped; everything else is the production object graph. Deliberately not a configuration class: only PerfCrawler,
  * which passes this class explicitly, gets these beans. LiveHostIsolationTest enforces that.
  */
+@Implements({"PERF-07"})
 final class PerfBeans {
     private static volatile ChildConfig config;
     static final RecordingSleeper SLEEPER = new RecordingSleeper(Sleeper.system());

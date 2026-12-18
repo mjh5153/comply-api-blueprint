@@ -1596,11 +1596,11 @@ Rows with spec § `PERF` are from `docs/superpowers/specs/2026-12-17-crawler-per
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| PERF-01 | PERF-1 | (session decision) | PERF | C | PLANNED |
-| PERF-02 | PERF-1 | (session decision) | PERF | C | PLANNED |
-| PERF-03 | PERF-1 | (session decision) | PERF | T | PLANNED |
-| PERF-04 | PERF-1 | (session decision) | PERF | T | PLANNED |
-| PERF-05 | PERF-1 | (session decision) | PERF | C | PLANNED |
-| PERF-06 | PERF-1 | (session decision) | PERF | T | PLANNED |
-| PERF-07 | PERF-1 | (session decision) | PERF | T | PLANNED |
+| PERF-01 | PERF-1 | (session decision) | PERF | C | IMPLEMENTED |
+| PERF-02 | PERF-1 | (session decision) | PERF | C | IMPLEMENTED |
+| PERF-03 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
+| PERF-04 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
+| PERF-05 | PERF-1 | (session decision) | PERF | C | IMPLEMENTED |
+| PERF-06 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
+| PERF-07 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
 | DEC-PERF-ORDER | PERF-1 | (session decision) | 16, PERF | T | IMPLEMENTED |

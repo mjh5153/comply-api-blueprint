@@ -1,5 +1,6 @@
 package io.github.mjh5153.comply.perf;
 
+import io.github.mjh5153.comply.Implements;
 import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -11,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Samples used heap every second; peak RSS is the kernel's high-water mark (Linux only, null elsewhere). */
+@Implements({"PERF-06"})
 public final class MemorySampler implements AutoCloseable {
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "perf-memory-sampler");
