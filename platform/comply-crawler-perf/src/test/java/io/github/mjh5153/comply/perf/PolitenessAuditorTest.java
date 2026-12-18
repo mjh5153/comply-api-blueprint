@@ -110,4 +110,33 @@ class PolitenessAuditorTest {
                 List.of(at("other.perf.invalid", "/x", 0, 10)), TEN_SECONDS))
                 .containsExactly("other.perf.invalid: request to a host outside the generated registry");
     }
+
+    @Test
+    @Tag("PERF-03")
+    void PERF03_aRetryAfterTheFetcherHungUpOnAStubStillSleepingIsNoOverlap() {
+        long read = io.github.mjh5153.comply.adapters.fetch.FetchLimits.production().read().toMillis();
+        List<OriginRequest> journal = List.of(
+                at("a.perf.invalid", "/hang", 0, 70_000),
+                at("a.perf.invalid", "/hang", read + 2_000, 10));
+        assertThat(PolitenessAuditor.violations(journal, TEN_SECONDS)).isEmpty();
+    }
+
+    @Test
+    @Tag("PERF-03")
+    void PERF03_aGenuineOverlapWithinTheReadTimeoutIsStillFlagged() {
+        List<OriginRequest> journal = List.of(
+                at("a.perf.invalid", "/hang", 0, 70_000),
+                at("a.perf.invalid", "/hang", 30_000, 10));
+        assertThat(PolitenessAuditor.violations(journal, TEN_SECONDS)).contains("a.perf.invalid: overlap at /hang");
+    }
+
+    @Test
+    @Tag("PERF-03")
+    void PERF03_anOverlapWithAnEarlierLongRequestIsCaughtNotOnlyWithTheImmediatePredecessor() {
+        List<OriginRequest> journal = List.of(
+                at("a.perf.invalid", "/long", 0, 30_000),
+                at("a.perf.invalid", "/short", 5_000, 10),
+                at("a.perf.invalid", "/late", 20_000, 10));
+        assertThat(PolitenessAuditor.violations(journal, TEN_SECONDS)).contains("a.perf.invalid: overlap at /late");
+    }
 }

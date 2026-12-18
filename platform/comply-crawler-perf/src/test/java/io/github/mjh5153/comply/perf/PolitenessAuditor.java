@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.perf;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.adapters.fetch.FetchLimits;
 import io.github.mjh5153.comply.perf.PerfOrigin.OriginRequest;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,18 +35,31 @@ public final class PolitenessAuditor {
                 continue;
             }
             List<OriginRequest> sorted = host.getValue();
+            // The latest effective end among all earlier requests, not only the immediate predecessor: a long
+            // request can outlast a short one that started after it.
+            long latestEnd = effectiveEnd(sorted.get(0));
             for (int i = 1; i < sorted.size(); i++) {
                 OriginRequest prev = sorted.get(i - 1);
                 OriginRequest next = sorted.get(i);
                 long gap = next.startedAtMillis() - prev.startedAtMillis();
-                if (next.startedAtMillis() + TOLERANCE_MILLIS < prev.startedAtMillis() + prev.totalMillis()) {
+                if (next.startedAtMillis() + TOLERANCE_MILLIS < latestEnd) {
                     out.add(host.getKey() + ": overlap at " + next.path());
                 } else if (i > 1 && gap + TOLERANCE_MILLIS < min) {
                     out.add(host.getKey() + ": gap " + gap + " ms < " + min + " ms before " + next.path());
                 }
+                latestEnd = Math.max(latestEnd, effectiveEnd(next));
             }
         }
         return out;
+    }
+
+    /**
+     * WireMock's total time for a stub that sleeps past the fetcher's read timeout (fault-mix HANG, 70 s) covers time
+     * after the client hung up; the fetcher abandons the request at its read timeout, so that is when it ends for
+     * politeness purposes (the retry may then legitimately start).
+     */
+    private static long effectiveEnd(OriginRequest r) {
+        return r.startedAtMillis() + Math.min(r.totalMillis(), FetchLimits.production().read().toMillis());
     }
 
     /** The largest amount by which any host's exempt first gap fell short of its minimum interval; 0 if none. */
