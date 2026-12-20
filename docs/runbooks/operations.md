@@ -486,22 +486,25 @@ Each GCP, DNS or Identity Platform step needs the user's approval first.
 2. **DNS.** At NameBright, add two CNAME records: `comply` → `ghs.googlehosted.com.` and `api.comply` →
    `ghs.googlehosted.com.`
 3. **Identity Platform.** Under Settings → Security → Authorized domains, add `comply.investcross.com`.
-4. **Apply A.** Refresh the live images first (`python3 -I ops/dev/live_images.py --project comply-dev-p5b --region
+4. **Ship comply-web.** From the merged `platform` head, build and push the comply-web image as in "RGW-5: comply-web
+   and the dev AI run" (web image), and set its digest as `web_image` in dev tfvars. `live_images.py` does not print
+   `web_image`.
+5. **Apply A.** Refresh the live images first (`python3 -I ops/dev/live_images.py --project comply-dev-p5b --region
    us-central1`, pasted into dev tfvars). Set `web_domain = "comply.investcross.com"` and
    `api_domain = "api.comply.investcross.com"`, then plan and apply with these targets:
    `-target='module.stack.google_cloud_run_domain_mapping.web' -target='module.stack.google_cloud_run_domain_mapping.api'
    -target=module.stack.module.api -target=module.stack.module.web`. The plan must show two domain mappings created, the API's
    `COMPLY_WEB_ORIGINS` gaining `https://comply.investcross.com`, and nothing else besides any web image change.
-5. **Wait for the certificates.** Repeat until both report `Ready` and `CertificateProvisioned` as `True`:
+6. **Wait for the certificates.** Repeat until both report `Ready` and `CertificateProvisioned` as `True`:
    `gcloud beta run domain-mappings describe --domain <host> --region us-central1 --project comply-dev-p5b`.
    This usually takes 15 to 60 minutes and can take up to 24 hours.
-6. **Apply B.** Set `web_api_origin_use_custom = true`, then plan and apply
+7. **Apply B.** Set `web_api_origin_use_custom = true`, then plan and apply
    `-target=module.stack.module.web -target=module.stack.terraform_data.web_api_origin_check`. The second target
    keeps the check that refuses the switch without `api_domain` in the plan. The plan must change only comply-web's
    `COMPLY_API_ORIGIN`, apart from creating that check.
-7. **Check.** Run all of these:
-   - `curl -sI https://comply.investcross.com/` returns `200`.
-   - `curl -s https://api.comply.investcross.com/livez` returns `200`.
+8. **Check.** Run all of these:
+   - `curl -s -o /dev/null -w '%{http_code}\n' https://comply.investcross.com/` prints `200`.
+   - `curl -s -o /dev/null -w '%{http_code}\n' https://api.comply.investcross.com/livez` prints `200`.
    - `web_check.py`, with a copy of its config whose `web` is `https://comply.investcross.com` and whose `api` is
      `https://api.comply.investcross.com`, prints `pass=True`.
    - Both operators sign in at `https://comply.investcross.com/sign-in`.
@@ -509,7 +512,7 @@ Each GCP, DNS or Identity Platform step needs the user's approval first.
 
 ### A certificate that stays unprovisioned
 
-Read the conditions from step 5. The usual causes are:
+Read the conditions from step 6. The usual causes are:
 - A CNAME that is missing or misspelled. Check it with `dig +short CNAME comply.investcross.com`.
 - An old A or AAAA record on the same name.
 - A domain that is not verified for the applying account.
@@ -518,10 +521,11 @@ Fix the cause and wait. The `run.app` URLs work throughout.
 
 ### Rollback
 
-1. Set `web_api_origin_use_custom = false` and apply `module.stack.module.web`.
-2. Clear `web_domain` and `api_domain` and apply the step 4 targets. This removes the mappings and the extra CORS
-   origin.
-3. Delete the two CNAMEs at NameBright.
+1. Set `web_api_origin_use_custom = false` and apply `-target=module.stack.module.web`.
+2. Clear `web_domain` and `api_domain` and apply the Apply A targets (step 5). With the domains cleared, their count
+   drops to 0, so this destroys the two mappings and removes the extra CORS origin.
+3. Remove `comply.investcross.com` from Identity Platform's authorized domains.
+4. Delete the two CNAMEs at NameBright.
 
 If domain mappings are retired or prove unreliable, put a global external load balancer in front of the services
 (ADR-016) and repoint the CNAMEs. The public URLs do not change.
