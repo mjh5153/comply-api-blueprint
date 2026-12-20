@@ -292,7 +292,8 @@ class InfraPolicyTest {
         assertSetting(webModule, "image", "var.web_image");
         assertSetting(webModule, "service_account_email", "module.iam.emails[\"web\"]");
         assertSetting(webModule, "origin", "local.web_origin");
-        assertSetting(webEnv, "COMPLY_API_ORIGIN", "module.api.uri");
+        assertSetting(webEnv, "COMPLY_API_ORIGIN",
+                "var.web_api_origin_use_custom ? local.api_public_origin : module.api.uri");
         assertSetting(webEnv, "COMPLY_FIREBASE_API_KEY", "var.firebase_api_key");
         assertSetting(webEnv, "COMPLY_OPERATOR_TENANT_ID", "var.operator_idp_tenant_id");
         assertThat(webEnv.lines().filter(l -> l.contains("="))).hasSize(3);
@@ -301,8 +302,10 @@ class InfraPolicyTest {
         assertThat(module("iam")).contains("toset([\"api\", \"ingestion\", \"scan\", \"web\"])");
         assertThat(block(stack, "variable \"firebase_api_key\"")).contains("sensitive   = true");
 
-        // The API allows exactly that origin, and Terraform derives it before comply-web exists.
-        assertSetting(block(block(stack, "module \"api\""), "env = {"), "COMPLY_WEB_ORIGINS", "local.web_origin");
+        // The API allows that origin, plus the custom web origin when one is set, and Terraform derives both before
+        // comply-web exists.
+        assertSetting(block(block(stack, "module \"api\""), "env = {"), "COMPLY_WEB_ORIGINS",
+                "join(\",\", compact([local.custom_web_origin, local.web_origin]))");
         assertSetting(block(stack, "locals {"), "web_origin",
                 "\"https://comply-web-${data.google_project.this.number}.${var.region}.run.app\"");
         assertThat(Files.readString(RepoPaths.platformRoot()
@@ -318,6 +321,55 @@ class InfraPolicyTest {
             assertSetting(stackBlock, "operator_idp_tenant_id", "var.operator_idp_tenant_id");
             assertThat(block(env, "variable \"firebase_api_key\"")).contains("sensitive = true");
             assertSetting(block(env, "output \"web_uri\""), "value", "module.stack.web_uri");
+        }
+    }
+
+    @Test
+    @Tag("RGW-TF-01")
+    void RGWTF01_customDomainsAreOptionalAndMapEachHostnameToItsOwnService() throws IOException {
+        String stack = module("comply-stack");
+
+        // Both hostnames default to empty, which means no mapping, the run.app origin only, and today's API URL.
+        for (String name : List.of("web_domain", "api_domain")) {
+            String variable = block(stack, "variable \"" + name + "\"");
+            assertSetting(variable, "default", "\"\"");
+            assertThat(variable).contains("var." + name + " == \"\" || can(regex(");
+        }
+        assertSetting(block(stack, "variable \"web_api_origin_use_custom\""), "default", "false");
+
+        Map<String, String> routes = Map.of("web", "module.web.name", "api", "module.api.name");
+        for (Map.Entry<String, String> route : routes.entrySet()) {
+            String mapping = block(stack, "resource \"google_cloud_run_domain_mapping\" \"" + route.getKey() + "\"");
+            assertSetting(mapping, "count", "var." + route.getKey() + "_domain == \"\" ? 0 : 1");
+            assertSetting(mapping, "name", "var." + route.getKey() + "_domain");
+            assertSetting(mapping, "location", "var.region");
+            assertSetting(block(mapping, "metadata {"), "namespace", "var.project_id");
+            assertSetting(block(mapping, "spec {"), "route_name", route.getValue());
+        }
+
+        String locals = block(stack, "locals {");
+        assertSetting(locals, "custom_web_origin", "var.web_domain == \"\" ? \"\" : \"https://${var.web_domain}\"");
+        assertSetting(locals, "api_public_origin", "var.api_domain == \"\" ? module.api.uri : \"https://${var.api_domain}\"");
+
+        // Switching comply-web to the custom API hostname is refused while that hostname is not set.
+        assertSetting(block(block(block(stack, "resource \"terraform_data\" \"web_api_origin_check\""), "lifecycle {"),
+                "precondition {"), "condition", "!var.web_api_origin_use_custom || var.api_domain != \"\"");
+
+        assertSetting(block(stack, "output \"web_public_url\""), "value",
+                "var.web_domain == \"\" ? module.web.uri : local.custom_web_origin");
+        assertSetting(block(stack, "output \"api_public_url\""), "value", "local.api_public_origin");
+
+        for (String name : List.of("dev", "prod")) {
+            String env = env(name);
+            String stackBlock = block(env, "module \"stack\"");
+            for (String input : List.of("web_domain", "api_domain", "web_api_origin_use_custom")) {
+                assertSetting(stackBlock, input, "var." + input);
+            }
+            assertSetting(block(env, "variable \"web_domain\""), "default", "\"\"");
+            assertSetting(block(env, "variable \"api_domain\""), "default", "\"\"");
+            assertSetting(block(env, "variable \"web_api_origin_use_custom\""), "default", "false");
+            assertSetting(block(env, "output \"web_public_url\""), "value", "module.stack.web_public_url");
+            assertSetting(block(env, "output \"api_public_url\""), "value", "module.stack.api_public_url");
         }
     }
 
