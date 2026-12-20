@@ -136,7 +136,9 @@ Each step that changes GCP needs the user's approval first, as usual.
 - **Playwright (`web/e2e`):** `/` renders without signing in. The button leads to `/sign-in`. Every outbound link
   starts with `https://github.com/mjh5153/comply-api-blueprint/`. `headers.spec.ts` passes unchanged.
 - **`index.html`:** a test reads the built file and asserts the Open Graph and Twitter tags.
-- **Terraform:** the `InfraPolicyTest` changes in §1. `terraform validate` with both domains empty and with both set.
+- **Terraform:** the `InfraPolicyTest` changes in §1. `terraform fmt -check` and offline `terraform validate` of
+  `env/dev` and `env/prod`. `validate` does not evaluate variable values, so the targeted plan for apply A is what
+  shows the mappings.
 
 ### 6. Failure handling and rollback
 
