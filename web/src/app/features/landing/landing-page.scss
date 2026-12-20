@@ -1,0 +1,52 @@
+.landing {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+.hero {
+  padding: 2rem 0 1rem;
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 2.5rem;
+  }
+}
+
+.lede {
+  font-size: 1.25rem;
+  max-width: 40rem;
+}
+
+.note {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+section {
+  margin-top: 2.5rem;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 8px;
+}
+
+.screens {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}

@@ -200,7 +200,7 @@ test('RGWUX05 the sign-in page and the drafts list have no axe violations', asyn
   await seedDraft();
   await installIdentityFakes(page);
   await operatorRoute(page, REVIEWER);
-  await page.goto('/');
+  await page.goto('/sign-in');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expectNoAxeViolations(page);
   await signIn(page);

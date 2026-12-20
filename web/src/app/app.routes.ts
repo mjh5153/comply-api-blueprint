@@ -2,15 +2,16 @@
 import type { Routes } from '@angular/router';
 import { SignInPage } from './core/auth/sign-in-page';
 import { signedInGuard } from './core/auth/signed-in.guard';
+import { LandingPage } from './features/landing/landing-page';
 
-/** Every page but sign-in needs a session; feature pages load on first visit. */
+/** "/" is the public landing page; every workbench page needs a session, and feature pages load on first visit. */
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', component: LandingPage, title: 'Comply · Rule governance for compliance teams' },
   { path: 'sign-in', component: SignInPage, title: 'Sign in · Comply' },
   {
     path: '',
     canActivate: [signedInGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'drafts' },
       {
         path: 'drafts',
         title: 'Drafts · Comply',

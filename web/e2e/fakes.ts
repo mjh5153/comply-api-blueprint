@@ -299,7 +299,7 @@ export async function watchCspViolations(page: Page): Promise<string[]> {
 }
 
 /** Signs in from the given path; the sign-in page returns the operator there. */
-export async function signIn(page: Page, path = '/'): Promise<void> {
+export async function signIn(page: Page, path = '/drafts'): Promise<void> {
   await page.goto(path);
   await page.getByLabel('Email').fill('operator@example.test');
   await page.getByLabel('Password').fill('not-a-real-password');

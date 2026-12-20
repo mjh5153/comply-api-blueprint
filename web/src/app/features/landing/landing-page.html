@@ -1,0 +1,60 @@
+<article class="landing">
+  <header class="hero">
+    <h1>Comply</h1>
+    <p class="lede">Rule governance for compliance teams: regulatory sources in, reviewed and published rulesets out.</p>
+    @if (auth.signedIn()) {
+      <a mat-flat-button class="primary" routerLink="/drafts">Open workbench</a>
+    } @else {
+      <a mat-flat-button class="primary" routerLink="/sign-in">Sign in to the workbench</a>
+    }
+    <p class="note">The workbench is for invited operators. This is a development environment, not a production service.</p>
+  </header>
+
+  <section aria-labelledby="landing-what">
+    <h2 id="landing-what">What it does</h2>
+    <p>
+      Comply crawls allow-listed regulatory sources such as NIST SP 800-53 and the HIPAA Security Rule, and normalizes
+      them into draft rule catalogs. Every change goes through human review, with separation of duties, before it is
+      published. AI can propose rule changes, but a proposal never publishes itself: an operator accepts or rejects it
+      in the workbench. Companies are then scanned against the published ruleset.
+    </p>
+  </section>
+
+  <section aria-labelledby="landing-architecture">
+    <h2 id="landing-architecture">Architecture</h2>
+    <img
+      src="landing/architecture.svg"
+      width="960"
+      height="540"
+      alt="Architecture: the browser loads comply-web and calls comply-api with an Identity Platform token. comply-api, comply-scan-worker and comply-ingestion run on Cloud Run in us-central1, share a private Cloud SQL PostgreSQL database, and exchange work through Pub/Sub; comply-api can ask Vertex AI for rule proposals."
+    />
+  </section>
+
+  <section aria-labelledby="landing-screens">
+    <h2 id="landing-screens">The workbench</h2>
+    <div class="screens">
+      <figure>
+        <img src="landing/drafts.png" width="1280" height="800" alt="The drafts list, showing draft rule catalogs for NIST SP 800-53 and HIPAA awaiting review." />
+        <figcaption>Draft rule catalogs awaiting review.</figcaption>
+      </figure>
+      <figure>
+        <img src="landing/proposals.png" width="1280" height="800" alt="The proposal queue for the HIPAA draft, listing AI-proposed rule changes by section." />
+        <figcaption>The proposal queue for one draft.</figcaption>
+      </figure>
+      <figure>
+        <img src="landing/review.png" width="1280" height="800" alt="Reviewing one AI proposal next to the regulation's source text, with accept and reject actions." />
+        <figcaption>Reviewing an AI proposal against the source text.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="landing-code">
+    <h2 id="landing-code">Code and API</h2>
+    <ul>
+      <li><a [href]="repo">Source on GitHub</a>: Spring Boot, Angular and Terraform on Google Cloud.</li>
+      @for (spec of apiSpecs; track spec.url) {
+        <li><a [href]="spec.url">{{ spec.name }}</a> (OpenAPI)</li>
+      }
+    </ul>
+  </section>
+</article>
