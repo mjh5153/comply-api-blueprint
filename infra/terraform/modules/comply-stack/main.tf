@@ -64,6 +64,32 @@ variable "operator_idp_tenant_id" {
   }
 }
 
+variable "web_domain" {
+  type        = string
+  default     = ""
+  description = "comply-web's public hostname (Cloud Run domain mapping); empty means no mapping"
+  validation {
+    condition     = var.web_domain == "" || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.web_domain))
+    error_message = "web_domain must be empty or a lower-case hostname, without a scheme, path or trailing dot."
+  }
+}
+
+variable "api_domain" {
+  type        = string
+  default     = ""
+  description = "comply-api's public hostname (Cloud Run domain mapping); empty means no mapping"
+  validation {
+    condition     = var.api_domain == "" || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.api_domain))
+    error_message = "api_domain must be empty or a lower-case hostname, without a scheme, path or trailing dot."
+  }
+}
+
+variable "web_api_origin_use_custom" {
+  type        = bool
+  default     = false
+  description = "Points comply-web at https://<api_domain>; turn on in its own apply, once that certificate is active"
+}
+
 variable "ai_proposals_enabled" {
   type        = bool
   default     = false
@@ -257,6 +283,9 @@ locals {
   # Cloud Run's deterministic URL (<service>-<project number>.<region>.run.app), known before comply-web exists, so
   # the API's CORS allow-list and the web service can be created in one apply; module.web checks it after apply.
   web_origin = "https://comply-web-${data.google_project.this.number}.${var.region}.run.app"
+  # The custom hostnames (spec 2026-12-20 custom domain): empty unless set, so the run.app URLs keep working.
+  custom_web_origin = var.web_domain == "" ? "" : "https://${var.web_domain}"
+  api_public_origin = var.api_domain == "" ? module.api.uri : "https://${var.api_domain}"
 }
 
 module "api" {
@@ -294,8 +323,8 @@ module "api" {
     # The publisher's own login (docs/runbooks/review-publish.md); its password is a secret reference below.
     COMPLY_PUBLISHER_DB_URL  = "jdbc:postgresql://${module.cloudsql.private_ip}:5432/comply?sslmode=require"
     COMPLY_PUBLISHER_DB_USER = "comply_publisher"
-    # The workbench's origin, the only one CORS allows (RGW spec section 1 decision 2).
-    COMPLY_WEB_ORIGINS = local.web_origin
+    # The workbench's origins (RGW spec section 1 decision 2): the custom one when set, and always the run.app one.
+    COMPLY_WEB_ORIGINS = join(",", compact([local.custom_web_origin, local.web_origin]))
     # AI proposals (RGW spec section 1 decision 3): off unless an approved apply turns them on.
     COMPLY_AI_PROPOSALS_ENABLED = tostring(var.ai_proposals_enabled)
     COMPLY_AI_VERTEX_PROJECT    = var.project_id
@@ -350,9 +379,46 @@ module "web" {
   service_account_email = module.iam.emails["web"]
   origin                = local.web_origin
   env = {
-    COMPLY_API_ORIGIN         = module.api.uri
+    COMPLY_API_ORIGIN         = var.web_api_origin_use_custom ? local.api_public_origin : module.api.uri
     COMPLY_FIREBASE_API_KEY   = var.firebase_api_key
     COMPLY_OPERATOR_TENANT_ID = var.operator_idp_tenant_id
+  }
+}
+
+# Custom hostnames (spec 2026-12-20 custom domain). Google issues each certificate once the hostname's CNAME points at
+# ghs.googlehosted.com and the domain is verified for the account that applies (runbook, "Custom domains").
+resource "google_cloud_run_domain_mapping" "web" {
+  count    = var.web_domain == "" ? 0 : 1
+  project  = var.project_id
+  location = var.region
+  name     = var.web_domain
+  metadata {
+    namespace = var.project_id
+  }
+  spec {
+    route_name = module.web.name
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "api" {
+  count    = var.api_domain == "" ? 0 : 1
+  project  = var.project_id
+  location = var.region
+  name     = var.api_domain
+  metadata {
+    namespace = var.project_id
+  }
+  spec {
+    route_name = module.api.name
+  }
+}
+
+resource "terraform_data" "web_api_origin_check" {
+  lifecycle {
+    precondition {
+      condition     = !var.web_api_origin_use_custom || var.api_domain != ""
+      error_message = "web_api_origin_use_custom needs api_domain."
+    }
   }
 }
 
@@ -644,6 +710,14 @@ output "api_uri" {
 
 output "web_uri" {
   value = module.web.uri
+}
+
+output "web_public_url" {
+  value = var.web_domain == "" ? module.web.uri : local.custom_web_origin
+}
+
+output "api_public_url" {
+  value = local.api_public_origin
 }
 
 output "dlq_subscription_id" {

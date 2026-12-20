@@ -62,6 +62,24 @@ variable "operator_idp_tenant_id" {
   description = "The operators' Identity Platform tenant ID (not the Comply operator_tenant_id UUID)"
 }
 
+variable "web_domain" {
+  type        = string
+  description = "comply-web's public hostname; empty means no custom domain"
+  default     = ""
+}
+
+variable "api_domain" {
+  type        = string
+  description = "comply-api's public hostname; empty means no custom domain"
+  default     = ""
+}
+
+variable "web_api_origin_use_custom" {
+  type        = bool
+  description = "Points comply-web at https://<api_domain>; its own approved apply, after the certificate is active"
+  default     = false
+}
+
 variable "ai_proposals_enabled" {
   type        = bool
   description = "Turns on the AI proposal endpoints and the API's Vertex AI access; each change is its own approved apply"
@@ -119,6 +137,11 @@ module "stack" {
   firebase_api_key       = var.firebase_api_key
   operator_idp_tenant_id = var.operator_idp_tenant_id
 
+  # Custom domains (spec 2026-12-20); each change is its own approved apply.
+  web_domain                = var.web_domain
+  api_domain                = var.api_domain
+  web_api_origin_use_custom = var.web_api_origin_use_custom
+
   # Each change to the five AI settings is its own approved apply (RGW-5).
   ai_proposals_enabled         = var.ai_proposals_enabled
   ai_model_id                  = var.ai_model_id
@@ -134,6 +157,14 @@ output "api_uri" {
 
 output "web_uri" {
   value = module.stack.web_uri
+}
+
+output "web_public_url" {
+  value = module.stack.web_public_url
+}
+
+output "api_public_url" {
+  value = module.stack.api_public_url
 }
 
 output "dlq_subscription_id" {
