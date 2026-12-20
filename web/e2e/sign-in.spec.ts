@@ -39,7 +39,7 @@ test('RGWWEB02 RGWWEB03 an operator signs in with no CSP violations and nothing 
 
 test('RGWWEB02 the skip link moves focus to main without leaving the page', async ({ page }) => {
   await installFakes(page);
-  await page.goto('/');
+  await page.goto('/drafts');
   await expect(page).toHaveURL(/\/sign-in/);
   const before = page.url();
   await page.getByRole('link', { name: 'Skip to content' }).focus();
