@@ -49,7 +49,7 @@
     <path d="M430 370L530 460"/>
   </g>
   <g font-family="system-ui, sans-serif" font-size="12" fill="#3949ab">
-    <text x="214" y="268">HTTPS + ID token</text>
+    <text x="110" y="216" text-anchor="middle">HTTPS + ID token</text>
     <text x="118" y="360">sign-in</text>
   </g>
 </svg>
