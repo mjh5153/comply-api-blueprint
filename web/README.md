@@ -3,6 +3,9 @@
 The operator workspace for Comply (Rule Governance Workbench). Angular 22, served by unprivileged nginx.
 Design: `docs/superpowers/specs/2026-12-05-rgw-rule-governance-workbench-design.md`.
 
+`/` is a public landing page with no API or identity calls. Every workbench page (`/drafts…`) needs a session, and
+sign-in goes to `/drafts` unless it was opened from a deep link.
+
 Run from the repository root with `npm --prefix web <script>` (Node from `.nvmrc`):
 
 | Script | What it does |
