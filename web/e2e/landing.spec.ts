@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { installFakes, watchCspViolations } from './fakes';
+import { API, installFakes, watchCspViolations } from './fakes';
 
 const REPO = 'https://github.com/mjh5153/comply-api-blueprint/';
 
@@ -78,4 +78,20 @@ test('RGWUX05 the landing page has no axe violations', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});
+
+test('RGWWEB02 the landing page calls neither the API nor the identity provider', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(request.url()));
+  await installFakes(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Comply' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  expect(requested.length).toBeGreaterThan(0);
+  for (const url of requested) {
+    expect(url.startsWith(API), url).toBe(false);
+    expect(url.includes('identitytoolkit.googleapis.com'), url).toBe(false);
+    expect(url.includes('securetoken.googleapis.com'), url).toBe(false);
+  }
 });
