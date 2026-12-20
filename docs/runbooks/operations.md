@@ -415,7 +415,7 @@ through a file" from "First deployment" apply. Prod is never planned or applied.
 
 The comply-web origin is Cloud Run's deterministic URL, `https://comply-web-<project number>.us-central1.run.app`.
 It is the only origin the API allows, and `terraform output web_uri` prints it. The service's older hashed URL also
-serves the pages, but sign-in from it fails CORS: give operators only the `web_uri` link.
+serves the pages, but sign-in from it fails CORS: give operators only the `web_public_url` link (`terraform output web_public_url`).
 
 1. **Images.** From this worktree at the commit under test (`<sha>`):
    - API: `./platform/mvnw -B -f platform/pom.xml -pl comply-api -am -DskipTests install`, then
@@ -466,6 +466,65 @@ serves the pages, but sign-in from it fails CORS: give operators only the `web_u
     `"code": "FEATURE_DISABLED"` (step 6's rule against a second run applies only while the flag is on). Do not make
     the call by hand: a token on a command line ends up in shell history. A plan with the same `$VARS` shows no
     changes. Then `unset TF_VAR_firebase_api_key`.
+
+## Custom domains
+
+comply-web is served at `https://comply.investcross.com` and comply-api at `https://api.comply.investcross.com`, in
+dev, through Cloud Run domain mappings (ADR-016). The `run.app` URLs keep working, and the API keeps allowing the
+`run.app` web origin. DNS for `investcross.com` is at NameBright and is edited by hand.
+
+Terraform inputs (dev tfvars in `~/.config/comply/dev/`): `web_domain`, `api_domain` and `web_api_origin_use_custom`.
+Outputs: `web_public_url` and `api_public_url`.
+
+### First setup
+
+Each GCP, DNS or Identity Platform step needs the user's approval first.
+
+1. **Verify the domain.** In Google Search Console, add the domain property `investcross.com` and add its TXT record
+   at NameBright. The Google account that runs `terraform apply` must be a verified owner. Verifying the root covers
+   both subdomains.
+2. **DNS.** At NameBright, add two CNAME records: `comply` → `ghs.googlehosted.com.` and `api.comply` →
+   `ghs.googlehosted.com.`
+3. **Identity Platform.** Under Settings → Security → Authorized domains, add `comply.investcross.com`.
+4. **Apply A.** Refresh the live images first (`python3 -I ops/dev/live_images.py --project comply-dev-p5b --region
+   us-central1`, pasted into dev tfvars). Set `web_domain = "comply.investcross.com"` and
+   `api_domain = "api.comply.investcross.com"`, then plan and apply with these targets:
+   `-target='module.stack.google_cloud_run_domain_mapping.web' -target='module.stack.google_cloud_run_domain_mapping.api'
+   -target=module.stack.module.api -target=module.stack.module.web`. The plan must show two domain mappings created, the API's
+   `COMPLY_WEB_ORIGINS` gaining `https://comply.investcross.com`, and nothing else besides any web image change.
+5. **Wait for the certificates.** Repeat until both report `Ready` and `CertificateProvisioned` as `True`:
+   `gcloud beta run domain-mappings describe --domain <host> --region us-central1 --project comply-dev-p5b`.
+   This usually takes 15 to 60 minutes and can take up to 24 hours.
+6. **Apply B.** Set `web_api_origin_use_custom = true`, then plan and apply
+   `-target=module.stack.module.web -target=module.stack.terraform_data.web_api_origin_check`. The second target
+   keeps the check that refuses the switch without `api_domain` in the plan. The plan must change only comply-web's
+   `COMPLY_API_ORIGIN`, apart from creating that check.
+7. **Check.** Run all of these:
+   - `curl -sI https://comply.investcross.com/` returns `200`.
+   - `curl -s https://api.comply.investcross.com/livez` returns `200`.
+   - `web_check.py`, with a copy of its config whose `web` is `https://comply.investcross.com` and whose `api` is
+     `https://api.comply.investcross.com`, prints `pass=True`.
+   - Both operators sign in at `https://comply.investcross.com/sign-in`.
+   - LinkedIn Post Inspector shows the card for `https://comply.investcross.com/`.
+
+### A certificate that stays unprovisioned
+
+Read the conditions from step 5. The usual causes are:
+- A CNAME that is missing or misspelled. Check it with `dig +short CNAME comply.investcross.com`.
+- An old A or AAAA record on the same name.
+- A domain that is not verified for the applying account.
+
+Fix the cause and wait. The `run.app` URLs work throughout.
+
+### Rollback
+
+1. Set `web_api_origin_use_custom = false` and apply `module.stack.module.web`.
+2. Clear `web_domain` and `api_domain` and apply the step 4 targets. This removes the mappings and the extra CORS
+   origin.
+3. Delete the two CNAMEs at NameBright.
+
+If domain mappings are retired or prove unreliable, put a global external load balancer in front of the services
+(ADR-016) and repoint the CNAMEs. The public URLs do not change.
 
 ## What P5b still owes
 

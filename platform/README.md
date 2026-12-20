@@ -8,6 +8,9 @@ company's declared operating context against a published ruleset. This README de
 **Not production-ready.** Nothing here has run in a deployed environment. This statement stays until launch approval
 (PROC-09) is recorded after phase P5b.
 
+**Dev URLs.** The dev deployment is at `https://comply.investcross.com` (landing page and operator workbench) and
+`https://api.comply.investcross.com` (API). See the runbook's "Custom domains" section and ADR-016.
+
 ## What is built, measured, planned and excluded
 
 Each capability is labelled with how it is known, and cites the requirement rows of
