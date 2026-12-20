@@ -30,10 +30,10 @@
     <rect x="530" y="430" width="180" height="70" rx="8" fill="#ffffff" stroke="#3949ab"/>
     <text x="620" y="460" font-size="16" font-weight="600">Vertex AI</text>
     <text x="620" y="482" font-size="13">rule proposals, opt-in</text>
-    <rect x="760" y="170" width="160" height="70" rx="8" fill="#ffffff" stroke="#3949ab"/>
+    <rect x="750" y="170" width="180" height="70" rx="8" fill="#ffffff" stroke="#3949ab"/>
     <text x="840" y="200" font-size="16" font-weight="600">comply-scan-worker</text>
     <text x="840" y="222" font-size="13">company scans</text>
-    <rect x="760" y="300" width="160" height="70" rx="8" fill="#ffffff" stroke="#3949ab"/>
+    <rect x="750" y="300" width="180" height="70" rx="8" fill="#ffffff" stroke="#3949ab"/>
     <text x="840" y="330" font-size="16" font-weight="600">comply-ingestion</text>
     <text x="840" y="352" font-size="13">crawls sources</text>
   </g>
@@ -43,13 +43,13 @@
     <path d="M110 300L110 410"/>
     <path d="M450 335L530 335"/>
     <path d="M450 315L530 215"/>
-    <path d="M710 205L760 205"/>
+    <path d="M710 205L750 205"/>
     <path d="M800 240L690 300"/>
-    <path d="M760 335L710 335"/>
+    <path d="M750 335L710 335"/>
     <path d="M430 370L530 460"/>
   </g>
   <g font-family="system-ui, sans-serif" font-size="12" fill="#3949ab">
-    <text x="200" y="320">HTTPS + ID token</text>
+    <text x="214" y="268">HTTPS + ID token</text>
     <text x="118" y="360">sign-in</text>
   </g>
 </svg>

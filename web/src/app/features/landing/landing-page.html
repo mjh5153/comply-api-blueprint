@@ -26,7 +26,7 @@
       src="landing/architecture.svg"
       width="960"
       height="540"
-      alt="Architecture: the browser loads comply-web and calls comply-api with an Identity Platform token. comply-api, comply-scan-worker and comply-ingestion run on Cloud Run in us-central1, share a private Cloud SQL PostgreSQL database, and exchange work through Pub/Sub; comply-api can ask Vertex AI for rule proposals."
+      alt="Architecture: the browser loads comply-web and calls comply-api with an Identity Platform token. In Google Cloud us-central1, comply-api stores data in a private Cloud SQL PostgreSQL database, sends scan requests through Pub/Sub to comply-scan-worker, and can ask Vertex AI for rule proposals; comply-ingestion crawls regulatory sources into the same database."
     />
   </section>
 
@@ -34,15 +34,15 @@
     <h2 id="landing-screens">The workbench</h2>
     <div class="screens">
       <figure>
-        <img src="landing/drafts.png" width="1280" height="800" alt="The drafts list, showing draft rule catalogs for NIST SP 800-53 and HIPAA awaiting review." />
+        <img src="landing/drafts.png" width="1280" height="290" alt="The drafts list, showing draft rule catalogs for NIST SP 800-53 and HIPAA awaiting review." />
         <figcaption>Draft rule catalogs awaiting review.</figcaption>
       </figure>
       <figure>
-        <img src="landing/proposals.png" width="1280" height="800" alt="The proposal queue for the HIPAA draft, listing AI-proposed rule changes by section." />
+        <img src="landing/proposals.png" width="1280" height="430" alt="The proposal queue for the HIPAA draft, listing AI-proposed rule changes by section." />
         <figcaption>The proposal queue for one draft.</figcaption>
       </figure>
       <figure>
-        <img src="landing/review.png" width="1280" height="800" alt="Reviewing one AI proposal next to the regulation's source text, with accept and reject actions." />
+        <img src="landing/review.png" width="1280" height="800" alt="Reviewing one AI proposal next to the regulation's source text." />
         <figcaption>Reviewing an AI proposal against the source text.</figcaption>
       </figure>
     </div>
