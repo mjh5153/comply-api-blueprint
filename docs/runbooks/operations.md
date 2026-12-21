@@ -469,9 +469,9 @@ serves the pages, but sign-in from it fails CORS: give operators only the `web_p
 
 ## Custom domains
 
-comply-web is served at `https://comply.investcross.com` and comply-api at `https://api.comply.investcross.com`, in
+comply-web is served at `https://comply.joelhess.com` and comply-api at `https://api.comply.joelhess.com`, in
 dev, through Cloud Run domain mappings (ADR-016). The `run.app` URLs keep working, and the API keeps allowing the
-`run.app` web origin. DNS for `investcross.com` is at NameBright and is edited by hand.
+`run.app` web origin. DNS for `joelhess.com` is at NameBright and is edited by hand.
 
 Terraform inputs (dev tfvars in `~/.config/comply/dev/`): `web_domain`, `api_domain` and `web_api_origin_use_custom`.
 Outputs: `web_public_url` and `api_public_url`.
@@ -480,21 +480,23 @@ Outputs: `web_public_url` and `api_public_url`.
 
 Each GCP, DNS or Identity Platform step needs the user's approval first.
 
-1. **Verify the domain.** In Google Search Console, add the domain property `investcross.com` and add its TXT record
+1. **Confirm ownership, then verify the domain.** `whois joelhess.com` must show you, or NameBright's privacy service,
+   as registrant, not a reseller. Step-by-step help for this and the next step is in
+   [custom-domain-dns-namebright.md](custom-domain-dns-namebright.md). In Google Search Console, add the domain property `joelhess.com` and add its TXT record
    at NameBright. The Google account that runs `terraform apply` must be a verified owner. Verifying the root covers
    both subdomains.
 2. **DNS.** At NameBright, add two CNAME records: `comply` → `ghs.googlehosted.com.` and `api.comply` →
    `ghs.googlehosted.com.`
-3. **Identity Platform.** Under Settings → Security → Authorized domains, add `comply.investcross.com`.
+3. **Identity Platform.** Under Settings → Security → Authorized domains, add `comply.joelhess.com`.
 4. **Ship comply-web.** From the merged `platform` head, build and push the comply-web image as in "RGW-5: comply-web
    and the dev AI run" (web image), and set its digest as `web_image` in dev tfvars. `live_images.py` does not print
    `web_image`.
 5. **Apply A.** Refresh the live images first (`python3 -I ops/dev/live_images.py --project comply-dev-p5b --region
-   us-central1`, pasted into dev tfvars). Set `web_domain = "comply.investcross.com"` and
-   `api_domain = "api.comply.investcross.com"`, then plan and apply with these targets:
+   us-central1`, pasted into dev tfvars). Set `web_domain = "comply.joelhess.com"` and
+   `api_domain = "api.comply.joelhess.com"`, then plan and apply with these targets:
    `-target='module.stack.google_cloud_run_domain_mapping.web' -target='module.stack.google_cloud_run_domain_mapping.api'
    -target=module.stack.module.api -target=module.stack.module.web`. The plan must show two domain mappings created, the API's
-   `COMPLY_WEB_ORIGINS` gaining `https://comply.investcross.com`, and nothing else besides any web image change.
+   `COMPLY_WEB_ORIGINS` gaining `https://comply.joelhess.com`, and nothing else besides any web image change.
 6. **Wait for the certificates.** Repeat until both report `Ready` and `CertificateProvisioned` as `True`:
    `gcloud beta run domain-mappings describe --domain <host> --region us-central1 --project comply-dev-p5b`.
    This usually takes 15 to 60 minutes and can take up to 24 hours.
@@ -503,17 +505,17 @@ Each GCP, DNS or Identity Platform step needs the user's approval first.
    keeps the check that refuses the switch without `api_domain` in the plan. The plan must change only comply-web's
    `COMPLY_API_ORIGIN`, apart from creating that check.
 8. **Check.** Run all of these:
-   - `curl -s -o /dev/null -w '%{http_code}\n' https://comply.investcross.com/` prints `200`.
-   - `curl -s -o /dev/null -w '%{http_code}\n' https://api.comply.investcross.com/livez` prints `200`.
-   - `web_check.py`, with a copy of its config whose `web` is `https://comply.investcross.com` and whose `api` is
-     `https://api.comply.investcross.com`, prints `pass=True`.
-   - Both operators sign in at `https://comply.investcross.com/sign-in`.
-   - LinkedIn Post Inspector shows the card for `https://comply.investcross.com/`.
+   - `curl -s -o /dev/null -w '%{http_code}\n' https://comply.joelhess.com/` prints `200`.
+   - `curl -s -o /dev/null -w '%{http_code}\n' https://api.comply.joelhess.com/livez` prints `200`.
+   - `web_check.py`, with a copy of its config whose `web` is `https://comply.joelhess.com` and whose `api` is
+     `https://api.comply.joelhess.com`, prints `pass=True`.
+   - Both operators sign in at `https://comply.joelhess.com/sign-in`.
+   - LinkedIn Post Inspector shows the card for `https://comply.joelhess.com/`.
 
 ### A certificate that stays unprovisioned
 
 Read the conditions from step 6. The usual causes are:
-- A CNAME that is missing or misspelled. Check it with `dig +short CNAME comply.investcross.com`.
+- A CNAME that is missing or misspelled. Check it with `dig +short CNAME comply.joelhess.com`.
 - An old A or AAAA record on the same name.
 - A domain that is not verified for the applying account.
 
@@ -524,7 +526,7 @@ Fix the cause and wait. The `run.app` URLs work throughout.
 1. Set `web_api_origin_use_custom = false` and apply `-target=module.stack.module.web`.
 2. Clear `web_domain` and `api_domain` and apply the Apply A targets (step 5). With the domains cleared, their count
    drops to 0, so this destroys the two mappings and removes the extra CORS origin.
-3. Remove `comply.investcross.com` from Identity Platform's authorized domains.
+3. Remove `comply.joelhess.com` from Identity Platform's authorized domains.
 4. Delete the two CNAMEs at NameBright.
 
 If domain mappings are retired or prove unreliable, put a global external load balancer in front of the services

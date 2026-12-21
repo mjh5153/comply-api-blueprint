@@ -9,7 +9,7 @@ company's declared operating context against a published ruleset. This README de
 (PROC-09) is recorded after phase P5b.
 
 **Dev URLs.** Once the custom domains are rolled out (runbook, "Custom domains"; ADR-016), the dev deployment is served at
-`https://comply.investcross.com` (landing page and operator workbench) and `https://api.comply.investcross.com` (API).
+`https://comply.joelhess.com` (landing page and operator workbench) and `https://api.comply.joelhess.com` (API).
 
 ## What is built, measured, planned and excluded
 

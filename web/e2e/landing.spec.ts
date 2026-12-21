@@ -54,8 +54,8 @@ test('RGWWEB03 the page carries link-preview tags and every landing image is ser
   const tags: Record<string, string> = {
     'og:type': 'website',
     'og:title': 'Comply · Rule governance for compliance teams',
-    'og:url': 'https://comply.investcross.com/',
-    'og:image': 'https://comply.investcross.com/og.png',
+    'og:url': 'https://comply.joelhess.com/',
+    'og:image': 'https://comply.joelhess.com/og.png',
     'twitter:card': 'summary_large_image',
   };
   for (const [name, content] of Object.entries(tags)) {

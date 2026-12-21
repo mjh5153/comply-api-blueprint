@@ -3,14 +3,16 @@
 - Status: Accepted (human, 2026-12-20, spec `docs/superpowers/specs/2026-12-20-custom-domain-design.md`)
 - Requirements: RGW-TF-01, RGW-WEB-02, RGW-WEB-03
 - Extends: ADR-013
+- Amended: 2026-12-21, hostnames moved to `joelhess.com` (spec D9). The first candidate, `investcross.com`, was not
+  the owner's: HugeDomains holds it.
 
 ## Context
 The platform is about to be shown to recruiters and hiring managers. Its only URLs are Cloud Run's generated
-`run.app` names, which look unfinished and change if the infrastructure changes. The owner holds `investcross.com` at
+`run.app` names, which look unfinished and change if the infrastructure changes. The owner holds `joelhess.com` at
 NameBright, which also hosts its DNS. Dev scales to zero, and prod has not been created.
 
 ## Decision
-- `comply.investcross.com` serves comply-web, and `api.comply.investcross.com` serves comply-api.
+- `comply.joelhess.com` serves comply-web, and `api.comply.joelhess.com` serves comply-api.
 - Both are attached with Cloud Run domain mappings and Google-managed certificates, behind optional Terraform inputs
   that default to empty.
 - DNS stays at NameBright, with two CNAMEs to `ghs.googlehosted.com` entered by hand.

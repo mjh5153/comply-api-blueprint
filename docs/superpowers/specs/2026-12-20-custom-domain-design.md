@@ -8,8 +8,8 @@ Give the Comply platform stable, branded URLs that can go on a resume, LinkedIn 
 
 | Hostname | Serves |
 |---|---|
-| `comply.investcross.com` | `comply-web`: a public landing page at `/`, the operator workbench behind sign-in |
-| `api.comply.investcross.com` | `comply-api` |
+| `comply.joelhess.com` | `comply-web`: a public landing page at `/`, the operator workbench behind sign-in |
+| `api.comply.joelhess.com` | `comply-api` |
 
 The names must survive infrastructure changes: moving from domain mappings to a load balancer, or from dev to prod,
 changes DNS targets, never the public URLs. Nothing on `main` or Render changes.
@@ -30,7 +30,7 @@ changes DNS targets, never the public URLs. Nothing on `main` or Render changes.
   `returnUrl: '/'`.
 - CI's `deploy-dev` deploys `comply-api`, `comply-scan-worker` and `comply-ingestion`. `comply-web` is built and
   deployed by hand (runbook, "RGW-5: comply-web and the dev AI run").
-- The user owns `investcross.com` at NameBright, whose nameservers also host its DNS. The GitHub repo
+- The user owns `joelhess.com` at NameBright, whose nameservers also host its DNS (registered 2026-12-21; see D9). The GitHub repo
   `mjh5153/comply-api-blueprint` is public.
 
 ## Decisions
@@ -45,6 +45,7 @@ changes DNS targets, never the public URLs. Nothing on `main` or Render changes.
 | D6 | API documentation is links to the three OpenAPI files on GitHub. No change to the API (human, 2026-12-20). |
 | D7 | Dev only. The new Terraform inputs default to empty, so any stack without them behaves exactly as today. |
 | D8 | The `run.app` web origin stays in the CORS allow-list beside the custom origin, as a fallback while the mapping or its certificate is unavailable. |
+| D9 | Amendment (2026-12-21): the hostnames are `comply.joelhess.com` and `api.comply.joelhess.com`. The first candidate, `investcross.com`, turned out to be owned by HugeDomains and for sale, so the user registered `joelhess.com` at NameBright. Ownership is now checked with `whois` before any DNS step. |
 
 ## Changes
 
@@ -66,8 +67,8 @@ changes DNS targets, never the public URLs. Nothing on `main` or Render changes.
    (§3, apply B).
 6. Outputs: `web_public_url` and `api_public_url`, the custom URL when its domain is set, otherwise the `run.app`
    URL. `web_uri` stays as it is.
-7. Dev tfvars (outside the repo, `~/.config/comply/dev/`) set `web_domain = "comply.investcross.com"` and
-   `api_domain = "api.comply.investcross.com"`.
+7. Dev tfvars (outside the repo, `~/.config/comply/dev/`) set `web_domain = "comply.joelhess.com"` and
+   `api_domain = "api.comply.joelhess.com"`.
 
 `InfraPolicyTest` RGW-TF-01 changes with it: `module.web`'s `origin` stays pinned to `local.web_origin`, and
 `COMPLY_WEB_ORIGINS` is pinned to the `join(",", compact([...]))` expression. New assertions: each domain mapping
@@ -96,8 +97,8 @@ exists only behind its `!= ""` condition, and each routes to the right service.
      already signed in.
    - The user reviews the copy before it is committed.
 4. **Link previews:** Open Graph and Twitter card meta tags go in the static `web/src/index.html` (crawlers do not
-   run Angular): `og:title`, `og:description`, `og:url = https://comply.investcross.com/`,
-   `og:image = https://comply.investcross.com/og.png` (1200×630, in `web/public/`) and
+   run Angular): `og:title`, `og:description`, `og:url = https://comply.joelhess.com/`,
+   `og:image = https://comply.joelhess.com/og.png` (1200×630, in `web/public/`) and
    `twitter:card = summary_large_image`.
 5. **Security headers:** no changes. Every new asset comes from the site itself, which the policy already allows.
 
@@ -105,28 +106,28 @@ exists only behind its `!= ""` condition, and each routes to the right service.
 
 Each step that changes GCP needs the user's approval first, as usual.
 
-1. **Verify the domain.** Verify `investcross.com` in Google Search Console with a TXT record at NameBright. This
+1. **Verify the domain.** Verify `joelhess.com` in Google Search Console with a TXT record at NameBright. This
    covers both subdomains. The account that runs `terraform apply` must be a verified owner.
 2. **DNS.** At NameBright, add `comply` and `api.comply` as CNAMEs to `ghs.googlehosted.com.`
-3. **Identity Platform.** Add `comply.investcross.com` to the authorized domains.
+3. **Identity Platform.** Add `comply.joelhess.com` to the authorized domains.
 4. **Ship the landing page.** Merge the PR into `platform`; CI deploys the API, worker and ingestion images as usual.
    Build and push the `comply-web` image by hand (runbook, RGW-5), then pin its digest in dev tfvars.
 5. **Apply A** (targeted to the two mappings, `module.api` and `module.web`): the domain mappings, the two-origin
    CORS list and the new web image. Refresh live images first with `ops/dev/live_images.py`.
 6. **Wait for the certificates.** Both mappings report `Ready` and `CertificateProvisioned`
    (`gcloud beta run domain-mappings describe --domain <host> --region us-central1`).
-7. **Apply B:** set `web_api_origin_use_custom = true`, so `comply-web` calls `https://api.comply.investcross.com`.
+7. **Apply B:** set `web_api_origin_use_custom = true`, so `comply-web` calls `https://api.comply.joelhess.com`.
 8. **Verify** (§4).
 
 ### 4. Verification
 
-1. `curl -sI https://comply.investcross.com/` returns 200 with a valid Google-managed certificate.
-   `curl -s https://api.comply.investcross.com/livez` returns 200.
-2. CORS on `https://api.comply.investcross.com/v1/me`: `Origin: https://comply.investcross.com` and the `run.app`
+1. `curl -sI https://comply.joelhess.com/` returns 200 with a valid Google-managed certificate.
+   `curl -s https://api.comply.joelhess.com/livez` returns 200.
+2. CORS on `https://api.comply.joelhess.com/v1/me`: `Origin: https://comply.joelhess.com` and the `run.app`
    origin get `Access-Control-Allow-Origin`, and an unknown origin is refused.
-3. `ops/rgw5/web_check.py` passes against `https://comply.investcross.com`, and both operators sign in there
+3. `ops/rgw5/web_check.py` passes against `https://comply.joelhess.com`, and both operators sign in there
    (`/v1/me` returns 200).
-4. LinkedIn Post Inspector shows the Open Graph card for `https://comply.investcross.com/`.
+4. LinkedIn Post Inspector shows the Open Graph card for `https://comply.joelhess.com/`.
 
 ### 5. Tests
 
@@ -168,4 +169,4 @@ Each step that changes GCP needs the user's approval first, as usual.
 - Demo accounts and public read-only access.
 - Rendered API docs.
 - Render and `main`.
-- The root `investcross.com` and `www`.
+- The root `joelhess.com` and `www`.
