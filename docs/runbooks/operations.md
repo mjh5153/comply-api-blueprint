@@ -467,6 +467,31 @@ serves the pages, but sign-in from it fails CORS: give operators only the `web_p
     the call by hand: a token on a command line ends up in shell history. A plan with the same `$VARS` shows no
     changes. Then `unset TF_VAR_firebase_api_key`.
 
+## Demo drafts
+
+Dev only. The crawler makes a draft only when a watched document changes, so dev can have nothing to review. The
+bootstrap job's `demo-draft` step makes a `DRAFT_PARSED` draft from one HIPAA unit and its descendants, on demand.
+Every demo draft shares the request key `demo`, so publishing one replaces the previous demo run in the live catalog
+(spec `docs/superpowers/specs/2026-12-22-demo-draft-design.md`). Both steps need `COMPLY_ALLOW_SAMPLE_DRAFT=true`,
+which only dev sets. Each run needs the user's approval.
+
+1. **Pick a locator.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT
+   --args='demo-locators,ecfr:45/164/C' --wait`, then read the execution's log. Each line is
+   `locator|<locator>|<units>|<routed>|<demo status>|<heading>`, and every locator listed holds 1 to 4 `REQUIREMENT`
+   or `APPLICABILITY` units. Demo status `open` means a demo draft for it is waiting, `published` that the newest one
+   was published, and `-` that none is open. No lines means no crawler run holds a unit under the prefix.
+2. **Make the draft.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT
+   --args='demo-draft,<locator>' --wait`. Keep the single quotes: HIPAA locators hold parentheses, which zsh would read
+   as a glob. The log line `demo|<draftId>|DRAFT_PARSED|<units>|<routed>|<locator>` names the draft. The step refuses
+   a locator whose demo draft is still open.
+3. **AI proposals (optional).** With AI on in dev, `python3 -I ops/rgw5/ai_run.py <config> <draftId>` stages
+   proposals for review, as in "RGW-5: comply-web and the dev AI run". Without it, the draft goes straight to
+   validate.
+4. **Review and publish** as for any draft. Publish demo drafts in the order they were made: once a newer demo draft
+   is published, an older one can no longer be published, though it can still be rejected.
+
+Demo drafts stay in the database; they cannot be deleted.
+
 ## Custom domains
 
 comply-web is served at `https://comply.joelhess.com` and comply-api at `https://api.comply.joelhess.com`, in
