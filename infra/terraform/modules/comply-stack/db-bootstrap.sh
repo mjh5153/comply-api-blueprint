@@ -13,6 +13,8 @@
 #   demo-draft <locator>    as comply_migrator, dev only (same flag): the same copy under the shared request key demo,
 #            for review demos (spec 2026-12-22-demo-draft-design.md). Refused while a demo draft for the locator is
 #            open; each run makes a new draft.
+#   demo-locators [prefix]  as comply_migrator, dev only (same flag), read-only: locators under the prefix (default
+#            ecfr:45/164) whose subtree holds 1 to 4 REQUIREMENT or APPLICABILITY units, with their demo status
 #   ai-usage <draft id>     as comply_migrator, read-only: the draft's agent runs, model calls, tokens, cost and
 #            proposal counts (RGW-5 cost table)
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
@@ -269,6 +271,56 @@ SQL
       copy_subtree demo demo "$arg"
     fi
     ;;
+  demo-locators)
+    require COMPLY_MIGRATOR_PASSWORD
+    if [ "${COMPLY_ALLOW_SAMPLE_DRAFT:-}" != "true" ]; then
+      echo "db-bootstrap: demo-locators is for dev only and needs COMPLY_ALLOW_SAMPLE_DRAFT=true" >&2
+      exit 3
+    fi
+    prefix="${arg:-ecfr:45/164}"
+    if ! printf '%s\n' "$prefix" | grep -Eqx 'ecfr:45/164[A-Za-z0-9.()/-]{0,200}'; then
+      echo "db-bootstrap: demo-locators takes an optional HIPAA locator prefix (ecfr:45/164...)" >&2
+      exit 2
+    fi
+    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD -v prefix="$prefix" <<'SQL'
+SET default_transaction_read_only = on;
+WITH RECURSIVE source AS (
+  SELECT r.run_id FROM comply.normalization_run r
+   WHERE r.source_id = 'ecfr-title45-hipaa' AND r.status = 'SUCCEEDED' AND r.request_key NOT IN ('rgw5-sample', 'demo')
+     AND EXISTS (SELECT 1 FROM comply.normalized_unit x
+                  WHERE x.run_id = r.run_id AND starts_with(x.locator, :'prefix'))
+   ORDER BY r.processed_at DESC, r.run_id LIMIT 1
+), tree AS (
+  SELECT u.locator AS root, u.run_id, u.locator, u.kind
+    FROM comply.normalized_unit u JOIN source s ON s.run_id = u.run_id
+   WHERE starts_with(u.locator, :'prefix')
+  UNION ALL
+  SELECT t.root, c.run_id, c.locator, c.kind
+    FROM comply.normalized_unit c JOIN tree t ON c.run_id = t.run_id AND c.parent_locator = t.locator
+), fits AS (
+  SELECT root, count(*) AS units, count(*) FILTER (WHERE kind IN ('REQUIREMENT', 'APPLICABILITY')) AS routed
+    FROM tree GROUP BY root
+), latest_demo AS (
+  SELECT DISTINCT ON (u.locator) u.locator, d.state
+    FROM comply.catalog_draft d
+    JOIN comply.normalization_run r ON r.run_id = d.run_id
+    JOIN comply.normalized_unit u ON u.run_id = r.run_id AND u.parent_locator IS NULL
+   WHERE r.source_id = 'ecfr-title45-hipaa' AND r.request_key = 'demo'
+   ORDER BY u.locator, d.created_at DESC, d.draft_id
+)
+SELECT 'locator|' || f.root || '|' || f.units || '|' || f.routed || '|'
+       || CASE WHEN l.state IS NULL OR l.state IN ('REJECTED', 'WITHDRAWN') THEN '-'
+               WHEN l.state IN ('PUBLISHED', 'SUPERSEDED') THEN 'published'
+               ELSE 'open' END
+       || '|' || left(translate(coalesce(nullif(u.body ->> 'heading', ''), u.body ->> 'text', ''), E'|\r\n', ''), 60)
+  FROM fits f
+  JOIN source s ON true
+  JOIN comply.normalized_unit u ON u.run_id = s.run_id AND u.locator = f.root
+  LEFT JOIN latest_demo l ON l.locator = f.root
+ WHERE f.routed BETWEEN 1 AND 4
+ ORDER BY f.root COLLATE "C";
+SQL
+    ;;
   ai-usage)
     require COMPLY_MIGRATOR_PASSWORD
     if ! printf '%s\n' "$arg" | grep -Eqx "$UUID_RE"; then
@@ -296,7 +348,7 @@ SELECT 'proposals|' || p.status || '|' || count(*)
 SQL
     ;;
   *)
-    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft, demo-draft or ai-usage)" >&2
+    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft, demo-draft, demo-locators or ai-usage)" >&2
     exit 2
     ;;
 esac

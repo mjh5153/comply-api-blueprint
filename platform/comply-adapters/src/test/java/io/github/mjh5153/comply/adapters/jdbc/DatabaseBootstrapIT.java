@@ -541,4 +541,71 @@ class DatabaseBootstrapIT {
         assertThat(third).isNotEqualTo(first);
         assertThat(copiedUnits(admin, crawler, runOf(admin, third))).hasSize(3);
     }
+
+    /** Demo drafts: the read-only list of locators that fit, with each one's demo status. */
+    @Test
+    @Order(7)
+    @Tag("RGW-OPS-01")
+    void RGWOPS01_theDemoLocatorsStepListsLocatorsThatFitWithTheirDemoStatusReadOnly() throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+        String section = "ecfr:45/164/C/164.310";
+        // The section holds 7 routed units and (c) holds 5: both too many. (a)(1) is a NOTE only: none routed.
+        List<String[]> units = new ArrayList<>(List.of(unit("ecfr:45/164", null, "PART"),
+                unit("ecfr:45/164/C", "ecfr:45/164", "SUBPART"), unit(section, "ecfr:45/164/C", "SECTION"),
+                unit(section + "(a)", section, "REQUIREMENT"), unit(section + "(a)(1)", section + "(a)", "NOTE"),
+                unitWithBody(section + "(b)", section, "APPLICABILITY",
+                        "{\"heading\": \"Facility | access\\ncontrols\"}"),
+                unit(section + "(c)", section, "REQUIREMENT")));
+        for (int i = 1; i <= 4; i++) {
+            units.add(unit(section + "(c)(" + i + ")", section + "(c)", "REQUIREMENT"));
+        }
+        hipaaRun(admin, "part-164", "2026-12-15T00:00:00Z", units);
+
+        assertThat(run("demo-locators", section, Map.of()).getExitCode()).as("not allowed").isEqualTo(3);
+        for (String bad : List.of("nist:ac", "ecfr:45/164;x", "ecfr:45/160", section + " x")) {
+            assertThat(run("demo-locators", bad, ALLOWED).getExitCode()).as("[%s]", bad).isEqualTo(2);
+        }
+        long runs = count(admin, "normalization_run");
+        long drafts = count(admin, "catalog_draft");
+
+        Container.ExecResult listed = run("demo-locators", section, ALLOWED);
+
+        assertThat(listed.getExitCode()).as(listed.getStderr()).isZero();
+        List<String> expected = new ArrayList<>(List.of(
+                "locator|" + section + "(a)|2|1|-|" + section + "(a)",
+                "locator|" + section + "(b)|1|1|-|Facility  accesscontrols"));
+        for (int i = 1; i <= 4; i++) {
+            expected.add("locator|" + section + "(c)(" + i + ")|1|1|-|" + section + "(c)(" + i + ")");
+        }
+        assertThat(listed.getStdout().lines().filter(l -> !l.isBlank())).containsExactlyElementsOf(expected);
+        assertThat(count(admin, "normalization_run")).as("read-only").isEqualTo(runs);
+        assertThat(count(admin, "catalog_draft")).as("read-only").isEqualTo(drafts);
+
+        Container.ExecResult everything = run(List.of("demo-locators"), ALLOWED);
+        assertThat(everything.getExitCode()).as(everything.getStderr()).isZero();
+        assertThat(everything.getStdout().lines().filter(l -> !l.isBlank()))
+                .as("without a prefix: every candidate in the newest part-164 run").containsExactlyElementsOf(expected);
+
+        UUID draft = demoDraft(section + "(a)", 2, 1);
+        assertThat(run("demo-locators", section + "(a)", ALLOWED).getStdout().lines().filter(l -> !l.isBlank()))
+                .containsExactly("locator|" + section + "(a)|2|1|open|" + section + "(a)");
+
+        publishForTest(admin, draft);
+        assertThat(run("demo-locators", section + "(a)", ALLOWED).getStdout().lines().filter(l -> !l.isBlank()))
+                .containsExactly("locator|" + section + "(a)|2|1|published|" + section + "(a)");
+    }
+
+    /** Walks a draft to PUBLISHED as check_catalog_draft_transition requires; leaves comply.current_published alone. */
+    private static void publishForTest(JdbcClient admin, UUID draft) {
+        for (String state : List.of("VALIDATED", "HUMAN_APPROVED")) {
+            admin.sql("update comply.catalog_draft set state = :s, version = version + 1 where draft_id = :d")
+                    .param("s", state).param("d", draft).update();
+        }
+        admin.sql("""
+                insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, published_at)
+                values ('catalog_2026_12_22_1', :d, null, 'demo-test', now())""").param("d", draft).update();
+        admin.sql("update comply.catalog_draft set state = 'PUBLISHED', version = version + 1 where draft_id = :d")
+                .param("d", draft).update();
+    }
 }
