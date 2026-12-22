@@ -33,13 +33,14 @@ signing in should find something to review.
 - Without `COMPLY_ALLOW_SAMPLE_DRAFT=true` (exact, lower case): exit 3, nothing written.
 - A locator that does not match `ecfr:45/164/[A-Za-z0-9.()/-]{1,200}`: exit 2, nothing written.
 - Source run: the newest `SUCCEEDED` `ecfr-title45-hipaa` normalization run whose request key is neither
-  `rgw5-sample` nor `demo` (that is, a crawler run). None: fail with `no SUCCEEDED ecfr-title45-hipaa run`.
+  `rgw5-sample` nor `demo` (that is, a crawler run) and that holds a unit with this locator. HIPAA arrives as three
+  crawler runs (parts 160, 162 and 164), so "newest run" alone could pick a part without the locator. None: fail with
+  `no SUCCEEDED ecfr-title45-hipaa run holds <locator>` (an unknown locator ends here).
 - Copy: the unit at the locator and all its descendants, from the source run, into a new `SUCCEEDED` run with request
   key `demo`, a synthetic content hash (`sha256:` of the new run id, as `sample-draft` does), `unit_count` equal to
   the copied units, `processed_at = now()`, and the root unit's `parent_locator` set to null. A new
   `comply.catalog_draft` row in `DRAFT_PARSED`, version 0, points at the run.
-- Guards, each a refusal that writes nothing:
-  - an unknown locator (no unit copied) fails;
+- Guards, each a refusal that writes nothing (an unknown locator is refused by the source-run rule above):
   - the subtree must hold 1 to 4 `REQUIREMENT` or `APPLICABILITY` units, else
     `the locator must hold 1 to 4 REQUIREMENT or APPLICABILITY units, found <n>`;
   - an open demo draft for the same locator exists: `an open demo draft exists for this locator`. Open means a draft
@@ -51,7 +52,8 @@ signing in should find something to review.
 ### `demo-locators [prefix]`
 
 - Without the flag: exit 3. A prefix, when given, must match `ecfr:45/164[A-Za-z0-9.()/-]{0,200}`, else exit 2.
-- Read-only transaction. Same source run as `demo-draft`.
+- Read-only transaction. Source run: the newest crawler run (as above) holding a unit whose locator starts with the
+  prefix (default `ecfr:45/164`). None: no lines.
 - One line per locator in the source run, starting with the prefix when given, whose subtree holds 1 to 4
   `REQUIREMENT` or `APPLICABILITY` units, ordered by locator:
   `locator|<locator>|<units>|<routed>|<demo status>|<heading>`.
@@ -68,7 +70,8 @@ signing in should find something to review.
     shell function taking the request key and the output label. `sample-draft` calls it with `rgw5-sample` and
     `sample` and keeps its run-once check in front; `demo-draft` calls it with `demo` and `demo` and puts the
     open-draft check in front. Its output gains nothing; `sample-draft`'s output is unchanged.
-  - The source-run choice excludes both `rgw5-sample` and `demo` for both steps.
+  - The source-run choice excludes both `rgw5-sample` and `demo` and requires the locator, for both steps. This
+    changes `sample-draft`'s choice too (it took the newest run, holding the locator or not); its test still passes.
   - `demo-locators` is its own read-only query, in the style of `drafts` and `counts`.
   - The header comment lists both steps; the unknown-step message lists them.
 - Terraform: no variable or resource changes. The script is embedded in `module.bootstrap_job`, so the change alters
