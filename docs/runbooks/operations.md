@@ -479,7 +479,9 @@ which only dev sets. Each run needs the user's approval.
    --args='demo-locators,ecfr:45/164/C' --wait`, then read the execution's log. Each line is
    `locator|<locator>|<units>|<routed>|<demo status>|<heading>`, and every locator listed holds 1 to 4 `REQUIREMENT`
    or `APPLICABILITY` units. Demo status `open` means a demo draft for it is waiting, `published` that the newest one
-   was published, and `-` that none is open. No lines means no crawler run holds a unit under the prefix.
+   was published, and `-` that none is open. The prefix is optional and defaults to `ecfr:45/164`. `-` also covers a
+   demo draft that was rejected or withdrawn, so that locator can be used again. No lines means no crawler run holds a
+   unit under the prefix, or no locator under it holds 1 to 4 such units.
 2. **Make the draft.** `gcloud run jobs execute comply-db-bootstrap --region=$REGION --project=$PROJECT
    --args='demo-draft,<locator>' --wait`. Keep the single quotes: HIPAA locators hold parentheses, which zsh would read
    as a glob. The log line `demo|<draftId>|DRAFT_PARSED|<units>|<routed>|<locator>` names the draft. The step refuses

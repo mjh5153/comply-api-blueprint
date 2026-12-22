@@ -560,6 +560,7 @@ class DatabaseBootstrapIT {
         for (int i = 1; i <= 4; i++) {
             units.add(unit(section + "(c)(" + i + ")", section + "(c)", "REQUIREMENT"));
         }
+        // Must stay the newest crawler run holding ecfr:45/164 units: the no-prefix assertion below reads it.
         hipaaRun(admin, "part-164", "2026-12-15T00:00:00Z", units);
 
         assertThat(run("demo-locators", section, Map.of()).getExitCode()).as("not allowed").isEqualTo(3);

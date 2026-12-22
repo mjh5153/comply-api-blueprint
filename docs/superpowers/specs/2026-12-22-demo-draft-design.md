@@ -1,7 +1,7 @@
 # Demo drafts: a repeatable dev-only draft for review demos
 
 - Date: 2026-12-22
-- Status: design approved in brainstorming (sections 1–3), awaiting spec review
+- Status: approved 2026-12-22 (design sections 1–3 and the written spec)
 - Requirement: RGW-OPS-01 (existing row: dev sample-draft and ai-usage steps); no new register row
 
 ## Problem
