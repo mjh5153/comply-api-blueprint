@@ -266,7 +266,8 @@ class DatabaseBootstrapIT {
             admin.sql("insert into comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body) "
                     + "values (:run, :locator, :parent, :ordinal, :kind, cast(:body as jsonb))")
                     .param("run", run).param("locator", u[0]).param("parent", u[1]).param("ordinal", ordinal++)
-                    .param("kind", u[2]).param("body", "{\"text\": \"" + u[0] + "\"}").update();
+                    .param("kind", u[2]).param("body", u.length > 3 ? u[3] : "{\"text\": \"" + u[0] + "\"}")
+                    .update();
         }
         return run;
     }
@@ -274,6 +275,50 @@ class DatabaseBootstrapIT {
     /** A unit row: locator, parent locator (or null) and kind. */
     static String[] unit(String locator, String parent, String kind) {
         return new String[] {locator, parent, kind};
+    }
+
+    static final Map<String, String> ALLOWED = Map.of("COMPLY_ALLOW_SAMPLE_DRAFT", "true");
+
+    /** A unit row with its own JSON body: locator, parent locator (or null), kind and body. */
+    static String[] unitWithBody(String locator, String parent, String kind, String bodyJson) {
+        return new String[] {locator, parent, kind, bodyJson};
+    }
+
+    static long count(JdbcClient admin, String table) {
+        return admin.sql("select count(*) from comply." + table).query(Long.class).single();
+    }
+
+    /** Runs demo-draft, checks its one output line, and returns the new draft's id. */
+    static UUID demoDraft(String locator, int units, int routed) throws Exception {
+        Container.ExecResult made = run("demo-draft", locator, ALLOWED);
+        assertThat(made.getExitCode()).as(made.getStderr()).isZero();
+        List<String> lines = made.getStdout().lines().filter(l -> !l.isBlank()).toList();
+        assertThat(lines).hasSize(1);
+        String[] parts = lines.get(0).split("\\|", -1);
+        assertThat(parts).hasSize(6);
+        assertThat(parts[0]).isEqualTo("demo");
+        assertThat(parts[1]).matches("[0-9a-f-]{36}");
+        assertThat(parts[2]).isEqualTo("DRAFT_PARSED");
+        assertThat(parts[3]).isEqualTo(String.valueOf(units));
+        assertThat(parts[4]).isEqualTo(String.valueOf(routed));
+        assertThat(parts[5]).isEqualTo(locator);
+        return UUID.fromString(parts[1]);
+    }
+
+    /** The copied run's units, each compared with the same unit in the source run. */
+    static List<String> copiedUnits(JdbcClient admin, UUID source, UUID copy) {
+        return admin.sql("""
+                select s.locator || '|' || coalesce(s.parent_locator, '-') || '|' || s.ordinal || '|' || s.kind
+                       || '|' || (s.body = o.body)
+                  from comply.normalized_unit s
+                  join comply.normalized_unit o on o.run_id = :source and o.locator = s.locator
+                 where s.run_id = :copy order by s.ordinal""")
+                .param("source", source).param("copy", copy).query(String.class).list();
+    }
+
+    static UUID runOf(JdbcClient admin, UUID draft) {
+        return admin.sql("select run_id from comply.catalog_draft where draft_id = :d").param("d", draft)
+                .query(UUID.class).single();
     }
 
     /** RGW-5 needs one DRAFT_PARSED HIPAA draft for its one AI run; the P5b draft is published. */
@@ -419,5 +464,81 @@ class DatabaseBootstrapIT {
         for (String bad : List.of("", "not-a-uuid", draft.toString().toUpperCase(Locale.ROOT))) {
             assertThat(run("ai-usage", bad, Map.of()).getExitCode()).as("[%s]", bad).isEqualTo(2);
         }
+    }
+
+    /** Demo drafts (spec 2026-12-22): one shared request key, on demand, refused while one for the locator is open. */
+    @Test
+    @Order(6)
+    @Tag("RGW-OPS-01")
+    void RGWOPS01_theDemoDraftStepCopiesAHipaaSubtreeUnderTheDemoKeyAndRefusesWhileOneForTheLocatorIsOpen()
+            throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+        String section = "ecfr:45/164/C/164.308";
+        String root = section + "(a)";
+        String other = section + "(b)";
+
+        assertThat(run("demo-draft", root, Map.of()).getExitCode()).as("not allowed").isEqualTo(3);
+        assertThat(run("demo-draft", root, Map.of("COMPLY_ALLOW_SAMPLE_DRAFT", "TRUE")).getExitCode())
+                .as("only the exact value true").isEqualTo(3);
+
+        // Ordinals: PART 1, SUBPART 2, SECTION 3, root 4, root(1) 5, root(note1) 6, other 7, (c) 8, (c)(1..4) 9-12.
+        List<String[]> units = new ArrayList<>(List.of(unit("ecfr:45/164", null, "PART"),
+                unit("ecfr:45/164/C", "ecfr:45/164", "SUBPART"), unit(section, "ecfr:45/164/C", "SECTION"),
+                unit(root, section, "REQUIREMENT"), unit(root + "(1)", root, "REQUIREMENT"),
+                unit(root + "(note1)", root, "NOTE"), unit(other, section, "APPLICABILITY"),
+                unit(section + "(c)", section, "REQUIREMENT")));
+        for (int i = 1; i <= 4; i++) {
+            units.add(unit(section + "(c)(" + i + ")", section + "(c)", "REQUIREMENT"));
+        }
+        UUID crawler = hipaaRun(admin, "part-164", "2026-12-10T00:00:00Z", units);
+        // A newer crawler run for another part must not hide part 164.
+        hipaaRun(admin, "part-162", "2026-12-11T00:00:00Z", List.<String[]>of(unit("ecfr:45/162", null, "PART"),
+                unit("ecfr:45/162/A/162.100", "ecfr:45/162", "REQUIREMENT")));
+        long runs = count(admin, "normalization_run");
+
+        for (String bad : List.of("", "ecfr:45/160/A", root + ";x", "nist:ac-2", root + " " + root)) {
+            assertThat(run("demo-draft", bad, ALLOWED).getExitCode()).as("[%s]", bad).isEqualTo(2);
+        }
+        Container.ExecResult unknown = run("demo-draft", section + "(z)", ALLOWED);
+        assertThat(unknown.getExitCode()).as("unknown locator").isNotZero();
+        assertThat(unknown.getStderr()).contains("no SUCCEEDED ecfr-title45-hipaa run holds " + section + "(z)");
+        Container.ExecResult tooMany = run("demo-draft", section + "(c)", ALLOWED);
+        assertThat(tooMany.getExitCode()).as("5 routed units exceed the budget bound").isNotZero();
+        assertThat(tooMany.getStderr()).contains("1 to 4 REQUIREMENT or APPLICABILITY units, found 5");
+        assertThat(count(admin, "normalization_run")).as("refusals write nothing").isEqualTo(runs);
+
+        UUID first = demoDraft(root, 3, 2);
+
+        Map<String, Object> made = admin.sql("""
+                select r.request_key, r.status, r.unit_count, r.content_hash, d.state, d.version
+                  from comply.catalog_draft d join comply.normalization_run r on r.run_id = d.run_id
+                 where d.draft_id = :d""").param("d", first).query().singleRow();
+        assertThat(made).containsEntry("request_key", "demo").containsEntry("status", "SUCCEEDED")
+                .containsEntry("unit_count", 3).containsEntry("state", "DRAFT_PARSED").containsEntry("version", 0L);
+        assertThat((String) made.get("content_hash")).matches("sha256:[0-9a-f]{64}");
+        assertThat(copiedUnits(admin, crawler, runOf(admin, first))).containsExactly(
+                root + "|-|4|REQUIREMENT|true", root + "(1)|" + root + "|5|REQUIREMENT|true",
+                root + "(note1)|" + root + "|6|NOTE|true");
+
+        Container.ExecResult again = run("demo-draft", root, ALLOWED);
+        assertThat(again.getExitCode()).as("refused while open").isNotZero();
+        assertThat(again.getStderr()).contains("an open demo draft exists for this locator");
+        assertThat(count(admin, "normalization_run")).as("the refusal writes nothing").isEqualTo(runs + 1);
+
+        UUID second = demoDraft(other, 1, 1);
+        assertThat(copiedUnits(admin, crawler, runOf(admin, second))).containsExactly(other + "|-|7|APPLICABILITY|true");
+        assertThat(run("drafts", Map.of()).getStdout())
+                .contains("draft|" + second + "|DRAFT_PARSED|ecfr-title45-hipaa|demo|");
+
+        // A newer demo-keyed run holding the root, with one unit, must never be the source.
+        hipaaRun(admin, "demo", "2026-12-12T00:00:00Z", List.<String[]>of(unit(root, null, "REQUIREMENT")));
+        admin.sql("update comply.catalog_draft set state = 'REJECTED', version = version + 1 where draft_id = :d")
+                .param("d", first).update();
+
+        UUID third = demoDraft(root, 3, 2);
+
+        assertThat(third).isNotEqualTo(first);
+        assertThat(copiedUnits(admin, crawler, runOf(admin, third))).hasSize(3);
     }
 }

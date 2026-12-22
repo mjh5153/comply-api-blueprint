@@ -8,8 +8,11 @@
 #   drafts   as comply_migrator, read-only: open catalog drafts with their source (review-publish runbook)
 #   counts   as comply_migrator, read-only: row counts, checksums and latest scan time (DATA-43 restore drill)
 #   sample-draft <locator>  as comply_migrator, dev only (COMPLY_ALLOW_SAMPLE_DRAFT=true): copies one HIPAA unit and
-#            its descendants from the latest SUCCEEDED ecfr-title45-hipaa run into a new run (request key
-#            rgw5-sample) and a DRAFT_PARSED draft, for the one RGW-5 AI run. Runs once; a second run is refused.
+#            its descendants from the newest crawler run holding it into a new run (request key rgw5-sample) and a
+#            DRAFT_PARSED draft, for the one RGW-5 AI run. Runs once; a second run is refused.
+#   demo-draft <locator>    as comply_migrator, dev only (same flag): the same copy under the shared request key demo,
+#            for review demos (spec 2026-12-22-demo-draft-design.md). Refused while a demo draft for the locator is
+#            open; each run makes a new draft.
 #   ai-usage <draft id>     as comply_migrator, read-only: the draft's agent runs, model calls, tokens, cost and
 #            proposal counts (RGW-5 cost table)
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
@@ -61,6 +64,69 @@ tenant_entries() {
     fi
   done
   printf '%s\n' $entries
+}
+
+# copy_subtree <request key> <output label> <locator>: copies one HIPAA unit and its descendants from the newest
+# crawler run holding the locator into a new SUCCEEDED run under the request key, plus a DRAFT_PARSED draft, in one
+# transaction. rgw5-sample runs once; demo is refused while a demo draft for the same locator is open.
+copy_subtree() {
+  sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD -v key="$1" -v label="$2" -v root="$3" <<'SQL'
+SET client_min_messages = warning;
+-- A volatile raise: a constant failing cast would be folded, and so raised, at plan time even when no row matches.
+CREATE FUNCTION pg_temp.fail(msg text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '%', msg; END $$;
+BEGIN;
+SELECT pg_temp.fail('a sample draft exists already')
+ WHERE :'key' = 'rgw5-sample'
+   AND EXISTS (SELECT 1 FROM comply.normalization_run
+                WHERE source_id = 'ecfr-title45-hipaa' AND request_key = 'rgw5-sample');
+SELECT pg_temp.fail('an open demo draft exists for this locator')
+ WHERE :'key' = 'demo'
+   AND EXISTS (SELECT 1 FROM comply.catalog_draft d
+                 JOIN comply.normalization_run r ON r.run_id = d.run_id
+                 JOIN comply.normalized_unit u ON u.run_id = r.run_id AND u.parent_locator IS NULL
+                WHERE r.source_id = 'ecfr-title45-hipaa' AND r.request_key = 'demo' AND u.locator = :'root'
+                  AND d.state NOT IN ('PUBLISHED', 'SUPERSEDED', 'WITHDRAWN', 'REJECTED'));
+-- HIPAA arrives as one crawler run per part, so the source is the newest crawler run that holds the locator.
+CREATE TEMP TABLE sample_source ON COMMIT DROP AS
+SELECT r.* FROM comply.normalization_run r
+ WHERE r.source_id = 'ecfr-title45-hipaa' AND r.status = 'SUCCEEDED' AND r.request_key NOT IN ('rgw5-sample', 'demo')
+   AND EXISTS (SELECT 1 FROM comply.normalized_unit x WHERE x.run_id = r.run_id AND x.locator = :'root')
+ ORDER BY r.processed_at DESC, r.run_id LIMIT 1;
+SELECT pg_temp.fail('no SUCCEEDED ecfr-title45-hipaa run holds ' || :'root')
+ WHERE NOT EXISTS (SELECT 1 FROM sample_source);
+CREATE TEMP TABLE sample_unit ON COMMIT DROP AS
+WITH RECURSIVE picked AS (
+  SELECT u.* FROM comply.normalized_unit u JOIN sample_source s ON s.run_id = u.run_id WHERE u.locator = :'root'
+  UNION ALL
+  SELECT c.* FROM comply.normalized_unit c JOIN picked p ON c.run_id = p.run_id AND c.parent_locator = p.locator
+)
+SELECT * FROM picked;
+SELECT count(*) AS units, count(*) FILTER (WHERE kind IN ('REQUIREMENT', 'APPLICABILITY')) AS routed
+  FROM sample_unit \gset
+-- 1 change-impact call plus at most 2 iterations x (proposal + verifier) per routed unit must fit RunBudget.DEFAULT
+-- (80 calls, 120 s); 4 routed units is at most 17 calls.
+SELECT pg_temp.fail('the locator must hold 1 to 4 REQUIREMENT or APPLICABILITY units, found ' || :routed)
+ WHERE :routed NOT BETWEEN 1 AND 4;
+SELECT gen_random_uuid() AS run_id, gen_random_uuid() AS draft_id \gset
+-- A synthetic content hash: the copy has no raw artifact of its own (no DATA-23 lineage; RGW-5 evidence).
+INSERT INTO comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id, parser_version,
+       canonical_schema_version, registry_hash, status, failure_reason, unit_count, source_published,
+       source_effective, edition_note, processed_at)
+SELECT :'run_id'::uuid, s.source_id, :'key',
+       'sha256:' || encode(sha256(convert_to(:'run_id', 'UTF8')), 'hex'), s.parser_id, s.parser_version,
+       s.canonical_schema_version, s.registry_hash, 'SUCCEEDED', NULL, :units, s.source_published,
+       s.source_effective, s.edition_note, now()
+  FROM sample_source s;
+INSERT INTO comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body)
+SELECT :'run_id'::uuid, u.locator, CASE WHEN u.locator = :'root' THEN NULL ELSE u.parent_locator END, u.ordinal,
+       u.kind, u.body
+  FROM sample_unit u;
+INSERT INTO comply.catalog_draft (draft_id, run_id, state, version, created_at)
+VALUES (:'draft_id'::uuid, :'run_id'::uuid, 'DRAFT_PARSED', 0, now());
+COMMIT;
+SELECT :'label' || '|' || :'draft_id' || '|DRAFT_PARSED|' || :units || '|' || :routed
+       || CASE WHEN :'key' = 'demo' THEN '|' || :'root' ELSE '' END;
+SQL
 }
 
 case "$step" in
@@ -187,61 +253,21 @@ COMMIT;
 SQL
     done
     ;;
-  sample-draft)
+  sample-draft|demo-draft)
     require COMPLY_MIGRATOR_PASSWORD
     if [ "${COMPLY_ALLOW_SAMPLE_DRAFT:-}" != "true" ]; then
-      echo "db-bootstrap: sample-draft is for dev only and needs COMPLY_ALLOW_SAMPLE_DRAFT=true" >&2
+      echo "db-bootstrap: $step is for dev only and needs COMPLY_ALLOW_SAMPLE_DRAFT=true" >&2
       exit 3
     fi
     if ! printf '%s\n' "$arg" | grep -Eqx 'ecfr:45/164/[A-Za-z0-9.()/-]{1,200}'; then
-      echo "db-bootstrap: sample-draft needs a HIPAA locator argument (ecfr:45/164/...)" >&2
+      echo "db-bootstrap: $step needs a HIPAA locator argument (ecfr:45/164/...)" >&2
       exit 2
     fi
-    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD -v root="$arg" <<'SQL'
-SET client_min_messages = warning;
--- A volatile raise: a constant failing cast would be folded, and so raised, at plan time even when no row matches.
-CREATE FUNCTION pg_temp.fail(msg text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '%', msg; END $$;
-BEGIN;
-SELECT pg_temp.fail('a sample draft exists already')
- WHERE EXISTS (SELECT 1 FROM comply.normalization_run
-                WHERE source_id = 'ecfr-title45-hipaa' AND request_key = 'rgw5-sample');
-CREATE TEMP TABLE sample_source ON COMMIT DROP AS
-SELECT * FROM comply.normalization_run
- WHERE source_id = 'ecfr-title45-hipaa' AND status = 'SUCCEEDED' AND request_key <> 'rgw5-sample'
- ORDER BY processed_at DESC, run_id LIMIT 1;
-SELECT pg_temp.fail('no SUCCEEDED ecfr-title45-hipaa run') WHERE NOT EXISTS (SELECT 1 FROM sample_source);
-CREATE TEMP TABLE sample_unit ON COMMIT DROP AS
-WITH RECURSIVE picked AS (
-  SELECT u.* FROM comply.normalized_unit u JOIN sample_source s ON s.run_id = u.run_id WHERE u.locator = :'root'
-  UNION ALL
-  SELECT c.* FROM comply.normalized_unit c JOIN picked p ON c.run_id = p.run_id AND c.parent_locator = p.locator
-)
-SELECT * FROM picked;
-SELECT count(*) AS units, count(*) FILTER (WHERE kind IN ('REQUIREMENT', 'APPLICABILITY')) AS routed
-  FROM sample_unit \gset
--- 1 change-impact call plus at most 2 iterations x (proposal + verifier) per routed unit must fit RunBudget.DEFAULT
--- (80 calls, 120 s); 4 routed units is at most 17 calls.
-SELECT pg_temp.fail('the locator must hold 1 to 4 REQUIREMENT or APPLICABILITY units, found ' || :routed)
- WHERE :routed NOT BETWEEN 1 AND 4;
-SELECT gen_random_uuid() AS run_id, gen_random_uuid() AS draft_id \gset
--- A synthetic content hash: the sample has no raw artifact of its own (no DATA-23 lineage; RGW-5 evidence).
-INSERT INTO comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id, parser_version,
-       canonical_schema_version, registry_hash, status, failure_reason, unit_count, source_published,
-       source_effective, edition_note, processed_at)
-SELECT :'run_id'::uuid, s.source_id, 'rgw5-sample',
-       'sha256:' || encode(sha256(convert_to(:'run_id', 'UTF8')), 'hex'), s.parser_id, s.parser_version,
-       s.canonical_schema_version, s.registry_hash, 'SUCCEEDED', NULL, :units, s.source_published,
-       s.source_effective, s.edition_note, now()
-  FROM sample_source s;
-INSERT INTO comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body)
-SELECT :'run_id'::uuid, u.locator, CASE WHEN u.locator = :'root' THEN NULL ELSE u.parent_locator END, u.ordinal,
-       u.kind, u.body
-  FROM sample_unit u;
-INSERT INTO comply.catalog_draft (draft_id, run_id, state, version, created_at)
-VALUES (:'draft_id'::uuid, :'run_id'::uuid, 'DRAFT_PARSED', 0, now());
-COMMIT;
-SELECT 'sample|' || :'draft_id' || '|DRAFT_PARSED|' || :units || '|' || :routed;
-SQL
+    if [ "$step" = sample-draft ]; then
+      copy_subtree rgw5-sample sample "$arg"
+    else
+      copy_subtree demo demo "$arg"
+    fi
     ;;
   ai-usage)
     require COMPLY_MIGRATOR_PASSWORD
@@ -270,7 +296,7 @@ SELECT 'proposals|' || p.status || '|' || count(*)
 SQL
     ;;
   *)
-    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft or ai-usage)" >&2
+    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft, demo-draft or ai-usage)" >&2
     exit 2
     ;;
 esac
