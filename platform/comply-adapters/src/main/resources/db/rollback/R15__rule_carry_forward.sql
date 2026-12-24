@@ -2,6 +2,7 @@
 -- Rolls back V15; rehearsed by MigrationRollbackIT. Not a Flyway migration. Run in ONE transaction (psql -1).
 -- Valid only before the first carried rule is published: carried rows share proposal_id, so the UNIQUE below fails
 -- and the whole script rolls back (spec §9: roll forward instead).
+DROP FUNCTION comply.audit_carry_decision(uuid, uuid, text);
 DROP TABLE comply.rule_carry_decision;
 CREATE OR REPLACE FUNCTION comply.check_catalog_rule_insert() RETURNS trigger
     LANGUAGE plpgsql

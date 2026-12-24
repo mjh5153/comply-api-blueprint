@@ -47,6 +47,28 @@ CREATE TRIGGER rule_carry_decision_no_truncate BEFORE TRUNCATE ON comply.rule_ca
 GRANT SELECT, INSERT ON comply.rule_carry_decision TO api_rw;
 GRANT SELECT ON comply.rule_carry_decision TO publisher;
 
+-- RKG-06/RKG-08: each carry decision has a catalog audit event in its own transaction. api_rw may not write
+-- catalog_audit_event (SEC-07), so this function writes exactly one decision's event, derived from the stored row:
+-- api_rw can audit a decision that exists, and nothing else.
+CREATE FUNCTION comply.audit_carry_decision(p_audit_id uuid, p_decision_id uuid, p_trace_ref text) RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, comply
+AS $$
+BEGIN
+    INSERT INTO comply.catalog_audit_event (audit_id, actor_ref, action, target_type, target_ref, target_version,
+        outcome, occurred_at, trace_ref)
+    SELECT p_audit_id, d.subject_ref, 'catalog.carry_decision', 'rule_carry_decision', d.draft_id::text,
+        d.decision_id::text, 'SUCCEEDED', d.decided_at, p_trace_ref
+    FROM comply.rule_carry_decision d WHERE d.decision_id = p_decision_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'no carry decision to audit' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+END
+$$;
+REVOKE EXECUTE ON FUNCTION comply.audit_carry_decision(uuid, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION comply.audit_carry_decision(uuid, uuid, text) TO api_rw;
+
 CREATE OR REPLACE FUNCTION comply.check_catalog_rule_insert() RETURNS trigger
     LANGUAGE plpgsql
 AS $$
