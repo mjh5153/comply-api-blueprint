@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "caseId",
+    "revision",
+    "expectations"
+  ],
+  "properties": {
+    "caseId": {
+      "type": "string",
+      "pattern": "^[a-z]+-[0-9]{3}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expectations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "results"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "outcome",
+              "findings",
+              "error"
+            ],
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "unitLocator",
+                    "origin",
+                    "predicate"
+                  ],
+                  "properties": {
+                    "unitLocator": {
+                      "type": "string"
+                    },
+                    "origin": {
+                      "type": "string"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "counts": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accepted",
+                  "carriedIdentical",
+                  "carriedByDecision",
+                  "retired",
+                  "removedWithUnit"
+                ],
+                "properties": {
+                  "accepted": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carriedIdentical": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carriedByDecision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "retired": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "removedWithUnit": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "forbiddenRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "unitLocator",
+              "predicate"
+            ],
+            "properties": {
+              "unitLocator": {
+                "type": "string"
+              },
+              "predicate": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

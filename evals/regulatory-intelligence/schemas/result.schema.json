@@ -1,0 +1,236 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "caseId",
+    "revision",
+    "split",
+    "tags",
+    "outputs",
+    "assessments"
+  ],
+  "properties": {
+    "caseId": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "split": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "object"
+    },
+    "outputs": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "results",
+            "history"
+          ],
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "step",
+                  "op",
+                  "outcome",
+                  "findings",
+                  "error"
+                ],
+                "properties": {
+                  "step": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "op": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "string"
+                  },
+                  "findings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rulesetVersionId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rules": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "unitLocator",
+                            "origin",
+                            "predicate"
+                          ],
+                          "properties": {
+                            "unitLocator": {
+                              "type": "string"
+                            },
+                            "origin": {
+                              "type": "string"
+                            },
+                            "predicate": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ruleCount": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "counts": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "accepted",
+                          "carriedIdentical",
+                          "carriedByDecision",
+                          "retired",
+                          "removedWithUnit"
+                        ],
+                        "properties": {
+                          "accepted": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "carriedIdentical": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "carriedByDecision": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "retired": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "removedWithUnit": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "history": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "atPublish",
+                "atEnd"
+              ],
+              "properties": {
+                "atPublish": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "atEnd": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value",
+          "rationale",
+          "error"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rationale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,176 @@
+package io.github.mjh5153.comply.adapters.evals;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.core.JsonPointer;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
+import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SpecVersion;
+import io.github.mjh5153.comply.Implements;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@Implements({"RKG-11"})
+class EvalHarnessSelfCheckTest {
+    static final ObjectMapper JSON = new ObjectMapper();
+
+    static EvalCase sample() throws Exception {
+        return new EvalCase("self-001", 1, "dev", JSON.readTree("{\"type\":\"SYNTHETIC\"}"),
+                JSON.readTree("{\"stage\":\"publication\"}"), JSON.readTree("{\"steps\":[]}"), JSON.readTree("""
+                {"results":[{"step":0,"outcome":"SUCCEEDED","findings":[],"error":null,
+                  "rules":[{"unitLocator":"a","origin":"ACCEPTED","predicate":"low"}],
+                  "counts":{"accepted":1,"carriedIdentical":0,"carriedByDecision":0,"retired":0,"removedWithUnit":0}}],
+                 "forbiddenRules":[{"unitLocator":"a","predicate":"high"}]}"""));
+    }
+
+    static JsonNode good() throws Exception {
+        return JSON.readTree("""
+                {"results":[{"step":0,"op":"release","outcome":"SUCCEEDED","findings":[],"error":null,
+                  "rulesetVersionId":"r1","rules":[{"unitLocator":"a","origin":"ACCEPTED","predicate":"low"}],
+                  "ruleCount":1,
+                  "counts":{"accepted":1,"carriedIdentical":0,"carriedByDecision":0,"retired":0,"removedWithUnit":0}}],
+                 "history":{"atPublish":{"r1":"sha256:x"},"atEnd":{"r1":"sha256:x"}}}""");
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_correctOutputsPassEveryScorer(@TempDir Path dir) throws Exception {
+        EvalRun.Report r = EvalRun.answerSheet(List.of(sample()), Map.of("self-001", good()), Scorers.all(), dir);
+        assertThat(r.failedCases()).isZero();
+        assertThat(Files.readAllLines(dir.resolve("results.jsonl"))).hasSize(1);
+        assertThat(JSON.readTree(dir.resolve("manifest.json").toFile()).get("mode").asText()).isEqualTo("answer-sheet");
+        JsonNode summary = JSON.readTree(dir.resolve("summary.json").toFile());
+        assertThat(summary.get("failedCases").asInt()).isZero();
+        assertThat(summary.at("/perTag/publication/total").asInt()).isEqualTo(1);
+        assertThat(summary.at("/perTag/publication/passed").asInt()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/results/0/rules/0/origin=CARRIED_IDENTICAL",
+            "/results/0/outcome=FAILED",
+            "/results/0/findings=[\"CARRY_DECISION_MISSING\"]",
+            "/results/0/rules/0/predicate=high",
+            "/history/atEnd/r1=sha256:y",
+            "/results/0/ruleCount=2",
+            "/results/0/counts/accepted=0"})
+    @Tag("RKG-11")
+    void RKG11_everyCorruptionFailsTheRun(String corruption, @TempDir Path dir) throws Exception {
+        JsonNode bad = corrupt(good(), corruption);
+        EvalRun.Report r = EvalRun.answerSheet(List.of(sample()), Map.of("self-001", bad), Scorers.all(), dir);
+        assertThat(r.failedCases()).as(corruption).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_wrongCountsFailTheCountsScorerAlone(@TempDir Path dir) throws Exception {
+        EvalRun.Report r = EvalRun.answerSheet(List.of(sample()),
+                Map.of("self-001", corrupt(good(), "/results/0/counts/accepted=0")), Scorers.all(), dir);
+        assertThat(r.perScorer().get("rules_after_match.counts")).containsExactly(0, 1);
+        assertThat(r.perScorer().get("rules_after_match")).containsExactly(1, 1);
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_aMissingOutputOrAThrowingScorerIsAFailureNotAPass(@TempDir Path dir) throws Exception {
+        assertThat(EvalRun.answerSheet(List.of(sample()), Map.of(), Scorers.all(), dir).failedCases()).isEqualTo(1);
+        Scorer boom = new Scorer() {
+            public String name() { return "boom"; }
+            public String version() { return "1"; }
+            public Feedback score(EvalCase c, JsonNode o) { throw new IllegalStateException("x"); }
+        };
+        EvalRun.Report r = EvalRun.answerSheet(List.of(sample()), Map.of("self-001", good()), List.of(boom), dir);
+        assertThat(r.failedCases()).isEqualTo(1);
+        assertThat(Files.readString(dir.resolve("results.jsonl"))).contains("\"error\":\"IllegalStateException\"");
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_expectationWithoutRulesOrCountsSkipsThoseScorers(@TempDir Path dir) throws Exception {
+        EvalCase c = new EvalCase("self-002", 1, "dev", sample().source(), sample().tags(), sample().inputs(),
+                JSON.readTree("{\"results\":[{\"step\":0,\"outcome\":\"SUCCEEDED\",\"findings\":[],\"error\":null}]}"));
+        JsonNode wrong = corrupt(corrupt(good(), "/results/0/counts/accepted=9"), "/results/0/rules/0/predicate=high");
+        assertThat(EvalRun.answerSheet(List.of(c), Map.of("self-002", wrong), Scorers.all(), dir).failedCases())
+                .isZero();
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_sameSetTreatsNullAndMissingAsEqualAndArraysAsOrderFree() throws Exception {
+        JsonNode nul = JSON.nullNode();
+        assertThat(Scorers.sameSet(null, null)).isTrue();
+        assertThat(Scorers.sameSet(nul, null)).isTrue();
+        assertThat(Scorers.sameSet(null, nul)).isTrue();
+        assertThat(Scorers.sameSet(nul, JSON.readTree("[]"))).isFalse();
+        assertThat(Scorers.sameSet(JSON.readTree("[1,2]"), JSON.readTree("[2,1]"))).isTrue();
+        assertThat(Scorers.sameSet(JSON.readTree("[1,1]"), JSON.readTree("[1]"))).isFalse();
+        assertThat(Scorers.sameSet(JSON.readTree("[1]"), JSON.readTree("[1,2]"))).isFalse();
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_theSampleValidatesAgainstTheFourSchemas(@TempDir Path dir) throws Exception {
+        Path schemas = Path.of("../../evals/regulatory-intelligence/schemas");
+        EvalCase c = sample();
+        ObjectNode inputsRow = JSON.createObjectNode();
+        inputsRow.put("caseId", c.caseId()).put("revision", 1).put("split", "dev");
+        inputsRow.set("source", JSON.readTree("{\"type\":\"SYNTHETIC\",\"author\":\"t\",\"labelStatus\":\"UNVERIFIED\"}"));
+        inputsRow.set("tags", JSON.readTree("{\"stage\":\"publication\",\"risk\":[\"history\"]}"));
+        inputsRow.set("inputs", JSON.readTree("{\"predicates\":{},\"steps\":[{\"op\":\"release\"}]}"));
+        ObjectNode expRow = JSON.createObjectNode();
+        expRow.put("caseId", c.caseId()).put("revision", 1);
+        expRow.set("expectations", c.expectations());
+        assertThat(errors(schemas, "inputs", inputsRow)).isEmpty();
+        assertThat(errors(schemas, "expectations", expRow)).isEmpty();
+        assertThat(errors(schemas, "outputs", good())).isEmpty();
+        EvalRun.answerSheet(List.of(c), Map.of("self-001", good()), Scorers.all(), dir);
+        JsonNode row = JSON.readTree(Files.readAllLines(dir.resolve("results.jsonl")).get(0));
+        assertThat(errors(schemas, "result", row)).isEmpty();
+        assertThat(errors(schemas, "outputs", corrupt(good(), "/results/0/outcome=1"))).isNotEmpty();
+    }
+
+    private static List<String> errors(Path schemas, String name, JsonNode doc) throws Exception {
+        JsonSchemaFactory f = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
+        try (var in = Files.newInputStream(schemas.resolve(name + ".schema.json"))) {
+            JsonSchema s = f.getSchema(in);
+            return s.validate(doc).stream().map(Object::toString).toList();
+        }
+    }
+
+    /** "pointer=value": value is parsed as JSON when it parses, else used as a string. */
+    static JsonNode corrupt(JsonNode node, String spec) throws Exception {
+        JsonNode copy = node.deepCopy();
+        String pointer = spec.substring(0, spec.indexOf('='));
+        String raw = spec.substring(spec.indexOf('=') + 1);
+        JsonNode value;
+        try {
+            value = JSON.readTree(raw);
+        } catch (Exception e) {
+            value = TextNode.valueOf(raw);
+        }
+        if (value.isMissingNode()) {
+            value = TextNode.valueOf(raw);
+        }
+        JsonPointer p = JsonPointer.compile(pointer);
+        JsonNode parent = copy.at(p.head());
+        String last = p.last().getMatchingProperty();
+        if (parent instanceof ArrayNode a) {
+            a.set(Integer.parseInt(last), value);
+        } else {
+            ((ObjectNode) parent).set(last, value);
+        }
+        return copy;
+    }
+}

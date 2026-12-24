@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object", "additionalProperties": false,
+  "required": ["caseId", "revision", "split", "source", "tags", "inputs"],
+  "properties": {
+    "caseId": {"type": "string", "pattern": "^[a-z]+-[0-9]{3}$"},
+    "revision": {"type": "integer", "minimum": 1},
+    "split": {"enum": ["dev", "regression", "validation", "holdout"]},
+    "source": {"type": "object", "required": ["type", "author", "labelStatus"],
+               "properties": {"type": {"enum": ["SYNTHETIC", "HUMAN"]}, "author": {"type": "string"},
+                              "labelStatus": {"enum": ["SYNTHETIC_ORACLE_VERIFIED", "UNVERIFIED", "EXPERT_ADJUDICATED", "DISPUTED"]}}},
+    "tags": {"type": "object", "required": ["stage", "risk"],
+             "properties": {"stage": {"type": "string"}, "risk": {"type": "array", "items": {"type": "string"}}}},
+    "inputs": {"type": "object", "required": ["predicates", "steps"],
+               "properties": {"predicates": {"type": "object"},
+                              "steps": {"type": "array", "items": {"type": "object", "required": ["op"],
+                                        "properties": {"op": {"enum": ["run", "propose", "accept", "reject", "decide",
+                                          "validate", "approve", "publish", "release", "legacyRelease"]}}}}}}
+  }
+}
