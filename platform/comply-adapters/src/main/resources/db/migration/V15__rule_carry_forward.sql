@@ -1,0 +1,98 @@
+-- implements: RKG-05, RKG-06, RKG-07, RKG-03
+-- RKG-0 (spec 2026-12-24-ruleset-carry-forward-design.md §3). A published ruleset now carries forward the rules that
+-- are still valid. catalog_rule gains lineage (run_id, origin, carried_from); one rule per unit per ruleset; the insert
+-- guard admits carried copies of earlier rules and, for CARRIED_BY_DECISION, only with an effective KEEP decision.
+
+ALTER TABLE comply.catalog_rule ADD COLUMN run_id uuid REFERENCES comply.normalization_run (run_id);
+ALTER TABLE comply.catalog_rule ADD COLUMN origin text
+    CHECK (origin IN ('ACCEPTED', 'CARRIED_IDENTICAL', 'CARRIED_BY_DECISION'));
+ALTER TABLE comply.catalog_rule ADD COLUMN carried_from uuid REFERENCES comply.catalog_rule (rule_id);
+
+-- The only update ever made to catalog_rule: backfill rules published before V15. The trigger is re-enabled in this
+-- same transaction (Flyway runs each migration in one transaction); CarryForwardMigrationIT asserts it.
+ALTER TABLE comply.catalog_rule DISABLE TRIGGER catalog_rule_append_only;
+UPDATE comply.catalog_rule c SET run_id = d.run_id, origin = 'ACCEPTED'
+FROM comply.rule_proposal p JOIN comply.catalog_draft d ON d.draft_id = p.draft_id
+WHERE p.proposal_id = c.proposal_id;
+ALTER TABLE comply.catalog_rule ENABLE TRIGGER catalog_rule_append_only;
+
+ALTER TABLE comply.catalog_rule ALTER COLUMN run_id SET NOT NULL;
+ALTER TABLE comply.catalog_rule ALTER COLUMN origin SET NOT NULL;
+ALTER TABLE comply.catalog_rule ADD CONSTRAINT catalog_rule_carried_iff_not_accepted
+    CHECK ((origin = 'ACCEPTED') = (carried_from IS NULL));
+ALTER TABLE comply.catalog_rule DROP CONSTRAINT catalog_rule_proposal_id_key;
+CREATE INDEX catalog_rule_by_proposal ON comply.catalog_rule (proposal_id);
+-- Fails the migration if a ruleset already holds two rules for one locator (checked in dev before deploy, spec §8).
+CREATE UNIQUE INDEX catalog_rule_one_per_unit ON comply.catalog_rule (ruleset_version_id, unit_locator);
+CREATE INDEX catalog_rule_by_run ON comply.catalog_rule (run_id, ruleset_version_id);
+
+CREATE TABLE comply.rule_carry_decision (
+    decision_id  uuid        PRIMARY KEY,
+    draft_id     uuid        NOT NULL REFERENCES comply.catalog_draft (draft_id),
+    unit_locator text        NOT NULL CHECK (length(unit_locator) BETWEEN 1 AND 512),
+    base_rule_id uuid        NOT NULL REFERENCES comply.catalog_rule (rule_id),
+    base_hash    text        NOT NULL CHECK (base_hash ~ '^sha256:[0-9a-f]{64}$'),
+    decision     text        NOT NULL CHECK (decision IN ('KEEP', 'RETIRE')),
+    reason       text        NOT NULL CHECK (reason IN ('EDITORIAL_ONLY', 'RULE_STILL_ACCURATE',
+                                 'RULE_NO_LONGER_SUPPORTED', 'AWAITING_NEW_PROPOSAL', 'OTHER')),
+    subject_ref  text        NOT NULL CHECK (length(subject_ref) BETWEEN 1 AND 200),
+    role         text        NOT NULL CHECK (role = 'CATALOG_REVIEWER'),
+    decided_at   timestamptz NOT NULL
+);
+CREATE INDEX rule_carry_decision_by_draft ON comply.rule_carry_decision (draft_id, unit_locator, decided_at DESC);
+CREATE TRIGGER rule_carry_decision_append_only BEFORE UPDATE OR DELETE ON comply.rule_carry_decision
+    FOR EACH ROW EXECUTE FUNCTION comply.reject_mutation();
+CREATE TRIGGER rule_carry_decision_no_truncate BEFORE TRUNCATE ON comply.rule_carry_decision
+    FOR EACH STATEMENT EXECUTE FUNCTION comply.reject_mutation();
+GRANT SELECT, INSERT ON comply.rule_carry_decision TO api_rw;
+GRANT SELECT ON comply.rule_carry_decision TO publisher;
+
+CREATE OR REPLACE FUNCTION comply.check_catalog_rule_insert() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+DECLARE
+    publishing_draft uuid;
+    base             comply.catalog_rule%ROWTYPE;
+BEGIN
+    SELECT v.draft_id INTO publishing_draft
+    FROM comply.ruleset_version r JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id
+    WHERE r.ruleset_version_id = NEW.ruleset_version_id;
+    IF NEW.origin = 'ACCEPTED' THEN
+        IF NOT EXISTS (
+                SELECT 1 FROM comply.rule_proposal p
+                WHERE p.proposal_id = NEW.proposal_id AND p.status = 'ACCEPTED' AND p.draft_id = publishing_draft
+                  AND p.unit_locator = NEW.unit_locator) THEN
+            RAISE EXCEPTION 'catalog_rule needs an accepted proposal of its draft'
+                USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        RETURN NEW;
+    END IF;
+    SELECT * INTO base FROM comply.catalog_rule WHERE rule_id = NEW.carried_from;
+    IF NOT FOUND OR base.ruleset_version_id = NEW.ruleset_version_id
+       OR (base.proposal_id, base.unit_locator, base.predicate, base.predicate_hash, base.supporting_locators)
+          IS DISTINCT FROM
+          (NEW.proposal_id, NEW.unit_locator, NEW.predicate, NEW.predicate_hash, NEW.supporting_locators) THEN
+        RAISE EXCEPTION 'a carried catalog_rule must copy an earlier rule exactly'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF NEW.origin = 'CARRIED_BY_DECISION' AND NOT EXISTS (
+            SELECT 1 FROM comply.rule_carry_decision d
+            WHERE d.draft_id = publishing_draft AND d.unit_locator = NEW.unit_locator
+              AND d.base_rule_id = NEW.carried_from AND d.decision = 'KEEP'
+              AND NOT EXISTS (
+                  SELECT 1 FROM comply.rule_carry_decision n
+                  WHERE n.draft_id = d.draft_id AND n.unit_locator = d.unit_locator
+                    AND (n.decided_at, n.decision_id) > (d.decided_at, d.decision_id))) THEN
+        RAISE EXCEPTION 'a catalog_rule carried by decision needs an effective KEEP'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END
+$$;
+REVOKE EXECUTE ON FUNCTION comply.check_catalog_rule_insert() FROM PUBLIC;
+
+ALTER TABLE comply.review_decision DROP CONSTRAINT review_decision_findings_known;
+ALTER TABLE comply.review_decision ADD CONSTRAINT review_decision_findings_known
+    CHECK (findings <@ ARRAY['RUN_NOT_SUCCEEDED', 'UNIT_SCHEMA_INVALID', 'LOCATOR_MISSING', 'DUPLICATE_CITATION',
+        'CURRENT_CONFLICT', 'STALE_DRAFT', 'PROPOSAL_UNDECIDED', 'PREDICATE_INVALID', 'FACT_UNDEFINED',
+        'CARRY_DECISION_MISSING', 'RULE_UNIT_AMBIGUOUS']::text[]);

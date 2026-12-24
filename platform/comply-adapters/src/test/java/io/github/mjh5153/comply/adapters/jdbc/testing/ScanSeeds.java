@@ -87,8 +87,9 @@ public final class ScanSeeds {
                 UUID ruleId = UUID.randomUUID();
                 jdbc.sql("""
                         insert into comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator,
-                            predicate, predicate_hash, supporting_locators, created_at)
-                        values (:id, :r, :p, :u, cast(:predicate as jsonb), :h, array[:u], now())""")
+                            predicate, predicate_hash, supporting_locators, created_at, run_id, origin)
+                        values (:id, :r, :p, :u, cast(:predicate as jsonb), :h, array[:u], now(),
+                            (select d.run_id from comply.rule_proposal rp join comply.catalog_draft d on d.draft_id = rp.draft_id where rp.proposal_id = :p), 'ACCEPTED')""")
                         .param("id", ruleId).param("r", ruleset).param("p", proposals.get(i))
                         .param("u", unitLocators.get(i)).param("predicate", predicatesJson.get(i))
                         .param("h", randomHash()).update();

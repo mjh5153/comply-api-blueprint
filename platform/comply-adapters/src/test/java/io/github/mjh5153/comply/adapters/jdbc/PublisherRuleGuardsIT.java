@@ -54,8 +54,9 @@ class PublisherRuleGuardsIT {
     static void insertRule(JdbcClient jdbc, Ids ids, UUID proposal, String locator) {
         jdbc.sql("""
                 insert into comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator, predicate,
-                    predicate_hash, supporting_locators, created_at)
-                values (:id, :r, :p, :u, cast('{"always":true}' as jsonb), :h, array[:u], now())""")
+                    predicate_hash, supporting_locators, created_at, run_id, origin)
+                values (:id, :r, :p, :u, cast('{"always":true}' as jsonb), :h, array[:u], now(),
+                    (select d.run_id from comply.rule_proposal rp join comply.catalog_draft d on d.draft_id = rp.draft_id where rp.proposal_id = :p), 'ACCEPTED')""")
                 .param("id", UUID.randomUUID()).param("r", ids.ruleset()).param("p", proposal).param("u", locator)
                 .param("h", "sha256:" + "0".repeat(64)).update();
     }
