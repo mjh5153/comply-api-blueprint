@@ -1550,6 +1550,7 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-P5-SPLIT | P5a | (session decision) | 15.6, 16 | T | IMPLEMENTED |
 | DEC-LOAD-HARNESS | P5a | (session decision) | 14, 15.2 | T | IMPLEMENTED |
 | DEC-LOG-METRICS | P5a | (session decision) | 14 | T | IMPLEMENTED |
+| DEC-RKG-ORDER | RKG-0 | (session decision) | 16, RKG | T | PLANNED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
@@ -1604,3 +1605,21 @@ Rows with spec § `PERF` are from `docs/superpowers/specs/2026-12-17-crawler-per
 | PERF-06 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
 | PERF-07 | PERF-1 | (session decision) | PERF | T | IMPLEMENTED |
 | DEC-PERF-ORDER | PERF-1 | (session decision) | 16, PERF | T | IMPLEMENTED |
+
+### A.25 Regulatory Knowledge Graph (RKG)
+
+Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §7.
+
+| ID | Phase | Source quote | Spec § | Verification | Status |
+|---|---|---|---|---|---|
+| RKG-01 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-02 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-03 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-04 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-05 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-06 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-07 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-08 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-09 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-10 | RKG-0 | (session decision) | RKG | P | PLANNED |
+| RKG-11 | RKG-0 | (session decision) | RKG | T | PLANNED |

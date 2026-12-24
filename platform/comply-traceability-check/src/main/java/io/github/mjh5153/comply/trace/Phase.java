@@ -3,7 +3,7 @@ package io.github.mjh5153.comply.trace;
 import io.github.mjh5153.comply.Implements;
 import java.util.List;
 
-@Implements({"DEC-P4-SPLIT", "DEC-P5-SPLIT", "DEC-RGW-ORDER", "DEC-PERF-ORDER"})
+@Implements({"DEC-P4-SPLIT", "DEC-P5-SPLIT", "DEC-RGW-ORDER", "DEC-PERF-ORDER", "DEC-RKG-ORDER"})
 public final class Phase {
     /** Used by DEFERRED/REJECTED rows that belong to no phase (spec Appendix A). */
     public static final String NONE = "—";
@@ -13,9 +13,10 @@ public final class Phase {
      * P5 is split into P5a (local evidence) and P5b (deployed stack) by DEC-P5-SPLIT.
      * RGW-1..RGW-6 (DEC-RGW-ORDER) rank after P5a and before P5b.
      * PERF-1 (DEC-PERF-ORDER) ranks after P5b: crawler performance testing.
+     * RKG-0 (DEC-RKG-ORDER) ranks after PERF-1: ruleset carry-forward.
      */
     private static final List<String> ORDER = List.of("P0", "P1", "P2a", "P2b", "P3a", "P3b", "P4a", "P4b", "P5a",
-            "RGW-1", "RGW-2", "RGW-3", "RGW-4", "RGW-5", "RGW-6", "P5b", "PERF-1");
+            "RGW-1", "RGW-2", "RGW-3", "RGW-4", "RGW-5", "RGW-6", "P5b", "PERF-1", "RKG-0");
 
     private Phase() {
     }
