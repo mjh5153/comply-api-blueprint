@@ -2,15 +2,22 @@ package io.github.mjh5153.comply.adapters.evals;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcCarryDecisionRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcProposalDecisionRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcPublicationRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcReviewRepository;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.adapters.jdbc.testing.ReviewSeeds;
 import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalValidator;
+import io.github.mjh5153.comply.audit.domain.AuditEvent;
+import io.github.mjh5153.comply.audit.domain.AuditOutcome;
 import io.github.mjh5153.comply.inference.domain.Confidence;
 import io.github.mjh5153.comply.inference.domain.ConfidenceLevel;
 import io.github.mjh5153.comply.inference.domain.RuleProposal;
+import io.github.mjh5153.comply.review.application.CarryCommand;
+import io.github.mjh5153.comply.review.application.CarryForwardService;
+import io.github.mjh5153.comply.review.application.CarryForwardView;
+import io.github.mjh5153.comply.review.application.CarryItem;
 import io.github.mjh5153.comply.review.application.ProposalReviewService;
 import io.github.mjh5153.comply.review.application.PublicationService;
 import io.github.mjh5153.comply.review.application.ReviewActor;
@@ -18,15 +25,23 @@ import io.github.mjh5153.comply.review.application.ReviewResult;
 import io.github.mjh5153.comply.review.application.ReviewService;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
 import io.github.mjh5153.comply.review.domain.AcceptReason;
+import io.github.mjh5153.comply.review.domain.CarryChoice;
+import io.github.mjh5153.comply.review.domain.CarryDecision;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.CarryReason;
+import io.github.mjh5153.comply.review.domain.CarryUnit;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.RejectReason;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.rules.domain.Predicate;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
+import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import io.github.mjh5153.comply.shared.domain.Scope;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,6 +74,23 @@ public final class ScenarioWorld {
     public record Unit(String locator, String kind, String bodyJson) {
     }
 
+    /** A draft with one pending carry unit, at the draft version it was read at. */
+    public record Pending(UUID draftId, long version, CarryUnit unit) {
+        /** A reviewer decision on the pending unit, as CarryForwardService would build it. */
+        public CarryDecision decision(CarryChoice choice) {
+            return new CarryDecision(UUID.randomUUID(), draftId, unit.unitLocator(), unit.baseRule().ruleId(),
+                    unit.baseHash(), choice, CarryReason.OTHER, REVIEWER.subjectRef(),
+                    new RecordedInstant(Instant.now().truncatedTo(ChronoUnit.MICROS)));
+        }
+
+        /** The audit event of a decision, as CarryForwardService would build it. */
+        public AuditEvent audit(CarryDecision d) {
+            return new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), d.subjectRef(), "catalog.carry_decision",
+                    "rule_carry_decision", d.draftId().toString(), d.decisionId().toString(), AuditOutcome.SUCCEEDED,
+                    d.decidedAt().value(), null);
+        }
+    }
+
     private final PostgresTestDatabase db;
     private final String prefix = "e" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     private final Map<String, UUID> drafts = new HashMap<>();
@@ -69,6 +102,8 @@ public final class ScenarioWorld {
     private final ReviewService review;
     private final ProposalReviewService proposalReview;
     private final PublicationService publication;
+    /** The carry-forward view and decisions on the API pool, as the API wires them. */
+    public final CarryForwardService carry;
 
     public ScenarioWorld(PostgresTestDatabase db) {
         this.db = db;
@@ -79,6 +114,7 @@ public final class ScenarioWorld {
         this.publication = new PublicationService(
                 new JdbcPublicationRepository(ReviewSeeds.publisherPool(db.loginAs("publisher"))), DIRECT,
                 Clock.systemUTC());
+        this.carry = new CarryForwardService(reviewRepo, new JdbcCarryDecisionRepository(api), Clock.systemUTC());
     }
 
     public static Unit control(String locator, String title) {
@@ -269,6 +305,46 @@ public final class ScenarioWorld {
                     .param("id", UUID.randomUUID()).param("r", ruleset).param("hash", randomHash())
                     .param("base", base).update();
         });
+    }
+
+    public CarryForwardView carryView(String draft) {
+        return carry.view(REVIEWER, draftId(draft));
+    }
+
+    /** Decides the carry unit at the scenario locator, echoing the base rule and hash the view shows. */
+    public CarryDecision decide(String draft, String locator, CarryChoice choice, CarryReason reason) {
+        CarryForwardView view = carryView(draft);
+        CarryUnit unit = Stream.concat(view.pending().stream(), view.decided().stream()).map(CarryItem::unit)
+                .filter(u -> u.unitLocator().equals(loc(locator))).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("no carry unit at " + locator + " in " + draft));
+        return carry.decide(REVIEWER, draftId(draft), new CarryCommand(unit.unitLocator(), unit.baseRule().ruleId(),
+                unit.baseHash(), choice, reason));
+    }
+
+    /**
+     * a1 (request part-a) released with a rule on nist:ac-1; a2 is the same request with changed nist:ac-1 text, so
+     * its rule waits for a carry decision.
+     */
+    public void changedUnit() {
+        run("a1", "part-a", control("nist:ac-1", "Access policy"));
+        propose("a1", "nist:ac-1", baseline("LOW"), "nist:ac-1");
+        accept("a1", "nist:ac-1");
+        release("a1");
+        run("a2", "part-a", control("nist:ac-1", "Access policy, revised"));
+    }
+
+    /** {@link #changedUnit()}, returning a2's pending unit at a2's current version. */
+    public Pending pendingDecision() {
+        changedUnit();
+        UUID draftId = draftId("a2");
+        long version = reviewRepo.snapshot(draftId).orElseThrow().version();
+        return new Pending(draftId, version, carryView("a2").pending().get(0).unit());
+    }
+
+    /** {@link #changedUnit()} with a KEEP decided on a2's nist:ac-1; returns the decision id. */
+    public UUID changedUnitWithKeepDecision() {
+        changedUnit();
+        return decide("a2", "nist:ac-1", CarryChoice.KEEP, CarryReason.EDITORIAL_ONLY).decisionId();
     }
 
     /** The carry-forward inputs the draft's run would validate against; locators are the stored (prefixed) ones. */

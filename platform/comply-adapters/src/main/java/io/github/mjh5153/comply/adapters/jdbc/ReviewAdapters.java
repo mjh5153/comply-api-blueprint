@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 
 /** Review and publication adapters; imported by comply-api only (decision 10). */
 @Configuration(proxyBeanMethods = false)
-@Implements({"ARCH-02", "AGT-29", "DATA-17", "RGW-API-06"})
+@Implements({"ARCH-02", "AGT-29", "DATA-17", "RGW-API-06", "RKG-08"})
 public class ReviewAdapters {
     @Bean
     JdbcReviewReadRepository jdbcReviewReadRepository(DataSource dataSource) {
@@ -25,6 +25,11 @@ public class ReviewAdapters {
     @Bean
     JdbcProposalDecisionRepository jdbcProposalDecisionRepository(DataSource dataSource) {
         return new JdbcProposalDecisionRepository(dataSource);
+    }
+
+    @Bean
+    JdbcCarryDecisionRepository jdbcCarryDecisionRepository(DataSource dataSource) {
+        return new JdbcCarryDecisionRepository(dataSource);
     }
 
     @Bean(destroyMethod = "close")
