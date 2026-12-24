@@ -96,6 +96,14 @@ describe('DraftPage', () => {
     backend.expectOne(DRAFT).flush(first);
     await settle();
     await fixture.whenStable();
+    // The carry-forward panel reads its plan once the draft is shown: an empty plan here.
+    backend.expectOne(`${DRAFT}/carry-forward`).flush({
+      counts: { accepted: 0, carriedIdentical: 0, carriedByDecision: 0, retired: 0, removedWithUnit: 0 },
+      pending: [],
+      decided: [],
+    });
+    await settle();
+    await fixture.whenStable();
   }
 
   function button(name: string): HTMLButtonElement | undefined {

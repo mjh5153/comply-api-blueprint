@@ -1,5 +1,5 @@
-// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-07
-import type { AcceptReason, ProposalStatus, RejectReason, ValidationFinding } from '../../core/api/comply-api';
+// implements: RGW-UX-01, RGW-UX-02, RGW-UX-03, RGW-UX-04, RGW-UX-07, RKG-10
+import type { AcceptReason, CarryReason, ProposalStatus, RejectReason, ValidationFinding } from '../../core/api/comply-api';
 import type { DraftSummary, ProposalFinding } from '../../core/api/generated';
 
 export type DraftState = DraftSummary['state'];
@@ -70,6 +70,8 @@ export const VALIDATION_FINDING_LABELS: Record<ValidationFinding, string> = {
   PROPOSAL_UNDECIDED: 'Some AI proposals are not decided yet',
   PREDICATE_INVALID: 'An accepted rule has an invalid predicate',
   FACT_UNDEFINED: 'An accepted rule uses a fact the catalog does not define',
+  CARRY_DECISION_MISSING: 'A changed rule needs a keep or retire decision',
+  RULE_UNIT_AMBIGUOUS: 'More than one rule was accepted for the same unit',
 };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -120,4 +122,24 @@ export function decisionReasonLabel(action: string, reason: string | null): stri
 /** Proposal and draft reasons share codes (OUT_OF_SCOPE, OTHER) with the same meaning, so either list names them. */
 export function rejectReasonLabel(code: string): string {
   return [...REJECT_REASONS, ...DRAFT_REJECT_REASONS].find((reason) => reason.code === code)?.label ?? code;
+}
+
+export const CARRY_REASONS: readonly CarryReason[] = [
+  'EDITORIAL_ONLY',
+  'RULE_STILL_ACCURATE',
+  'RULE_NO_LONGER_SUPPORTED',
+  'AWAITING_NEW_PROPOSAL',
+  'OTHER',
+];
+
+const CARRY_REASON_LABELS: Record<CarryReason, string> = {
+  EDITORIAL_ONLY: 'Only the wording changed',
+  RULE_STILL_ACCURATE: 'The rule is still accurate',
+  RULE_NO_LONGER_SUPPORTED: 'The text no longer supports the rule',
+  AWAITING_NEW_PROPOSAL: 'A new rule will be proposed',
+  OTHER: 'Other',
+};
+
+export function carryReasonLabel(reason: string): string {
+  return lookup(CARRY_REASON_LABELS, reason);
 }

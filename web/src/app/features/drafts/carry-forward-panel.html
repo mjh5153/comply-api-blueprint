@@ -1,0 +1,62 @@
+<section aria-labelledby="carry-heading">
+  <h2 id="carry-heading">Carry-forward</h2>
+  @if (store.error(); as error) {
+    <p class="error" role="alert">{{ error.message }}</p>
+  }
+  @if (store.view(); as view) {
+    <ul class="counts">
+      <li>Accepted: {{ view.counts.accepted }}</li>
+      <li>Carried unchanged: {{ view.counts.carriedIdentical }}</li>
+      <li>Kept by decision: {{ view.counts.carriedByDecision }}</li>
+      <li>Retired: {{ view.counts.retired }}</li>
+      <li>Removed with their unit: {{ view.counts.removedWithUnit }}</li>
+    </ul>
+    @if (view.pending.length === 0) {
+      <p>No rules need a decision.</p>
+    }
+    @for (item of view.pending; track item.unitLocator) {
+      <article class="carry-item">
+        <h3>
+          <code>{{ item.unitLocator }}</code> —
+          {{ item.changeKind === 'UNIT_CHANGED' ? 'text changed' : 'a cited unit changed' }}
+        </h3>
+        <div class="side-by-side">
+          <figure>
+            <figcaption>Published text</figcaption>
+            <pre>{{ json(item.oldBody) }}</pre>
+          </figure>
+          <figure>
+            <figcaption>New text</figcaption>
+            <pre>{{ json(item.newBody) }}</pre>
+          </figure>
+        </div>
+        <app-predicate-tree [predicate]="item.predicate" />
+        <label>
+          Reason for {{ item.unitLocator }}
+          <select (change)="choose(item, $event)">
+            <option value="" disabled selected>Choose a reason</option>
+            @for (r of reasons; track r) {
+              <option [value]="r">{{ reasonLabel(r) }}</option>
+            }
+          </select>
+        </label>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="store.busy() || !chosen()[item.unitLocator]"
+          (click)="decide(item, 'KEEP')"
+        >
+          Keep rule
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="store.busy() || !chosen()[item.unitLocator]"
+          (click)="decide(item, 'RETIRE')"
+        >
+          Retire rule
+        </button>
+      </article>
+    }
+  }
+</section>

@@ -20,17 +20,18 @@ export type ReviewResponse = {
     state: 'DRAFT_PARSED' | 'DRAFT_AI_PROPOSED' | 'VALIDATED' | 'HUMAN_APPROVED' | 'PUBLISHED' | 'SUPERSEDED' | 'WITHDRAWN' | 'REJECTED';
     version: number;
     outcome: 'SUCCEEDED' | 'FAILED';
-    findings: Array<'RUN_NOT_SUCCEEDED' | 'UNIT_SCHEMA_INVALID' | 'LOCATOR_MISSING' | 'DUPLICATE_CITATION' | 'CURRENT_CONFLICT' | 'STALE_DRAFT' | 'PROPOSAL_UNDECIDED' | 'PREDICATE_INVALID' | 'FACT_UNDEFINED'>;
+    findings: Array<'RUN_NOT_SUCCEEDED' | 'UNIT_SCHEMA_INVALID' | 'LOCATOR_MISSING' | 'DUPLICATE_CITATION' | 'CURRENT_CONFLICT' | 'STALE_DRAFT' | 'PROPOSAL_UNDECIDED' | 'PREDICATE_INVALID' | 'FACT_UNDEFINED' | 'CARRY_DECISION_MISSING' | 'RULE_UNIT_AMBIGUOUS'>;
     catalogVersionId?: string;
     rulesetVersionId?: string;
     acknowledgment?: 'PUBLISHED_COMMITTED';
+    carryForward?: CarryCounts;
 };
 
 export type Problem = {
     type: string;
     title: string;
     status: number;
-    code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED';
+    code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED' | 'CARRY_NOT_PENDING' | 'CARRY_BASE_CHANGED';
 };
 
 export type StartRunResponse = {
@@ -161,6 +162,59 @@ export type ProposalDetail = {
     modelId: string | null;
     promptVersion: string | null;
     stagedAt: string;
+};
+
+export type CarryCounts = {
+    accepted: number;
+    carriedIdentical: number;
+    carriedByDecision: number;
+    retired: number;
+    removedWithUnit: number;
+};
+
+export type CarryReason = 'EDITORIAL_ONLY' | 'RULE_STILL_ACCURATE' | 'RULE_NO_LONGER_SUPPORTED' | 'AWAITING_NEW_PROPOSAL' | 'OTHER';
+
+export type CarryChoice = 'KEEP' | 'RETIRE';
+
+export type CarryItem = {
+    unitLocator: string;
+    baseRuleId: string;
+    changeKind: 'UNIT_CHANGED' | 'SUPPORT_CHANGED';
+    changedLocators: Array<string>;
+    baseHash: string;
+    predicate: {
+        [key: string]: unknown;
+    };
+    oldBody?: {
+        [key: string]: unknown;
+    } | null;
+    newBody?: {
+        [key: string]: unknown;
+    } | null;
+    decision?: CarryDecision;
+};
+
+export type CarryForward = {
+    baseCatalogVersionId?: string;
+    counts: CarryCounts;
+    pending: Array<CarryItem>;
+    decided: Array<CarryItem>;
+};
+
+export type CarryDecisionRequest = {
+    unitLocator: string;
+    baseRuleId: string;
+    baseHash: string;
+    decision: CarryChoice;
+    reason: CarryReason;
+};
+
+export type CarryDecision = {
+    decisionId: string;
+    unitLocator: string;
+    decision: CarryChoice;
+    reason: CarryReason;
+    decidedAt: string;
 };
 
 export type DraftId = string;
@@ -442,6 +496,100 @@ export type PublishDraftResponses = {
 };
 
 export type PublishDraftResponse = PublishDraftResponses[keyof PublishDraftResponses];
+
+export type GetCarryForwardData = {
+    body?: never;
+    path: {
+        draftId: string;
+    };
+    query?: never;
+    url: '/v1/admin/catalog-drafts/{draftId}/carry-forward';
+};
+
+export type GetCarryForwardErrors = {
+    /**
+     * RFC 9457 problem
+     */
+    400: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    401: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    403: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    404: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    503: Problem;
+};
+
+export type GetCarryForwardError = GetCarryForwardErrors[keyof GetCarryForwardErrors];
+
+export type GetCarryForwardResponses = {
+    /**
+     * Carry-forward plan for the draft
+     */
+    200: CarryForward;
+};
+
+export type GetCarryForwardResponse = GetCarryForwardResponses[keyof GetCarryForwardResponses];
+
+export type DecideCarryData = {
+    body: CarryDecisionRequest;
+    path: {
+        draftId: string;
+    };
+    query?: never;
+    url: '/v1/admin/catalog-drafts/{draftId}/carry-decisions';
+};
+
+export type DecideCarryErrors = {
+    /**
+     * RFC 9457 problem
+     */
+    400: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    401: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    403: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    404: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    409: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    422: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    503: Problem;
+};
+
+export type DecideCarryError = DecideCarryErrors[keyof DecideCarryErrors];
+
+export type DecideCarryResponses = {
+    /**
+     * Decision recorded
+     */
+    201: CarryDecision;
+};
+
+export type DecideCarryResponse = DecideCarryResponses[keyof DecideCarryResponses];
 
 export type ListAiProposalsData = {
     body?: never;

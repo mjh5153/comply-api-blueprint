@@ -57,7 +57,21 @@ export interface FakeOptions {
   readonly proposalsDisabled?: boolean;
   /** Commands wait until releaseCommands() is called. */
   readonly holdCommands?: boolean;
+  /** The carry-forward plan starts with one changed rule awaiting a decision; POST carry-decisions clears it. */
+  readonly carryPending?: boolean;
 }
+
+const CARRY_COUNTS = { accepted: 0, carriedIdentical: 0, carriedByDecision: 0, retired: 0, removedWithUnit: 0 };
+const CARRY_ITEM = {
+  unitLocator: 'ecfr:45/164/C/164.308(a)(1)(i)',
+  baseRuleId: '11111111-1111-1111-1111-111111111111',
+  changeKind: 'UNIT_CHANGED',
+  changedLocators: ['ecfr:45/164/C/164.308(a)(1)(i)'],
+  baseHash: `sha256:${'a'.repeat(64)}`,
+  predicate: { fact: 'risk_analysis_done', op: 'EQ', value: true },
+  oldBody: { text: 'old wording' },
+  newBody: { text: 'new wording' },
+};
 
 export interface Fakes {
   /** The Authorization header of every API call, in order. */
@@ -131,6 +145,7 @@ export async function installFakes(page: Page, meStatuses: number[] = [200], opt
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   let meCalls = 0;
+  let carryPending = options.carryPending === true;
 
   const identity = await installIdentityFakes(page);
 
@@ -169,6 +184,33 @@ export async function installFakes(page: Page, meStatuses: number[] = [200], opt
         });
       }
       return problem(status);
+    }
+
+    const carry = /^\/v1\/admin\/catalog-drafts\/([^/]+)\/carry-(forward|decisions)$/.exec(url.pathname);
+    if (carry !== null) {
+      if (carry[2] === 'forward') {
+        return route.fulfill({
+          headers: cors,
+          json: {
+            counts: carryPending ? CARRY_COUNTS : { ...CARRY_COUNTS, carriedByDecision: options.carryPending ? 1 : 0 },
+            pending: carryPending ? [CARRY_ITEM] : [],
+            decided: [],
+          },
+        });
+      }
+      commands.push({ path: url.pathname, body: request.postDataJSON() as unknown });
+      carryPending = false;
+      return route.fulfill({
+        status: 201,
+        headers: cors,
+        json: {
+          decisionId: 'c-1',
+          unitLocator: CARRY_ITEM.unitLocator,
+          decision: 'KEEP',
+          reason: 'EDITORIAL_ONLY',
+          decidedAt: new Date().toISOString(),
+        },
+      });
     }
 
     const match = /^\/v1\/admin\/catalog-drafts(?:\/([^/]+)(?:\/ai-proposals(?:\/([^/]+)(?:\/(accept|reject))?)?)?)?$/.exec(

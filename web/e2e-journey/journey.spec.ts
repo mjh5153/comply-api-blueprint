@@ -26,6 +26,7 @@ test('RGWUX04 RGWUX05 RGWUX06 RGWUX07 two operators take a draft from AI proposa
   const { draftId, proposalId } = await seedDraft();
   const reviewer = await openAs(browser, REVIEWER, `/drafts/${draftId}`);
   await expect(reviewer.getByRole('heading', { name: 'Draft of nist-sp-800-53-r5' })).toBeVisible();
+  await expect(reviewer.getByRole('heading', { name: 'Carry-forward' })).toBeVisible();
   const next = (page: typeof reviewer) => page.locator('.next-step');
   // An undecided proposal blocks validation: the page says what comes first and does not offer validate.
   await expect(next(reviewer)).toHaveText('Next: decide 1 proposal');

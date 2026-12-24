@@ -48,6 +48,8 @@
     </li>
   </ul>
 
+  <app-carry-forward-panel [draftId]="detail.draft.draftId" (pendingChange)="carryPending.set($event)" />
+
   <h2>Latest validation</h2>
   @if (detail.latestValidation; as validation) {
     <p>
@@ -71,6 +73,11 @@
     @if (actions(); as actions) {
       @for (note of actions.notes; track note) {
         <p>{{ note }}</p>
+      }
+      @if (carryPending() > 0) {
+        <p class="hint">
+          {{ carryPending() }} carry-forward decision(s) missing; validation will fail until they are made.
+        </p>
       }
       @if (anyAction()) {
         <div class="actions">

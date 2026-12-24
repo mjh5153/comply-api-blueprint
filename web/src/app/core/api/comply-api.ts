@@ -1,4 +1,4 @@
-// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03, RGW-UX-04, RGW-UX-07
+// implements: RGW-WEB-02, RGW-UX-01, RGW-UX-03, RGW-UX-04, RGW-UX-07, RKG-10
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
@@ -7,8 +7,13 @@ import type {
   AcceptAiProposalData,
   AcceptRequest,
   ApproveDraftData,
+  CarryDecision,
+  CarryDecisionRequest,
+  CarryForward,
+  DecideCarryData,
   DraftDetail,
   GetAiProposalData,
+  GetCarryForwardData,
   GetDraftData,
   ListAiProposalsData,
   ListDraftsData,
@@ -28,6 +33,8 @@ import type { Me } from './me';
 export type ProposalStatus = ProposalSummaryPage['items'][number]['status'];
 export type RejectReason = RejectRequest['reason'];
 export type AcceptReason = AcceptRequest['reason'];
+export type CarryReason = CarryDecisionRequest['reason'];
+export type CarryChoice = CarryDecisionRequest['decision'];
 export type DraftState = ReviewResponse['state'];
 export type ValidationFinding = ReviewResponse['findings'][number];
 
@@ -55,6 +62,16 @@ export class ComplyApi {
   getDraft(draftId: string): Observable<DraftDetail> {
     const path: GetDraftData['url'] = '/v1/admin/catalog-drafts/{draftId}';
     return this.http.get<DraftDetail>(this.origin + expand(path, { draftId }));
+  }
+
+  getCarryForward(draftId: string): Observable<CarryForward> {
+    const path: GetCarryForwardData['url'] = '/v1/admin/catalog-drafts/{draftId}/carry-forward';
+    return this.http.get<CarryForward>(this.origin + expand(path, { draftId }));
+  }
+
+  decideCarry(draftId: string, body: CarryDecisionRequest): Observable<CarryDecision> {
+    const path: DecideCarryData['url'] = '/v1/admin/catalog-drafts/{draftId}/carry-decisions';
+    return this.http.post<CarryDecision>(this.origin + expand(path, { draftId }), body);
   }
 
   listProposals(draftId: string, query: ProposalQuery = {}): Observable<ProposalSummaryPage> {

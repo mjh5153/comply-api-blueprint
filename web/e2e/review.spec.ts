@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { installFakes, signIn, watchCspViolations } from './fakes';
 
@@ -129,4 +130,38 @@ test('RGWUX03 an operator without the reviewer role sees no commands', async ({ 
   await expect(page.getByText('Accepting and rejecting proposals need the catalog reviewer role.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Accept proposal' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reject proposal' })).toHaveCount(0);
+});
+
+test('RKG10 a reviewer keeps a changed rule by keyboard with a reason', async ({ page }) => {
+  const fakes = await installFakes(page, [200], { catalog: true, carryPending: true });
+  await signIn(page, HIPAA);
+  await expect(page.getByRole('heading', { name: 'Carry-forward' })).toBeVisible();
+  await expect(page.getByText('old wording')).toBeVisible();
+  await expect(page.getByText('new wording')).toBeVisible();
+  await expect(page.getByText('1 carry-forward decision(s) missing; validation will fail until they are made.')).toBeVisible();
+
+  const reason = page.getByLabel('Reason for ecfr:45/164/C/164.308(a)(1)(i)');
+  await reason.focus();
+  await expect(reason).toBeFocused();
+  await reason.selectOption({ label: 'Only the wording changed' });
+  const keep = page.getByRole('button', { name: 'Keep rule' });
+  await expect(keep).toBeEnabled();
+  await page.keyboard.press('Tab');
+  await expect(keep).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByText('No rules need a decision.')).toBeVisible();
+  expect(fakes.commands.filter((c) => c.path.endsWith('/carry-decisions')).map((c) => c.body)).toEqual([
+    {
+      unitLocator: 'ecfr:45/164/C/164.308(a)(1)(i)',
+      baseRuleId: '11111111-1111-1111-1111-111111111111',
+      baseHash: `sha256:${'a'.repeat(64)}`,
+      decision: 'KEEP',
+      reason: 'EDITORIAL_ONLY',
+    },
+  ]);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 });

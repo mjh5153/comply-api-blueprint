@@ -1,4 +1,4 @@
-// implements: RGW-UX-01, RGW-UX-04, RGW-UX-05, RGW-UX-06, RGW-UX-07
+// implements: RGW-UX-01, RGW-UX-04, RGW-UX-05, RGW-UX-06, RGW-UX-07, RKG-10
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -25,6 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CONFIRM_CONSEQUENCE_ID, ConfirmDialog, type ConfirmData } from '../../shared/ui/confirm-dialog';
 import { DecisionHistory } from '../../shared/ui/decision-history';
 import { DRAFT_REJECT_REASONS, draftStateLabel, rejectReasonLabel, validationFindingLabel } from '../../shared/ui/labels';
+import { CarryForwardPanel } from './carry-forward-panel';
 import { draftActions, nextStep } from './draft-actions';
 import { type DraftCommand, PublicationStore } from './publication-store';
 
@@ -34,7 +35,7 @@ import { type DraftCommand, PublicationStore } from './publication-store';
  */
 @Component({
   selector: 'app-draft-page',
-  imports: [DatePipe, DecisionHistory, MatButtonModule, MatRadioModule, RouterLink],
+  imports: [CarryForwardPanel, DatePipe, DecisionHistory, MatButtonModule, MatRadioModule, RouterLink],
   templateUrl: './draft-page.html',
   styleUrl: './drafts.scss',
   providers: [PublicationStore],
@@ -49,6 +50,7 @@ export class DraftPage {
   /** From the route (:draftId). */
   readonly draftId = input.required<string>();
 
+  protected readonly carryPending = signal(0);
   protected readonly reason = signal<RejectReason | null>(null);
   private readonly resultRegion = viewChild<ElementRef<HTMLElement>>('result');
 

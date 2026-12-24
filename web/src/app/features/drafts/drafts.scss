@@ -52,3 +52,9 @@ mat-radio-group {
   min-height: 24px;
   padding-block: 0.25rem;
 }
+
+.side-by-side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
