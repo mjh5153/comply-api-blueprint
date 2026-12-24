@@ -10,6 +10,8 @@ import io.github.mjh5153.comply.inference.domain.Confidence;
 import io.github.mjh5153.comply.inference.domain.ConfidenceLevel;
 import io.github.mjh5153.comply.inference.domain.RuleProposal;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
+import io.github.mjh5153.comply.review.domain.PlannedRule;
+import io.github.mjh5153.comply.review.domain.RuleOrigin;
 import io.github.mjh5153.comply.rules.domain.Predicate;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
@@ -18,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
@@ -51,6 +54,8 @@ class JdbcPublicationRulesIT {
         AtomicReference<Integer> undecidedCount = new AtomicReference<>();
         AtomicReference<Integer> acceptedUndecidedCount = new AtomicReference<>();
         AtomicReference<List<AcceptedRule>> read = new AtomicReference<>();
+        UUID draftRun = DB.admin().sql("select run_id from comply.catalog_draft where draft_id = :d")
+                .param("d", accepted.draftId()).query(UUID.class).single();
 
         new TransactionTemplate(new DataSourceTransactionManager(publisher)).executeWithoutResult(status -> {
             JdbcPublicationTx tx = new JdbcPublicationTx(publisher);
@@ -59,7 +64,10 @@ class JdbcPublicationRulesIT {
             List<AcceptedRule> rules = tx.acceptedRules(accepted.draftId());
             read.set(rules);
             PublisherRuleGuardsIT.insertVersions(JdbcClient.create(publisher), ids, accepted.draftId(), rules.size());
-            tx.insertRules(RulesetVersionId.of(ids.ruleset()), rules, new RecordedInstant(Instant.now()));
+            tx.insertRules(RulesetVersionId.of(ids.ruleset()), rules.stream()
+                    .map(r -> new PlannedRule(r.proposalId(), r.unitLocator(), draftRun, r.predicateJson(),
+                            r.predicateHash(), r.supportingLocators(), RuleOrigin.ACCEPTED, null))
+                    .toList(), new RecordedInstant(Instant.now()));
         });
 
         assertThat(undecidedCount.get()).isEqualTo(1);

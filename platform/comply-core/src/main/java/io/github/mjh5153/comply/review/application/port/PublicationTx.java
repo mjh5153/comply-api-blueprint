@@ -6,10 +6,12 @@ import io.github.mjh5153.comply.review.application.CurrentPointer;
 import io.github.mjh5153.comply.review.application.LockedDraft;
 import io.github.mjh5153.comply.review.application.RunRecord;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.PlannedRule;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
 import io.github.mjh5153.comply.review.domain.RulesetVersion;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
@@ -21,7 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** The publication steps, in order (spec §4). Reads lock what they read. */
-@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05"})
+@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05", "RKG-01"})
 public interface PublicationTx {
     Optional<LockedDraft> lockDraft(UUID draftId);
 
@@ -62,6 +64,9 @@ public interface PublicationTx {
     /** The draft's ACCEPTED proposals, ordered by unit locator. */
     List<AcceptedRule> acceptedRules(UUID draftId);
 
-    /** Copies the accepted proposals into catalog_rule under the ruleset (decision 5). */
-    void insertRules(RulesetVersionId ruleset, List<AcceptedRule> rules, RecordedInstant at);
+    /** Spec §4 inputs for the draft's run against the current catalog, read in this transaction. */
+    CarryForwardInputs carryForwardInputs(UUID draftId, MemberRun newRun, List<MemberRun> current);
+
+    /** Inserts the planned rules, with their lineage, into catalog_rule under the ruleset (RKG-0). */
+    void insertRules(RulesetVersionId ruleset, List<PlannedRule> rules, RecordedInstant at);
 }

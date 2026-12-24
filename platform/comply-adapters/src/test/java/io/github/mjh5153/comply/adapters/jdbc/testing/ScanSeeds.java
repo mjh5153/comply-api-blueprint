@@ -117,6 +117,8 @@ public final class ScanSeeds {
      * Gives a published catalog version the normalized units its rules cite, so an evidence bundle can be built from
      * it: one new SUCCEEDED normalization run holding one CONTROL unit per locator, and one catalog_version_member
      * row. Additive: {@link #publishedRuleset} is unchanged, and a test that never builds a bundle need not call this.
+     * The run uses {@link ReviewSeeds#REQUEST_KEY}, so a later seeded publication replaces it rather than adding a
+     * second member with the same locators (RKG-0 refuses duplicate locators across member runs).
      */
     public static UUID withUnits(PostgresTestDatabase db, Published published, List<String> unitLocators) {
         UUID run = UUID.randomUUID();
@@ -126,7 +128,7 @@ public final class ScanSeeds {
                     processed_at)
                 values (:run, 'nist-sp-800-53-r5', :request, :hash, 'oscal-catalog-json', 1, 'canonical/1', :registry,
                     'SUCCEEDED', null, :count, now())""")
-                .param("run", run).param("request", "u" + run.toString().replace("-", "").substring(0, 12))
+                .param("run", run).param("request", ReviewSeeds.REQUEST_KEY)
                 .param("hash", randomHash()).param("registry", randomHash()).param("count", unitLocators.size())
                 .update();
         int ordinal = 1;

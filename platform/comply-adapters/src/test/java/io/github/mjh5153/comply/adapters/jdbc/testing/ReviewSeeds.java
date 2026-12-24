@@ -14,6 +14,13 @@ public final class ReviewSeeds {
     public record Seeded(UUID draftId, UUID runId) {
     }
 
+    /**
+     * Every seeded NIST run shares one request key, so a newer published seed replaces the older one in the cumulative
+     * catalog (decision 1) instead of adding a second {@code nist:ac-1}: carry-forward refuses a catalog whose member
+     * runs share a locator (RKG-0, DUPLICATE_CITATION), and the test database is shared by every IT in the JVM.
+     */
+    public static final String REQUEST_KEY = "review-seeds";
+
     private static final String CATALOG_BODY = "{\"name\": \"catalog\", \"uuid\": \"u\"}";
     private static final String CONTROL_BODY = "{\"id\": \"ac-1\", \"title\": \"Policy and Procedures\", \"withdrawn\": false}";
     private static final String INVALID_CONTROL_BODY = "{\"unexpected\": true}";
@@ -86,7 +93,7 @@ public final class ReviewSeeds {
                     parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count, processed_at)
                 values (:run, 'nist-sp-800-53-r5', :request, :hash, 'oscal-catalog-json', 1, 'canonical/1', :registry,
                     :status, :reason, :count, now())""")
-                .param("run", run).param("request", "r" + run.toString().replace("-", "").substring(0, 12))
+                .param("run", run).param("request", REQUEST_KEY)
                 .param("hash", randomHash()).param("registry", randomHash()).param("status", status)
                 .param("reason", succeeded ? null : "PARSE_ERROR").param("count", succeeded ? 2 : 0).update();
         if (succeeded) {

@@ -5,13 +5,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.audit.domain.AuditOutcome;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
+import io.github.mjh5153.comply.review.domain.BaseRule;
+import io.github.mjh5153.comply.review.domain.CarryCounts;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.CatalogUnit;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.PlannedRule;
 import io.github.mjh5153.comply.review.domain.ProposalCheck;
 import io.github.mjh5153.comply.review.domain.ProposalStatus;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
+import io.github.mjh5153.comply.review.domain.RuleOrigin;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.Scope;
 import java.util.List;
@@ -20,7 +26,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "AC-05"})
+@Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "AC-05",
+        "RKG-03"})
 class PublicationServiceTest {
     final ReviewFakes.Store store = new ReviewFakes.Store();
     final ReviewService review = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
@@ -164,7 +171,8 @@ class PublicationServiceTest {
     @Tag("AC-05")
     @Tag("NORM-16")
     void AC05_NORM16_publishRefusesUndecidedProposals() {
-        UUID draft = approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b'));
+        MemberRun run = ReviewFakes.run("hipaa-45-cfr", "part-164", 'b');
+        UUID draft = approved(run);
         UUID proposal = UUID.randomUUID();
         store.proposals(draft, new ProposalCheck(proposal, ProposalStatus.AI_PROPOSED, true, true, true));
         ReviewServiceTest.assertCode(() -> publication.publish(draft, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
@@ -177,7 +185,10 @@ class PublicationServiceTest {
         store.accepted.put(draft, List.of(rule));
         ReviewResult result = publication.publish(draft, publisher);
         assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
-        assertThat(store.rules.get(result.rulesetVersionId())).containsExactly(rule);
+        assertThat(store.rules.get(result.rulesetVersionId())).containsExactly(new PlannedRule(proposal, rule.unitLocator(),
+                run.runId(), rule.predicateJson(), rule.predicateHash(), rule.supportingLocators(), RuleOrigin.ACCEPTED,
+                null));
+        assertThat(result.carryForward()).isEqualTo(new CarryCounts(1, 0, 0, 0, 0));
         assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isEqualTo(1));
     }
 
@@ -196,5 +207,25 @@ class PublicationServiceTest {
         ReviewResult result = publication.publish(draft, publisher);
         assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
         assertThat(store.rulesets).singleElement().satisfies(r -> assertThat(r.ruleCount()).isZero());
+    }
+
+    @Test
+    @Tag("RKG-03")
+    void RKG03_aPlanFindingRefusesPublicationAndWritesNothing() {
+        MemberRun run = ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a');
+        UUID draft = approved(run);
+        UUID otherRun = UUID.randomUUID();
+        // a/1 changed under a published rule and no carry decision exists: CARRY_DECISION_MISSING
+        store.carry = new CarryForwardInputs(run.runId(),
+                List.of(new CatalogUnit("a/1", otherRun, ContentHash.of(new byte[] {1}))),
+                List.of(new CatalogUnit("a/1", run.runId(), ContentHash.of(new byte[] {2}))),
+                List.of(new BaseRule(UUID.randomUUID(), otherRun, UUID.randomUUID(), "a/1", "{}",
+                        ContentHash.of(new byte[] {3}), List.of("a/1"))), List.of(), List.of());
+        ReviewServiceTest.assertCode(() -> publication.publish(draft, publisher), ReviewErrorCode.PUBLICATION_CONFLICT);
+        assertThat(store.catalogs).isEmpty();
+        assertThat(store.rulesets).isEmpty();
+        assertThat(store.rules).isEmpty();
+        assertThat(store.pointerVersion).isZero();
+        assertThat(store.state(draft)).isEqualTo(DraftState.HUMAN_APPROVED);
     }
 }

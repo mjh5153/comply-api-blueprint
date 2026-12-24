@@ -6,7 +6,7 @@ import io.github.mjh5153.comply.audit.domain.AuditOutcome;
 import io.github.mjh5153.comply.review.application.port.PublicationRepository;
 import io.github.mjh5153.comply.review.application.port.PublicationTx;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
-import io.github.mjh5153.comply.review.domain.AcceptedRule;
+import io.github.mjh5153.comply.review.domain.CarryForwardPlan;
 import io.github.mjh5153.comply.review.domain.CatalogMembership;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
@@ -32,10 +32,11 @@ import java.util.UUID;
 
 /**
  * Spec §4: one transaction that re-verifies the draft, creates immutable catalog and ruleset versions, writes the
- * audit event, appends statuses and advances the current pointer, or changes nothing.
+ * audit event, appends statuses and advances the current pointer, or changes nothing. Carry-forward (RKG-0): the
+ * ruleset is {@code CarryForwardPlan}'s rules; any plan finding refuses the publication.
  */
 @Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "INV-03", "AC-06", "SCAN-23", "AGT-05",
-        "FR-07", "TF-12", "AGT-22", "AC-05"})
+        "FR-07", "TF-12", "AGT-22", "AC-05", "RKG-01", "RKG-03"})
 public final class PublicationService {
     static final String AUDIT_ACTION = "catalog.publish";
     static final String AUDIT_TARGET = "catalog_version";
@@ -75,7 +76,10 @@ public final class PublicationService {
         if (tx.undecidedProposals(draftId) > 0) {
             throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
         }
-        List<AcceptedRule> rules = tx.acceptedRules(draftId);
+        CarryForwardPlan plan = CarryForwardPlan.of(tx.carryForwardInputs(draftId, run.run(), current));
+        if (!plan.findings().isEmpty()) {
+            throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
+        }
 
         Instant now = clock.instant();
         RecordedInstant at = new RecordedInstant(now);
@@ -83,12 +87,12 @@ public final class PublicationService {
         CatalogVersion catalog = new CatalogVersion(CatalogVersionId.on(day, tx.nextCatalogSequence(day)), draftId,
                 pointer.catalogVersionId(), CatalogMembership.next(current, run.run()), actor.subjectRef(), at,
                 Scope.sharedCatalog());
-        RulesetVersion ruleset = RulesetVersion.forRules(catalog, rules.size());
+        RulesetVersion ruleset = RulesetVersion.forRules(catalog, plan.rules().size());
 
         tx.insertCatalogVersion(catalog);
         tx.insertMembers(catalog);
         tx.insertRulesetVersion(ruleset);
-        tx.insertRules(ruleset.id(), rules, at);
+        tx.insertRules(ruleset.id(), plan.rules(), at);
         tx.audit(new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), AUDIT_ACTION, AUDIT_TARGET,
                 catalog.id().value(), ruleset.id().value(), AuditOutcome.SUCCEEDED, now, null));
         if (pointer.catalogVersionId() != null) {
@@ -104,6 +108,6 @@ public final class PublicationService {
         tx.insertDecision(new ReviewDecision(UUID.randomUUID(), draftId, ReviewAction.PUBLISH, ReviewOutcome.SUCCEEDED,
                 actor.subjectRef(), ReviewRole.CATALOG_PUBLISHER, at, null, List.of(), null));
         return new ReviewResult(draftId, DraftState.PUBLISHED, draft.version() + 1, ReviewOutcome.SUCCEEDED, List.of(),
-                catalog.id(), ruleset.id());
+                catalog.id(), ruleset.id(), plan.counts());
     }
 }

@@ -7,11 +7,14 @@ import io.github.mjh5153.comply.review.application.port.PublicationTx;
 import io.github.mjh5153.comply.review.application.port.ReviewDecisionRepository;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.CatalogUnit;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.PlannedRule;
 import io.github.mjh5153.comply.review.domain.ProposalCheck;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
@@ -23,6 +26,7 @@ import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import io.github.mjh5153.comply.shared.domain.SourceId;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,6 +41,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** In-memory ports for the service tests. Rollback is not modelled here; Task 4 proves atomicity on PostgreSQL. */
 final class ReviewFakes {
@@ -80,7 +85,9 @@ final class ReviewFakes {
         boolean loseNextCompareAndSet;
         boolean loseNextPointerCas;
         final Map<UUID, List<AcceptedRule>> accepted = new HashMap<>();
-        final Map<RulesetVersionId, List<AcceptedRule>> rules = new HashMap<>();
+        final Map<RulesetVersionId, List<PlannedRule>> rules = new HashMap<>();
+        /** Set by a test to drive carry-forward; by default the accepted rules over a catalog holding their locators. */
+        CarryForwardInputs carry;
 
         /** Replaces the draft's proposal checks. */
         void proposals(UUID draftId, ProposalCheck... checks) {
@@ -101,7 +108,21 @@ final class ReviewFakes {
         }
 
         @Override
-        public void insertRules(RulesetVersionId ruleset, List<AcceptedRule> list, RecordedInstant at) {
+        public CarryForwardInputs carryForwardInputs(UUID draftId, MemberRun newRun, List<MemberRun> current) {
+            if (carry != null) {
+                return carry;
+            }
+            List<AcceptedRule> accepted = acceptedRules(draftId);
+            List<CatalogUnit> units = accepted.stream()
+                    .flatMap(a -> Stream.concat(Stream.of(a.unitLocator()), a.supportingLocators().stream()))
+                    .distinct()
+                    .map(l -> new CatalogUnit(l, newRun.runId(), ContentHash.of(l.getBytes(StandardCharsets.UTF_8))))
+                    .toList();
+            return new CarryForwardInputs(newRun.runId(), List.of(), units, List.of(), accepted, List.of());
+        }
+
+        @Override
+        public void insertRules(RulesetVersionId ruleset, List<PlannedRule> list, RecordedInstant at) {
             rules.put(ruleset, List.copyOf(list));
         }
 

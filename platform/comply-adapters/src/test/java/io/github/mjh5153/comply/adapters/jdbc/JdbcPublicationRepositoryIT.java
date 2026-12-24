@@ -101,10 +101,17 @@ class JdbcPublicationRepositoryIT {
         JdbcClient admin = DB.admin();
         assertThat(admin.sql("select previous_id from comply.catalog_version where catalog_version_id = :id")
                 .param("id", b.catalogVersionId().value()).query(String.class).single()).isEqualTo(a.catalogVersionId().value());
-        assertThat(admin.sql("select count(*) from comply.catalog_version_member where catalog_version_id = :id")
-                .param("id", b.catalogVersionId().value()).query(Long.class).single())
-                .isEqualTo(admin.sql("select count(*) from comply.catalog_version_member where catalog_version_id = :id")
-                        .param("id", a.catalogVersionId().value()).query(Long.class).single() + 1);
+        // Both seeds share one request (ReviewSeeds.REQUEST_KEY): the second run replaces the first as a member.
+        List<UUID> membersA = admin.sql("select run_id from comply.catalog_version_member where catalog_version_id = :id")
+                .param("id", a.catalogVersionId().value()).query(UUID.class).list();
+        List<UUID> membersB = admin.sql("select run_id from comply.catalog_version_member where catalog_version_id = :id")
+                .param("id", b.catalogVersionId().value()).query(UUID.class).list();
+        UUID firstRun = admin.sql("select run_id from comply.catalog_draft where draft_id = :d").param("d", first)
+                .query(UUID.class).single();
+        UUID secondRun = admin.sql("select run_id from comply.catalog_draft where draft_id = :d").param("d", second)
+                .query(UUID.class).single();
+        assertThat(membersA).contains(firstRun);
+        assertThat(membersB).hasSameSizeAs(membersA).contains(secondRun).doesNotContain(firstRun);
         assertThat(admin.sql("select rule_count from comply.ruleset_version where ruleset_version_id = :id")
                 .param("id", b.rulesetVersionId().value()).query(Integer.class).single()).isZero();
         assertThat(admin.sql("select status from comply.catalog_version_status where catalog_version_id = :id order by status")
