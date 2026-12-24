@@ -278,17 +278,17 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
 
 | ID | Phase | Requirement | Verification |
 |---|---|---|---|
-| RKG-0.01 | RKG-0 | A published ruleset contains every base rule of the current catalog unless it is replaced by an accepted rule, removed with its unit, or retired by decision. | T |
-| RKG-0.02 | RKG-0 | A rule whose unit and supporting units are identical to the base is carried as `CARRIED_IDENTICAL` with lineage to the base row. | T |
-| RKG-0.03 | RKG-0 | A rule whose unit or supporting unit changed and has no accepted replacement blocks validation and publication until an effective `KEEP` or `RETIRE` decision with a matching `base_hash` exists. | T |
-| RKG-0.04 | RKG-0 | A rule whose unit is absent from the new run is omitted and counted as `removedWithUnit`. | T |
-| RKG-0.05 | RKG-0 | A ruleset holds at most one rule per unit locator; two accepted proposals for one locator yield `RULE_UNIT_AMBIGUOUS`. | T |
-| RKG-0.06 | RKG-0 | `rule_carry_decision` is append-only, shared-scope, and inaccessible to tenant roles. | T |
-| RKG-0.07 | RKG-0 | V15 backfills existing rules as `ACCEPTED` with their run and leaves the `catalog_rule` append-only trigger enabled. | T |
-| RKG-0.08 | RKG-0 | The carry-forward GET and decision POST behave as §5, including 409 on a stale `baseHash` and an audit event per decision. | T |
-| RKG-0.09 | RKG-0 | The publish response and audit event carry the carry-forward counts. | T |
-| RKG-0.10 | RKG-0 | The draft page lets a reviewer keep or retire each pending rule with a reason. | P |
-| RKG-0.11 | RKG-0 | The eval harness runs the seed cases in direct and answer-sheet modes, writes manifest, results and summary, and fails on any failing case or corrupted output. | T |
+| RKG-01 | RKG-0 | A published ruleset contains every base rule of the current catalog unless it is replaced by an accepted rule, removed with its unit, or retired by decision. | T |
+| RKG-02 | RKG-0 | A rule whose unit and supporting units are identical to the base is carried as `CARRIED_IDENTICAL` with lineage to the base row. | T |
+| RKG-03 | RKG-0 | A rule whose unit or supporting unit changed and has no accepted replacement blocks validation and publication until an effective `KEEP` or `RETIRE` decision with a matching `base_hash` exists. | T |
+| RKG-04 | RKG-0 | A rule whose unit is absent from the new run is omitted and counted as `removedWithUnit`. | T |
+| RKG-05 | RKG-0 | A ruleset holds at most one rule per unit locator; two accepted proposals for one locator yield `RULE_UNIT_AMBIGUOUS`. | T |
+| RKG-06 | RKG-0 | `rule_carry_decision` is append-only, shared-scope, and inaccessible to tenant roles. | T |
+| RKG-07 | RKG-0 | V15 backfills existing rules as `ACCEPTED` with their run and leaves the `catalog_rule` append-only trigger enabled. | T |
+| RKG-08 | RKG-0 | The carry-forward GET and decision POST behave as §5, including 409 on a stale `baseHash` and an audit event per decision. | T |
+| RKG-09 | RKG-0 | The publish response and audit event carry the carry-forward counts. | T |
+| RKG-10 | RKG-0 | The draft page lets a reviewer keep or retire each pending rule with a reason. | P |
+| RKG-11 | RKG-0 | The eval harness runs the seed cases in direct and answer-sheet modes, writes manifest, results and summary, and fails on any failing case or corrupted output. | T |
 
 ## 8. Testing and rollout
 
@@ -300,7 +300,7 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
   carried rows; API roles, 409, 422, audit.
 - Web: panel specs; one `web-journey` step.
 - Harness: 13 seed cases; corrupted-output meta-test.
-- Traceability: RKG-0.x rows tagged with `@Implements`; `comply-traceability-check` green.
+- Traceability: RKG-01…RKG-11 rows tagged with `@Implements`; `comply-traceability-check` green.
 
 ### Rollout (each GCP step needs its own owner approval)
 
