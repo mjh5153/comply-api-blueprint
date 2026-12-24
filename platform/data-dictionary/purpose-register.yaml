@@ -115,6 +115,18 @@ indexes:
   - name: catalog_rule_by_ruleset
     table: catalog_rule
     accessPath: the rules of one ruleset version (JdbcPublicationTx.rulesOf)
+  - name: catalog_rule_by_proposal
+    table: catalog_rule
+    accessPath: the rules published from one proposal, including carried copies (carry-forward lineage lookups, RKG-0)
+  - name: catalog_rule_one_per_unit
+    table: catalog_rule
+    accessPath: at most one rule per unit locator in a ruleset, and the rule of a unit in a ruleset (carry-forward, RKG-05)
+  - name: catalog_rule_by_run
+    table: catalog_rule
+    accessPath: the rules of one normalization run within a ruleset (carry-forward staleness checks, RKG-07)
+  - name: rule_carry_decision_by_draft
+    table: rule_carry_decision
+    accessPath: one draft's carry decisions by unit locator, newest first (carry-forward effective decision, RKG-06)
   - name: review_decision_by_proposal
     table: review_decision
     accessPath: the decision recorded for one rule proposal (JdbcProposalDecisionRepository.decisionOf)
@@ -699,7 +711,7 @@ classes:
     scope: SHARED_CATALOG
     sensitivity: internal
     timeSemantics: created_at is system-recorded at publication
-    lineage: inserted by the publisher with its ruleset version, only from an ACCEPTED proposal of the ruleset's own draft; never updated or deleted
+    lineage: inserted by the publisher with its ruleset version, from an ACCEPTED proposal of the ruleset's own draft or as a carried copy of an earlier rule; never updated (V15 backfilled run_id and origin once) or deleted
     dispositionPolicyId: POL-REG-EVIDENCE
     columns:
       rule_id: {purpose: published rule identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
@@ -710,6 +722,32 @@ classes:
       predicate_hash: {purpose: integrity and repeatability check of the predicate, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       supporting_locators: {purpose: units that support the rule, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       created_at: {purpose: system-recorded publication time, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      run_id: {purpose: the normalization run whose text the rule is valid for, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      origin: {purpose: how the rule got into the ruleset (accepted here or carried forward), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      carried_from: {purpose: the earlier rule a carried copy was taken from, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: rule_carry_decision
+    table: comply.rule_carry_decision
+    consumers: [carry-forward review accountability (RKG-06), publication carry guard (RKG-05)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: decided_at is the system-recorded decision time
+    lineage: inserted by the review service for a draft; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      decision_id: {purpose: decision identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      draft_id: {purpose: which draft the decision belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_locator: {purpose: which unit the decision is about, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      base_rule_id: {purpose: the earlier rule the decision is about, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      base_hash: {purpose: hash of the earlier rule predicate the decision was made against, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      decision: {purpose: KEEP or RETIRE, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reason: {purpose: why the reviewer decided, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      subject_ref: {purpose: who decided (opaque reference), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      role: {purpose: role the decision was made under, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      decided_at: {purpose: ordering of decisions, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
 
   - name: operating_context_version
     table: comply.operating_context_version

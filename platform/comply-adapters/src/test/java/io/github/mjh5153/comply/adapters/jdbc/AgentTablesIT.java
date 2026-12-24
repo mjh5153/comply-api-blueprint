@@ -56,7 +56,7 @@ class AgentTablesIT {
     void DATA17_proposalDecisionsAreReviewDecisionsNotACopy() {
         List<String> tables = admin().sql("SELECT table_name FROM information_schema.tables WHERE table_schema = 'comply' "
                 + "AND (table_name LIKE '%decision%' OR table_name LIKE '%review%')").query(String.class).list();
-        assertThat(tables).containsExactly("review_decision");
+        assertThat(tables).containsExactlyInAnyOrder("review_decision", "rule_carry_decision");
         assertThat(admin().sql("SELECT column_name FROM information_schema.columns WHERE table_schema = 'comply' "
                 + "AND table_name = 'rule_proposal'").query(String.class).list())
                 .doesNotContain("decided_by", "decided_at", "reason", "subject_ref");
