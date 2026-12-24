@@ -8,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 /** Maps workflow error codes to problem responses: fixed titles, never a cause or request content (OBS-03). */
-@Implements({"FR-13", "SCAN-07", "OBS-03"})
+@Implements({"FR-13", "SCAN-07", "OBS-03", "RKG-08"})
 public final class AdminProblems {
     private AdminProblems() {
     }
@@ -34,7 +34,10 @@ public final class AdminProblems {
             case ILLEGAL_TRANSITION:
             case CONCURRENT_UPDATE:
             case PUBLICATION_CONFLICT:
+            case CARRY_BASE_CHANGED:
                 return 409;
+            case CARRY_NOT_PENDING:
+                return 422;
             case UNAVAILABLE:
                 return 503;
             default:
@@ -64,6 +67,10 @@ public final class AdminProblems {
                 return "Another publication committed first; retry";
             case UNAVAILABLE:
                 return "Review storage is unavailable";
+            case CARRY_NOT_PENDING:
+                return "That unit has no rule waiting for a carry-forward decision";
+            case CARRY_BASE_CHANGED:
+                return "The rule or its text changed since it was read; read again";
             default:
                 throw new IllegalArgumentException("unmapped code");
         }

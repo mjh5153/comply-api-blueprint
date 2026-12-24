@@ -353,7 +353,7 @@ public final class ScenarioWorld {
         return reviewRepo.carryForwardInputs(draftId(draft), run, reviewRepo.currentMembers());
     }
 
-    UUID draftId(String draft) {
+    public UUID draftId(String draft) {
         UUID id = drafts.get(draft);
         if (id == null) {
             throw new IllegalArgumentException("unknown draft " + draft);

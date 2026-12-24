@@ -1,4 +1,4 @@
-# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05, RGW-API-01, RGW-API-02, RGW-API-03, RGW-API-04, RGW-API-07
+# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05, RGW-API-01, RGW-API-02, RGW-API-03, RGW-API-04, RGW-API-07, RKG-08, RKG-09
 openapi: 3.1.0
 info:
   title: Comply admin catalog review
@@ -61,6 +61,33 @@ paths:
       operationId: publishDraft
       parameters: [{$ref: '#/components/parameters/draftId'}]
       responses: *actionResponses
+  /v1/admin/catalog-drafts/{draftId}/carry-forward:
+    get:
+      operationId: getCarryForward
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses:
+        "200": {description: Carry-forward plan for the draft, content: {application/json: {schema: {$ref: '#/components/schemas/CarryForward'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}/carry-decisions:
+    post:
+      operationId: decideCarry
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CarryDecisionRequest'}}}
+      responses:
+        "201": {description: Decision recorded, content: {application/json: {schema: {$ref: '#/components/schemas/CarryDecision'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "422": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
   /v1/admin/catalog-drafts/{draftId}/ai-proposals:
     post:
       operationId: startAiProposalRun
@@ -182,6 +209,7 @@ components:
         catalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         rulesetVersionId: {type: string, pattern: '^ruleset_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         acknowledgment: {const: PUBLISHED_COMMITTED}
+        carryForward: {$ref: '#/components/schemas/CarryCounts'}
     Problem:
       type: object
       required: [type, title, status]
@@ -192,7 +220,7 @@ components:
         code:
           enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
                  ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE, PROPOSAL_NOT_FOUND,
-                 FEATURE_DISABLED]
+                 FEATURE_DISABLED, CARRY_NOT_PENDING, CARRY_BASE_CHANGED]
     StartRunResponse:
       type: object
       additionalProperties: false
@@ -358,4 +386,59 @@ components:
         modelId: {type: [string, "null"]}
         promptVersion: {type: [string, "null"]}
         stagedAt: {type: string, format: date-time}
+    CarryCounts:
+      type: object
+      additionalProperties: false
+      required: [accepted, carriedIdentical, carriedByDecision, retired, removedWithUnit]
+      properties:
+        accepted: {type: integer, minimum: 0}
+        carriedIdentical: {type: integer, minimum: 0}
+        carriedByDecision: {type: integer, minimum: 0}
+        retired: {type: integer, minimum: 0}
+        removedWithUnit: {type: integer, minimum: 0}
+    CarryReason: {enum: [EDITORIAL_ONLY, RULE_STILL_ACCURATE, RULE_NO_LONGER_SUPPORTED, AWAITING_NEW_PROPOSAL, OTHER]}
+    CarryChoice: {enum: [KEEP, RETIRE]}
+    CarryItem:
+      type: object
+      additionalProperties: false
+      required: [unitLocator, baseRuleId, changeKind, changedLocators, baseHash, predicate]
+      properties:
+        unitLocator: {type: string, maxLength: 512}
+        baseRuleId: {type: string, format: uuid}
+        changeKind: {enum: [UNIT_CHANGED, SUPPORT_CHANGED]}
+        changedLocators: {type: array, items: {type: string, maxLength: 512}}
+        baseHash: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+        predicate: {type: object}
+        oldBody: {type: [object, 'null']}
+        newBody: {type: [object, 'null']}
+        decision: {$ref: '#/components/schemas/CarryDecision'}
+    CarryForward:
+      type: object
+      additionalProperties: false
+      required: [counts, pending, decided]
+      properties:
+        baseCatalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
+        counts: {$ref: '#/components/schemas/CarryCounts'}
+        pending: {type: array, items: {$ref: '#/components/schemas/CarryItem'}}
+        decided: {type: array, items: {$ref: '#/components/schemas/CarryItem'}}
+    CarryDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [unitLocator, baseRuleId, baseHash, decision, reason]
+      properties:
+        unitLocator: {type: string, minLength: 1, maxLength: 512}
+        baseRuleId: {type: string, format: uuid}
+        baseHash: {type: string, pattern: '^sha256:[0-9a-f]{64}$'}
+        decision: {$ref: '#/components/schemas/CarryChoice'}
+        reason: {$ref: '#/components/schemas/CarryReason'}
+    CarryDecision:
+      type: object
+      additionalProperties: false
+      required: [decisionId, unitLocator, decision, reason, decidedAt]
+      properties:
+        decisionId: {type: string, format: uuid}
+        unitLocator: {type: string, maxLength: 512}
+        decision: {$ref: '#/components/schemas/CarryChoice'}
+        reason: {$ref: '#/components/schemas/CarryReason'}
+        decidedAt: {type: string, format: date-time}
 security: [{bearer: []}]
