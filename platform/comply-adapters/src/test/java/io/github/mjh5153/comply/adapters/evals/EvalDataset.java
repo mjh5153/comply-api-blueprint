@@ -7,9 +7,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Loads a split: <split>/inputs.jsonl joined with <split>/expectations.jsonl, checked against the manifest. */
 @Implements({"RKG-11"})
@@ -33,16 +35,26 @@ public final class EvalDataset {
         for (String line : Files.readAllLines(expectations)) {
             if (!line.isBlank()) {
                 JsonNode n = EvalRun.JSON.readTree(line);
-                exp.put(n.get("caseId").asText(), n.get("expectations"));
+                if (exp.put(n.get("caseId").asText(), n.get("expectations")) != null) {
+                    throw new IllegalStateException("duplicate caseId in expectations: " + n.get("caseId").asText());
+                }
             }
         }
         List<EvalCase> cases = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (String line : Files.readAllLines(inputs)) {
             if (line.isBlank()) {
                 continue;
             }
             JsonNode n = EvalRun.JSON.readTree(line);
             String id = n.get("caseId").asText();
+            if (!seen.add(id)) {
+                throw new IllegalStateException("duplicate caseId in inputs: " + id);
+            }
+            if (!split.equals(n.path("split").asText())) {
+                throw new IllegalStateException("case " + id + " is in split " + n.path("split").asText()
+                        + ", not " + split);
+            }
             JsonNode e = exp.remove(id);
             if (e == null) {
                 throw new IllegalStateException("no expectations for " + id);

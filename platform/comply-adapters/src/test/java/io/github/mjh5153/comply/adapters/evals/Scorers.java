@@ -45,8 +45,13 @@ public final class Scorers {
                 if (outputs == null || outputs.isMissingNode() || outputs.isNull()) {
                     return Feedback.fail(name, "no output");
                 }
+                JsonNode expectedResults = c.expectations().path("results");
+                if (!expectedResults.isArray() || expectedResults.isEmpty()) {
+                    return Feedback.fail(name, "no expectations");
+                }
                 Map<Integer, JsonNode> actual = byStep(outputs.get("results"));
-                for (JsonNode expected : c.expectations().path("results")) {
+                int scored = 0;
+                for (JsonNode expected : expectedResults) {
                     int step = expected.get("step").asInt();
                     JsonNode got = actual.get(step);
                     if (got == null) {
@@ -55,11 +60,12 @@ public final class Scorers {
                     if (requiredExpectation != null && !expected.has(requiredExpectation)) {
                         continue;
                     }
+                    scored++;
                     if (!perStep.test(expected, got)) {
                         return Feedback.fail(name, "step " + step + " differs");
                     }
                 }
-                return Feedback.pass(name);
+                return scored == 0 ? Feedback.skipped(name, requiredExpectation + " not expected") : Feedback.pass(name);
             }
         };
     }
@@ -97,6 +103,18 @@ public final class Scorers {
                 }
                 JsonNode at = outputs.get("history").path("atPublish");
                 JsonNode end = outputs.get("history").path("atEnd");
+                if (!at.isObject() || !end.isObject()) {
+                    return Feedback.fail(name(), "history.atPublish or history.atEnd is missing");
+                }
+                for (JsonNode r : outputs.path("results")) {
+                    String op = r.path("op").asText();
+                    JsonNode id = r.path("rulesetVersionId");
+                    if (List.of("publish", "release", "legacyRelease").contains(op)
+                            && "SUCCEEDED".equals(r.path("outcome").asText()) && id.isTextual()
+                            && !at.has(id.asText())) {
+                        return Feedback.fail(name(), "ruleset " + id.asText() + " has no atPublish hash");
+                    }
+                }
                 for (Iterator<String> it = at.fieldNames(); it.hasNext(); ) {
                     String id = it.next();
                     if (!at.get(id).equals(end.get(id))) {

@@ -115,7 +115,8 @@
                 }
               }
             }
-          }
+          },
+          "minItems": 1
         },
         "forbiddenRules": {
           "type": "array",

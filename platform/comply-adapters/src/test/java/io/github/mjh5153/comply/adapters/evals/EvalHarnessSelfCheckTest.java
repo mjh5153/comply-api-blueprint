@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @Implements({"RKG-11"})
 class EvalHarnessSelfCheckTest {
@@ -58,19 +58,36 @@ class EvalHarnessSelfCheckTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "/results/0/rules/0/origin=CARRIED_IDENTICAL",
-            "/results/0/outcome=FAILED",
-            "/results/0/findings=[\"CARRY_DECISION_MISSING\"]",
-            "/results/0/rules/0/predicate=high",
-            "/history/atEnd/r1=sha256:y",
-            "/results/0/ruleCount=2",
-            "/results/0/counts/accepted=0"})
+    @CsvSource(delimiter = '|', value = {
+            "/results/0/rules/0/origin=CARRIED_IDENTICAL|rules_after_match",
+            "/results/0/outcome=FAILED|publish_outcome_match",
+            "/results/0/findings=[\"CARRY_DECISION_MISSING\"]|findings_match",
+            "/results/0/rules/0/predicate=high|rules_after_match",
+            "/results/0/rules/0/predicate=high|no_forbidden_rules",
+            "/history/atEnd/r1=sha256:y|history_immutable",
+            "remove:/history/atPublish/r1|history_immutable",
+            "/history={}|history_immutable",
+            "/results/0/ruleCount=2|rule_count_consistent",
+            "/results/0/counts/accepted=0|rules_after_match.counts"})
     @Tag("RKG-11")
-    void RKG11_everyCorruptionFailsTheRun(String corruption, @TempDir Path dir) throws Exception {
+    void RKG11_everyCorruptionFailsTheRun(String corruption, String scorer, @TempDir Path dir) throws Exception {
         JsonNode bad = corrupt(good(), corruption);
         EvalRun.Report r = EvalRun.answerSheet(List.of(sample()), Map.of("self-001", bad), Scorers.all(), dir);
         assertThat(r.failedCases()).as(corruption).isEqualTo(1);
+        assertThat(r.perScorer().get(scorer)).as(corruption + " -> " + scorer).containsExactly(0, 1);
+    }
+
+    @Test
+    @Tag("RKG-11")
+    void RKG11_emptyOrMissingExpectationsFailInsteadOfPassingVacuously(@TempDir Path dir) throws Exception {
+        for (String exp : List.of("{\"results\":[]}", "{}")) {
+            EvalCase c = new EvalCase("self-003", 1, "dev", sample().source(), sample().tags(), sample().inputs(),
+                    JSON.readTree(exp));
+            EvalRun.Report r = EvalRun.answerSheet(List.of(c), Map.of("self-003", good()), Scorers.all(), dir);
+            assertThat(r.failedCases()).as(exp).isEqualTo(1);
+            assertThat(r.perScorer().get("publish_outcome_match")).as(exp).containsExactly(0, 1);
+            assertThat(Files.readString(dir.resolve("results.jsonl"))).contains("no expectations");
+        }
     }
 
     @Test
@@ -138,6 +155,7 @@ class EvalHarnessSelfCheckTest {
         EvalRun.answerSheet(List.of(c), Map.of("self-001", good()), Scorers.all(), dir);
         JsonNode row = JSON.readTree(Files.readAllLines(dir.resolve("results.jsonl")).get(0));
         assertThat(errors(schemas, "result", row)).isEmpty();
+        assertThat(errors(schemas, "expectations", JSON.readTree("{\"caseId\":\"self-001\",\"revision\":1,\"expectations\":{\"results\":[]}}"))).isNotEmpty();
         assertThat(errors(schemas, "outputs", corrupt(good(), "/results/0/outcome=1"))).isNotEmpty();
     }
 
@@ -152,6 +170,11 @@ class EvalHarnessSelfCheckTest {
     /** "pointer=value": value is parsed as JSON when it parses, else used as a string. */
     static JsonNode corrupt(JsonNode node, String spec) throws Exception {
         JsonNode copy = node.deepCopy();
+        if (spec.startsWith("remove:")) {
+            JsonPointer rp = JsonPointer.compile(spec.substring("remove:".length()));
+            ((ObjectNode) copy.at(rp.head())).remove(rp.last().getMatchingProperty());
+            return copy;
+        }
         String pointer = spec.substring(0, spec.indexOf('='));
         String raw = spec.substring(spec.indexOf('=') + 1);
         JsonNode value;
