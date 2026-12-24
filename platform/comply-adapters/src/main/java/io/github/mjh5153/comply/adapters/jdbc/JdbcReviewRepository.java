@@ -17,6 +17,7 @@ import io.github.mjh5153.comply.review.application.port.ReviewDecisionRepository
 import io.github.mjh5153.comply.review.application.port.ReviewMetricsSource;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.ProposalCheck;
 import io.github.mjh5153.comply.review.domain.ProposalStatus;
@@ -93,6 +94,11 @@ public final class JdbcReviewRepository implements DraftRepository, ReviewDecisi
                         r.unitCount(), units, proposals(draftId, locators));
             });
         }));
+    }
+
+    @Override
+    public CarryForwardInputs carryForwardInputs(UUID draftId, MemberRun newRun, List<MemberRun> current) {
+        return guarded(() -> readOnly.execute(status -> CarryForwardData.inputs(jdbc, draftId, newRun, current)));
     }
 
     private record DraftRow(DraftState state, long version, RecordedInstant createdAt, MemberRun run,

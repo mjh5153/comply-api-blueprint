@@ -4,11 +4,13 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.review.application.port.DraftRepository;
 import io.github.mjh5153.comply.review.application.port.ReviewDecisionRepository;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
+import io.github.mjh5153.comply.review.domain.CarryForwardPlan;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.DraftTransition;
 import io.github.mjh5153.comply.review.domain.DraftValidator;
 import io.github.mjh5153.comply.review.domain.FindingCode;
+import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.RejectReason;
 import io.github.mjh5153.comply.review.domain.ReviewAction;
 import io.github.mjh5153.comply.review.domain.ReviewDecision;
@@ -17,12 +19,13 @@ import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
 import java.time.Clock;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 /** Validate, approve and reject: human-only, one review record per action (FR-07, AGT-05, DATA-18). */
-@Implements({"FR-07", "AGT-05", "DATA-18", "NORM-16"})
+@Implements({"FR-07", "AGT-05", "DATA-18", "NORM-16", "RKG-03", "RKG-05"})
 public final class ReviewService {
     private final DraftRepository drafts;
     private final ReviewDecisionRepository decisions;
@@ -41,7 +44,11 @@ public final class ReviewService {
             actor.require(ReviewAction.VALIDATE);
             DraftSnapshot draft = load(draftId);
             DraftTransition.require(draft.state(), DraftState.VALIDATED);
-            List<FindingCode> findings = DraftValidator.check(draft, drafts.currentMembers());
+            List<MemberRun> current = drafts.currentMembers();
+            EnumSet<FindingCode> all = EnumSet.noneOf(FindingCode.class);
+            all.addAll(DraftValidator.check(draft, current));
+            all.addAll(CarryForwardPlan.of(drafts.carryForwardInputs(draftId, draft.run(), current)).findings());
+            List<FindingCode> findings = List.copyOf(all);
             if (!findings.isEmpty()) {
                 decisions.record(decision(draftId, ReviewAction.VALIDATE, ReviewOutcome.FAILED, actor, null, findings));
                 return new ReviewResult(draftId, draft.state(), draft.version(), ReviewOutcome.FAILED, findings, null, null);

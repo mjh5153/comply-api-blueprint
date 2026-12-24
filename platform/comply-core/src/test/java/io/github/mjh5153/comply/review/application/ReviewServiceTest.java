@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.review.domain.BaseRule;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.CatalogUnit;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.RejectReason;
@@ -14,12 +17,15 @@ import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.review.domain.UnitCheck;
+import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.shared.domain.ContentHash;
+import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"FR-07", "AGT-05", "DATA-18"})
+@Implements({"FR-07", "AGT-05", "DATA-18", "RKG-03"})
 class ReviewServiceTest {
     final ReviewFakes.Store store = new ReviewFakes.Store();
     final ReviewService service = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
@@ -51,6 +57,22 @@ class ReviewServiceTest {
 
         assertCode(() -> service.approve(UUID.randomUUID(), reviewer), ReviewErrorCode.DRAFT_NOT_FOUND);
         assertCode(() -> service.approve(draft, ReviewFakes.publisher("p")), ReviewErrorCode.MISSING_ROLE);
+    }
+
+    @Test
+    @Tag("RKG-03")
+    void RKG03_validationFailsWithCarryDecisionMissingWhenAChangedRuleHasNoDecision() {
+        MemberRun run = ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a');
+        UUID draft = store.addClean(run);
+        store.carry = new CarryForwardInputs(run.runId(), List.of(new CatalogUnit("a/1", UUID.randomUUID(),
+                ContentHash.of(new byte[] {1}))), List.of(new CatalogUnit("a/1", run.runId(),
+                ContentHash.of(new byte[] {2}))), List.of(new BaseRule(UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "a/1", "{}", ContentHash.of(new byte[] {3}), List.of("a/1"))), List.of(), List.of());
+
+        ReviewResult r = service.validate(draft, reviewer);
+
+        assertThat(r.outcome()).isEqualTo(ReviewOutcome.FAILED);
+        assertThat(r.findings()).containsExactly(FindingCode.CARRY_DECISION_MISSING);
     }
 
     @Test

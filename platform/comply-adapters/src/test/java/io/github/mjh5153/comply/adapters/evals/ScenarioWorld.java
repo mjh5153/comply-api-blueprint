@@ -18,6 +18,8 @@ import io.github.mjh5153.comply.review.application.ReviewResult;
 import io.github.mjh5153.comply.review.application.ReviewService;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
 import io.github.mjh5153.comply.review.domain.AcceptReason;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.RejectReason;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
@@ -63,6 +65,7 @@ public final class ScenarioWorld {
     private final Map<String, UUID> agentRuns = new HashMap<>();
     private final Map<String, UUID> inferences = new HashMap<>();
     private final Map<String, UUID> proposals = new HashMap<>(); // key draft + "|" + scenario locator
+    private final JdbcReviewRepository reviewRepo;
     private final ReviewService review;
     private final ProposalReviewService proposalReview;
     private final PublicationService publication;
@@ -70,7 +73,7 @@ public final class ScenarioWorld {
     public ScenarioWorld(PostgresTestDatabase db) {
         this.db = db;
         DataSource api = db.loginAs("api_rw").dataSource();
-        JdbcReviewRepository reviewRepo = new JdbcReviewRepository(api, new NetworkntCanonicalValidator());
+        this.reviewRepo = new JdbcReviewRepository(api, new NetworkntCanonicalValidator());
         this.review = new ReviewService(reviewRepo, reviewRepo, DIRECT, Clock.systemUTC());
         this.proposalReview = new ProposalReviewService(new JdbcProposalDecisionRepository(api), Clock.systemUTC());
         this.publication = new PublicationService(
@@ -97,7 +100,7 @@ public final class ScenarioWorld {
     }
 
     /** The stored locator of a scenario locator: {@code nist:ac-1} becomes {@code nist:<prefix>-ac-1}. */
-    String loc(String scenarioLocator) {
+    public String loc(String scenarioLocator) {
         int colon = scenarioLocator.indexOf(':');
         return scenarioLocator.substring(0, colon + 1) + prefix + "-" + scenarioLocator.substring(colon + 1);
     }
@@ -266,6 +269,12 @@ public final class ScenarioWorld {
                     .param("id", UUID.randomUUID()).param("r", ruleset).param("hash", randomHash())
                     .param("base", base).update();
         });
+    }
+
+    /** The carry-forward inputs the draft's run would validate against; locators are the stored (prefixed) ones. */
+    public CarryForwardInputs carryInputs(String draft) {
+        MemberRun run = reviewRepo.snapshot(draftId(draft)).orElseThrow().run();
+        return reviewRepo.carryForwardInputs(draftId(draft), run, reviewRepo.currentMembers());
     }
 
     UUID draftId(String draft) {

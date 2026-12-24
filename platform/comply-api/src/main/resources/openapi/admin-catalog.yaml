@@ -177,7 +177,8 @@ components:
         findings:
           type: array
           items: {enum: [RUN_NOT_SUCCEEDED, UNIT_SCHEMA_INVALID, LOCATOR_MISSING, DUPLICATE_CITATION, CURRENT_CONFLICT,
-                         STALE_DRAFT, PROPOSAL_UNDECIDED, PREDICATE_INVALID, FACT_UNDEFINED]}
+                         STALE_DRAFT, PROPOSAL_UNDECIDED, PREDICATE_INVALID, FACT_UNDEFINED,
+                         CARRY_DECISION_MISSING, RULE_UNIT_AMBIGUOUS]}
         catalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         rulesetVersionId: {type: string, pattern: '^ruleset_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         acknowledgment: {const: PUBLISHED_COMMITTED}

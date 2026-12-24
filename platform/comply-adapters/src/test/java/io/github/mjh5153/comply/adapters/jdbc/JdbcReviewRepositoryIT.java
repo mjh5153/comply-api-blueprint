@@ -13,6 +13,11 @@ import io.github.mjh5153.comply.adapters.normalize.schema.NetworkntCanonicalVali
 import io.github.mjh5153.comply.inference.domain.Confidence;
 import io.github.mjh5153.comply.inference.domain.ConfidenceLevel;
 import io.github.mjh5153.comply.inference.domain.RuleProposal;
+import io.github.mjh5153.comply.adapters.evals.ScenarioWorld;
+import io.github.mjh5153.comply.review.domain.BaseRule;
+import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
+import io.github.mjh5153.comply.review.domain.CarryForwardPlan;
+import io.github.mjh5153.comply.review.domain.CarryUnit;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
@@ -36,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-@Implements({"DATA-18", "DATA-11", "FR-07", "NORM-16", "DATA-34"})
+@Implements({"DATA-18", "DATA-11", "FR-07", "NORM-16", "DATA-34", "RKG-03"})
 class JdbcReviewRepositoryIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final ReviewSeeds SEEDS = new ReviewSeeds(DB);
@@ -171,5 +176,22 @@ class JdbcReviewRepositoryIT {
         }
         assertThatThrownBy(() -> DB.admin().sql("truncate comply.review_decision").update())
                 .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("append-only");
+    }
+
+    @Test
+    @Tag("RKG-03")
+    void RKG03_carryForwardInputsSeeTheBaseRuleAndBothBodyHashes() {
+        ScenarioWorld w = new ScenarioWorld(DB);
+        w.run("a1", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"));
+        w.propose("a1", "nist:ac-1", ScenarioWorld.baseline("LOW"), "nist:ac-1");
+        w.accept("a1", "nist:ac-1");
+        w.release("a1");
+        w.run("a2", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy, revised"));
+
+        CarryForwardInputs in = w.carryInputs("a2");
+
+        String stored = w.loc("nist:ac-1");
+        assertThat(in.baseRules()).extracting(BaseRule::unitLocator).contains(stored);
+        assertThat(CarryForwardPlan.of(in).pending()).extracting(CarryUnit::unitLocator).contains(stored);
     }
 }
