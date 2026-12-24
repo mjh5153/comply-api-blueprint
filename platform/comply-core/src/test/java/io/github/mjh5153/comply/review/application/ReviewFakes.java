@@ -138,6 +138,18 @@ final class ReviewFakes {
             return add(DraftState.DRAFT_PARSED, run, true, new UnitCheck("nist:ac-1", null, true));
         }
 
+        /** A clean DRAFT_PARSED draft on a fresh run. */
+        UUID addParsedDraft() {
+            return addClean(ReviewFakes.run("nist-sp-800-53-r5", "r-" + UUID.randomUUID(), 'a'));
+        }
+
+        /** Replaces the draft's state, keeping its version. */
+        void setState(UUID draftId, DraftState state) {
+            DraftSnapshot d = drafts.get(draftId);
+            drafts.put(draftId, new DraftSnapshot(d.draftId(), state, d.version(), d.createdAt(), d.run(),
+                    d.runSucceeded(), d.recordedUnitCount(), d.units(), d.proposals()));
+        }
+
         DraftState state(UUID draftId) {
             return drafts.get(draftId).state();
         }
