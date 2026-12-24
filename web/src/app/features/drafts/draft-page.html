@@ -48,7 +48,7 @@
     </li>
   </ul>
 
-  <app-carry-forward-panel [draftId]="detail.draft.draftId" (pendingChange)="carryPending.set($event)" />
+  <app-carry-forward-panel [draftId]="detail.draft.draftId" [canDecide]="canDecideCarry()" (pendingChange)="carryPending.set($event)" />
 
   <h2>Latest validation</h2>
   @if (detail.latestValidation; as validation) {

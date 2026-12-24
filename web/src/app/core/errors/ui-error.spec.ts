@@ -6,6 +6,11 @@ function failure(status: number, body: unknown = null): HttpErrorResponse {
 }
 
 describe('toUiError', () => {
+  it('RKG10 maps the carry conflict codes to the changed message, 422 included', () => {
+    expect(toUiError(failure(409, { status: 409, code: 'CARRY_BASE_CHANGED' })).kind).toBe('changed');
+    expect(toUiError(failure(422, { status: 422, code: 'CARRY_NOT_PENDING' })).kind).toBe('changed');
+  });
+
   it('RGWWEB02 maps each conflict code to the changed message', () => {
     for (const code of ['ILLEGAL_TRANSITION', 'CONCURRENT_UPDATE', 'PUBLICATION_CONFLICT']) {
       expect(toUiError(failure(409, { status: 409, code }))).toEqual({

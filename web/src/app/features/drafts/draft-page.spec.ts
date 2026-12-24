@@ -67,7 +67,18 @@ describe('DraftPage', () => {
   let opened: MatDialogConfig<ConfirmData>[];
   let confirmAnswer: boolean;
 
-  async function render(first: DraftDetail): Promise<void> {
+  const ITEM = {
+    unitLocator: 'nist:ac-1',
+    baseRuleId: '11111111-1111-1111-1111-111111111111',
+    changeKind: 'UNIT_CHANGED',
+    changedLocators: ['nist:ac-1'],
+    baseHash: 'sha256:' + 'a'.repeat(64),
+    predicate: {},
+    oldBody: {},
+    newBody: {},
+  };
+
+  async function render(first: DraftDetail, carryPending = false): Promise<void> {
     asked = [];
     opened = [];
     TestBed.configureTestingModule({
@@ -99,7 +110,7 @@ describe('DraftPage', () => {
     // The carry-forward panel reads its plan once the draft is shown: an empty plan here.
     backend.expectOne(`${DRAFT}/carry-forward`).flush({
       counts: { accepted: 0, carriedIdentical: 0, carriedByDecision: 0, retired: 0, removedWithUnit: 0 },
-      pending: [],
+      pending: carryPending ? [ITEM] : [],
       decided: [],
     });
     await settle();
@@ -134,6 +145,25 @@ describe('DraftPage', () => {
     backend.verify();
     me.set(operator('reviewer-1', 'CATALOG_REVIEWER'));
     confirmAnswer = false;
+  });
+
+  it('RKG10 offers carry decisions to a reviewer on a draft the server still decides in, and says validation will fail', async () => {
+    await render(detail('DRAFT_AI_PROPOSED'), true);
+    expect(button('Keep rule')).toBeDefined();
+    expect(text()).toContain('1 carry-forward decision(s) missing');
+  });
+
+  it('RKG10 offers no carry decisions to an operator without the reviewer role', async () => {
+    me.set(operator('viewer-1', 'CATALOG_PUBLISHER'));
+    await render(detail('DRAFT_AI_PROPOSED'), true);
+    expect(text()).toContain('nist:ac-1');
+    expect(button('Keep rule')).toBeUndefined();
+  });
+
+  it('RKG10 offers no carry decisions once the draft is validated', async () => {
+    await render(detail('VALIDATED'), true);
+    expect(text()).toContain('nist:ac-1');
+    expect(button('Keep rule')).toBeUndefined();
   });
 
   it('RGWUX04 offers a reviewer validate and reject on a parsed draft, and shows the result with focus', async () => {

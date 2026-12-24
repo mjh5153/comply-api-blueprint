@@ -39,6 +39,8 @@ const BY_CODE: Partial<Record<NonNullable<Problem['code']>, UiErrorKind>> = {
   FEATURE_DISABLED: 'featureDisabled',
   NOT_OPERATOR: 'forbidden',
   MISSING_ROLE: 'forbidden',
+  CARRY_BASE_CHANGED: 'changed',
+  CARRY_NOT_PENDING: 'changed',
   DRAFT_NOT_FOUND: 'notFound',
   PROPOSAL_NOT_FOUND: 'notFound',
   INVALID_REQUEST: 'invalid',

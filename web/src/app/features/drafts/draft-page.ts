@@ -22,9 +22,18 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { RejectReason } from '../../core/api/comply-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { CONFIRM_CONSEQUENCE_ID, ConfirmDialog, type ConfirmData } from '../../shared/ui/confirm-dialog';
+import {
+  CONFIRM_CONSEQUENCE_ID,
+  ConfirmDialog,
+  type ConfirmData,
+} from '../../shared/ui/confirm-dialog';
 import { DecisionHistory } from '../../shared/ui/decision-history';
-import { DRAFT_REJECT_REASONS, draftStateLabel, rejectReasonLabel, validationFindingLabel } from '../../shared/ui/labels';
+import {
+  DRAFT_REJECT_REASONS,
+  draftStateLabel,
+  rejectReasonLabel,
+  validationFindingLabel,
+} from '../../shared/ui/labels';
 import { CarryForwardPanel } from './carry-forward-panel';
 import { draftActions, nextStep } from './draft-actions';
 import { type DraftCommand, PublicationStore } from './publication-store';
@@ -35,7 +44,14 @@ import { type DraftCommand, PublicationStore } from './publication-store';
  */
 @Component({
   selector: 'app-draft-page',
-  imports: [CarryForwardPanel, DatePipe, DecisionHistory, MatButtonModule, MatRadioModule, RouterLink],
+  imports: [
+    CarryForwardPanel,
+    DatePipe,
+    DecisionHistory,
+    MatButtonModule,
+    MatRadioModule,
+    RouterLink,
+  ],
   templateUrl: './draft-page.html',
   styleUrl: './drafts.scss',
   providers: [PublicationStore],
@@ -70,9 +86,19 @@ export class DraftPage {
     const detail = this.store.draft();
     return detail === null ? null : nextStep(detail.draft.state, this.undecided());
   });
+  /** Carry decisions follow the review commands: reviewer role, and a state the server still decides in. */
+  protected readonly canDecideCarry = computed(() => {
+    const state = this.store.draft()?.draft.state;
+    return (
+      this.auth.me()?.roles.includes('CATALOG_REVIEWER') === true &&
+      (state === 'DRAFT_PARSED' || state === 'DRAFT_AI_PROPOSED')
+    );
+  });
   protected readonly anyAction = computed(() => {
     const actions = this.actions();
-    return actions !== null && (actions.validate || actions.approve || actions.reject || actions.publish);
+    return (
+      actions !== null && (actions.validate || actions.approve || actions.reject || actions.publish)
+    );
   });
 
   protected readonly stateLabel = draftStateLabel;

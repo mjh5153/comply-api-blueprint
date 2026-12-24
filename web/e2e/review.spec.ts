@@ -141,7 +141,9 @@ test('RKG10 a reviewer keeps a changed rule by keyboard with a reason', async ({
   await expect(page.getByText('1 carry-forward decision(s) missing; validation will fail until they are made.')).toBeVisible();
 
   const reason = page.getByLabel('Reason for ecfr:45/164/C/164.308(a)(1)(i)');
-  await reason.focus();
+  for (let i = 0; i < 40 && !(await reason.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
   await expect(reason).toBeFocused();
   await reason.selectOption({ label: 'Only the wording changed' });
   const keep = page.getByRole('button', { name: 'Keep rule' });

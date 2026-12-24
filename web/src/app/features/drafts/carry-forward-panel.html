@@ -31,31 +31,33 @@
           </figure>
         </div>
         <app-predicate-tree [predicate]="item.predicate" />
-        <label>
-          Reason for {{ item.unitLocator }}
-          <select (change)="choose(item, $event)">
-            <option value="" disabled selected>Choose a reason</option>
-            @for (r of reasons; track r) {
-              <option [value]="r">{{ reasonLabel(r) }}</option>
-            }
-          </select>
-        </label>
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="store.busy() || !chosen()[item.unitLocator]"
-          (click)="decide(item, 'KEEP')"
-        >
-          Keep rule
-        </button>
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="store.busy() || !chosen()[item.unitLocator]"
-          (click)="decide(item, 'RETIRE')"
-        >
-          Retire rule
-        </button>
+        @if (canDecide()) {
+          <label>
+            Reason for {{ item.unitLocator }}
+            <select (change)="choose(item, $event)">
+              <option value="" disabled selected>Choose a reason</option>
+              @for (r of reasons; track r) {
+                <option [value]="r">{{ reasonLabel(r) }}</option>
+              }
+            </select>
+          </label>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="store.busy() || !chosen()[key(item)]"
+            (click)="decide(item, 'KEEP')"
+          >
+            Keep rule
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="store.busy() || !chosen()[key(item)]"
+            (click)="decide(item, 'RETIRE')"
+          >
+            Retire rule
+          </button>
+        }
       </article>
     }
   }

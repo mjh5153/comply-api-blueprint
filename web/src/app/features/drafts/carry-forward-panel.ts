@@ -1,5 +1,14 @@
 // implements: RKG-10
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import type { CarryChoice, CarryReason } from '../../core/api/comply-api';
 import type { CarryItem } from '../../core/api/generated';
@@ -20,24 +29,42 @@ export class CarryForwardPanel {
   protected readonly store = inject(CarryForwardStore);
   readonly draftId = input.required<string>();
   /** Pending decision count after every read, so the draft page can say why Validate will fail. */
+  /** The operator may decide: catalog reviewer role and a draft the server still accepts decisions on. */
+  readonly canDecide = input(false);
   readonly pendingChange = output<number>();
   protected readonly reasons = CARRY_REASONS;
   protected readonly reasonLabel = carryReasonLabel;
   protected readonly chosen = signal<Record<string, CarryReason>>({});
 
   constructor() {
-    effect(() => void this.store.open(this.draftId()));
-    effect(() => this.pendingChange.emit(this.store.view()?.pending.length ?? 0));
+    effect(() => {
+      const draftId = this.draftId();
+      untracked(() => {
+        this.chosen.set({});
+        void this.store.open(draftId);
+      });
+    });
+    effect(() => {
+      const view = this.store.view();
+      if (view !== null) {
+        this.pendingChange.emit(view.pending.length);
+      }
+    });
+  }
+
+  /** A reason belongs to the rule as the operator saw it: a changed base hash starts again. */
+  protected key(item: CarryItem): string {
+    return `${item.unitLocator}|${item.baseHash}`;
   }
 
   protected choose(item: CarryItem, event: Event): void {
     const reason = (event.target as HTMLSelectElement).value as CarryReason;
-    this.chosen.update((c) => ({ ...c, [item.unitLocator]: reason }));
+    this.chosen.update((c) => ({ ...c, [this.key(item)]: reason }));
   }
 
   protected decide(item: CarryItem, decision: CarryChoice): void {
-    const reason = this.chosen()[item.unitLocator];
-    if (reason !== undefined) {
+    const reason = this.chosen()[this.key(item)];
+    if (this.canDecide() && reason !== undefined) {
       void this.store.decide(item, decision, reason);
     }
   }
