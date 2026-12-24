@@ -1,0 +1,158 @@
+package io.github.mjh5153.comply.review.domain;
+
+import io.github.mjh5153.comply.Implements;
+import io.github.mjh5153.comply.shared.domain.ContentHash;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Spec §4: the next ruleset from the old and new catalog, the base rules, the draft's accepted proposals and the
+ * reviewer's carry decisions. Pure and deterministic; validation, the carry-forward read and publication all call it,
+ * so validation predicts publication exactly.
+ */
+@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05"})
+public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decisionUnits, CarryCounts counts,
+                               List<FindingCode> findings) {
+    private static final String MISSING = "-";
+
+    public CarryForwardPlan {
+        rules = List.copyOf(rules);
+        decisionUnits = List.copyOf(decisionUnits);
+        findings = List.copyOf(findings);
+    }
+
+    public List<CarryUnit> pending() {
+        return decisionUnits.stream().filter(CarryUnit::pending).toList();
+    }
+
+    public List<CarryUnit> decided() {
+        return decisionUnits.stream().filter(u -> !u.pending()).toList();
+    }
+
+    public static CarryForwardPlan of(CarryForwardInputs in) {
+        EnumSet<FindingCode> findings = EnumSet.noneOf(FindingCode.class);
+        Map<String, CatalogUnit> oldCatalog = index(in.oldCatalog(), findings);
+        Map<String, CatalogUnit> newCatalog = index(in.newCatalog(), findings);
+
+        Map<String, List<AcceptedRule>> acceptedByLocator = new TreeMap<>();
+        in.accepted().forEach(a -> acceptedByLocator.computeIfAbsent(a.unitLocator(), k -> new ArrayList<>()).add(a));
+        Map<String, List<BaseRule>> baseByLocator = new TreeMap<>();
+        in.baseRules().forEach(b -> baseByLocator.computeIfAbsent(b.unitLocator(), k -> new ArrayList<>()).add(b));
+        if (acceptedByLocator.values().stream().anyMatch(l -> l.size() > 1)
+                || baseByLocator.values().stream().anyMatch(l -> l.size() > 1)) {
+            findings.add(FindingCode.RULE_UNIT_AMBIGUOUS);
+        }
+        Map<String, CarryDecision> effective = new HashMap<>();
+        for (CarryDecision d : in.decisions()) {
+            effective.merge(d.unitLocator(), d, (a, b) -> b.newerThan(a) ? b : a);
+        }
+
+        List<PlannedRule> rules = new ArrayList<>();
+        List<CarryUnit> units = new ArrayList<>();
+        int accepted = 0;
+        int carriedIdentical = 0;
+        int carriedByDecision = 0;
+        int retired = 0;
+        int removed = 0;
+
+        for (Map.Entry<String, List<AcceptedRule>> e : acceptedByLocator.entrySet()) {
+            AcceptedRule a = e.getValue().get(0);
+            rules.add(new PlannedRule(a.proposalId(), a.unitLocator(), in.newRunId(), a.predicateJson(),
+                    a.predicateHash(), a.supportingLocators(), RuleOrigin.ACCEPTED, null));
+            accepted++;
+        }
+        for (Map.Entry<String, List<BaseRule>> e : baseByLocator.entrySet()) {
+            String locator = e.getKey();
+            BaseRule r = e.getValue().get(0);
+            if (acceptedByLocator.containsKey(locator)) {
+                continue; // replaced by the accepted rule
+            }
+            CatalogUnit target = newCatalog.get(locator);
+            if (target == null) {
+                removed++;
+                continue;
+            }
+            List<String> changed = new ArrayList<>();
+            if (!same(locator, oldCatalog, newCatalog)) {
+                changed.add(locator);
+            }
+            r.supportingLocators().stream().distinct().sorted()
+                    .filter(s -> !s.equals(locator) && !same(s, oldCatalog, newCatalog)).forEach(changed::add);
+            if (changed.isEmpty()) {
+                rules.add(carried(r, target, RuleOrigin.CARRIED_IDENTICAL));
+                carriedIdentical++;
+                continue;
+            }
+            ChangeKind kind = changed.contains(locator) ? ChangeKind.UNIT_CHANGED : ChangeKind.SUPPORT_CHANGED;
+            ContentHash hash = baseHash(r, oldCatalog, newCatalog);
+            CarryDecision d = effective.get(locator);
+            boolean valid = d != null && d.baseRuleId().equals(r.ruleId()) && d.baseHash().equals(hash);
+            units.add(new CarryUnit(locator, r, kind, changed, hash, target.runId(), valid ? d : null));
+            if (!valid) {
+                findings.add(FindingCode.CARRY_DECISION_MISSING);
+            } else if (d.choice() == CarryChoice.KEEP) {
+                rules.add(carried(r, target, RuleOrigin.CARRIED_BY_DECISION));
+                carriedByDecision++;
+            } else {
+                retired++;
+            }
+        }
+        for (PlannedRule p : rules) {
+            if (!newCatalog.keySet().containsAll(p.supportingLocators())) {
+                findings.add(FindingCode.LOCATOR_MISSING);
+            }
+        }
+        rules.sort(Comparator.comparing(PlannedRule::unitLocator));
+        return new CarryForwardPlan(rules, units,
+                new CarryCounts(accepted, carriedIdentical, carriedByDecision, retired, removed), List.copyOf(findings));
+    }
+
+    /**
+     * sha256 over the base rule's predicate hash and the old and new body hashes of its unit and each supporting
+     * locator (sorted). A decision made against another base no longer matches (spec §3).
+     */
+    public static ContentHash baseHash(BaseRule rule, Map<String, CatalogUnit> oldCatalog,
+                                       Map<String, CatalogUnit> newCatalog) {
+        StringBuilder s = new StringBuilder("carry/1\n").append(rule.predicateHash().value()).append('\n');
+        line(s, rule.unitLocator(), oldCatalog, newCatalog);
+        rule.supportingLocators().stream().distinct().sorted().forEach(l -> line(s, l, oldCatalog, newCatalog));
+        return ContentHash.of(s.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void line(StringBuilder s, String locator, Map<String, CatalogUnit> oldC, Map<String, CatalogUnit> newC) {
+        s.append(locator).append('\t').append(hashOf(oldC, locator)).append('\t').append(hashOf(newC, locator)).append('\n');
+    }
+
+    private static String hashOf(Map<String, CatalogUnit> catalog, String locator) {
+        CatalogUnit u = catalog.get(locator);
+        return u == null ? MISSING : u.bodyHash().value();
+    }
+
+    private static boolean same(String locator, Map<String, CatalogUnit> oldC, Map<String, CatalogUnit> newC) {
+        CatalogUnit a = oldC.get(locator);
+        CatalogUnit b = newC.get(locator);
+        return a != null && b != null && a.bodyHash().equals(b.bodyHash());
+    }
+
+    private static PlannedRule carried(BaseRule r, CatalogUnit target, RuleOrigin origin) {
+        return new PlannedRule(r.proposalId(), r.unitLocator(), target.runId(), r.predicateJson(), r.predicateHash(),
+                r.supportingLocators(), origin, r.ruleId());
+    }
+
+    private static Map<String, CatalogUnit> index(List<CatalogUnit> units, EnumSet<FindingCode> findings) {
+        Map<String, CatalogUnit> byLocator = new LinkedHashMap<>();
+        for (CatalogUnit u : units) {
+            if (byLocator.putIfAbsent(u.locator(), u) != null) {
+                findings.add(FindingCode.DUPLICATE_CITATION);
+            }
+        }
+        return byLocator;
+    }
+}
