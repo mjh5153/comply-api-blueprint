@@ -125,6 +125,25 @@ class EvalHarnessSelfCheckTest {
 
     @Test
     @Tag("RKG-11")
+    void RKG11_forbiddenRulesAreCheckedInTheFinalRulesetOnly(@TempDir Path dir) throws Exception {
+        // step 0 publishes a/high (allowed: an earlier publication), step 1 replaces it with a/low.
+        JsonNode replaced = JSON.readTree("""
+                {"results":[
+                  {"step":0,"op":"release","outcome":"SUCCEEDED","findings":[],"error":null,"rulesetVersionId":"r0",
+                   "rules":[{"unitLocator":"a","origin":"ACCEPTED","predicate":"high"}],"ruleCount":1},
+                  {"step":1,"op":"release","outcome":"SUCCEEDED","findings":[],"error":null,"rulesetVersionId":"r1",
+                   "rules":[{"unitLocator":"a","origin":"ACCEPTED","predicate":"low"}],"ruleCount":1},
+                  {"step":2,"op":"release","outcome":"FAILED","findings":["CARRY_DECISION_MISSING"],"error":null}],
+                 "history":{"atPublish":{"r0":"h0","r1":"h1"},"atEnd":{"r0":"h0","r1":"h1"}}}""");
+        Scorer forbidden = Scorers.all().stream().filter(s -> s.name().equals("no_forbidden_rules")).findFirst()
+                .orElseThrow();
+        assertThat(forbidden.score(sample(), replaced).passed()).isTrue();
+        JsonNode kept = corrupt(replaced, "/results/1/rules/0/predicate=high");
+        assertThat(forbidden.score(sample(), kept).passed()).isFalse();
+    }
+
+    @Test
+    @Tag("RKG-11")
     void RKG11_sameSetTreatsNullAndMissingAsEqualAndArraysAsOrderFree() throws Exception {
         JsonNode nul = JSON.nullNode();
         assertThat(Scorers.sameSet(null, null)).isTrue();

@@ -1,5 +1,8 @@
 package io.github.mjh5153.comply.adapters.evals;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcCarryDecisionRepository;
@@ -26,24 +29,36 @@ import io.github.mjh5153.comply.review.application.ReviewService;
 import io.github.mjh5153.comply.review.application.port.ReviewTelemetry;
 import io.github.mjh5153.comply.review.domain.AcceptReason;
 import io.github.mjh5153.comply.review.domain.CarryChoice;
+import io.github.mjh5153.comply.review.domain.CarryCounts;
 import io.github.mjh5153.comply.review.domain.CarryDecision;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CarryReason;
 import io.github.mjh5153.comply.review.domain.CarryUnit;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.RejectReason;
+import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.rules.domain.Predicate;
+import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import io.github.mjh5153.comply.shared.domain.Scope;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,7 +112,9 @@ public final class ScenarioWorld {
     private final Map<String, UUID> runs = new HashMap<>();
     private final Map<String, UUID> agentRuns = new HashMap<>();
     private final Map<String, UUID> inferences = new HashMap<>();
-    private final Map<String, UUID> proposals = new HashMap<>(); // key draft + "|" + scenario locator
+    private final Map<String, UUID> proposals = new HashMap<>(); // key draft + "|" + scenario locator [+ "|" + agent run]
+    /** Each ruleset this world published, with the hash of its rows taken when it was published. */
+    private final Map<String, String> historyAtPublish = new LinkedHashMap<>();
     private final JdbcReviewRepository reviewRepo;
     private final ReviewService review;
     private final ProposalReviewService proposalReview;
@@ -176,9 +193,20 @@ public final class ScenarioWorld {
 
     /** Stages an AI_PROPOSED proposal; the first one for a draft also records its agent run, inference and tool call. */
     public void propose(String draft, String locator, Predicate predicate, String... supporting) {
+        propose(draft, FIRST_AGENT_RUN, locator, predicate, supporting);
+    }
+
+    static final String FIRST_AGENT_RUN = "first";
+
+    /**
+     * As {@link #propose(String, String, Predicate, String...)}, in the named agent run of the draft: one agent run
+     * holds one proposal per unit, so a second proposal on a unit needs a second run (carry-011).
+     */
+    public void propose(String draft, String agentRunName, String locator, Predicate predicate, String... supporting) {
         UUID draftId = draftId(draft);
         JdbcClient admin = db.admin();
-        if (!agentRuns.containsKey(draft)) {
+        String runKey = runKey(draft, agentRunName);
+        if (!agentRuns.containsKey(runKey)) {
             UUID agentRun = UUID.randomUUID();
             UUID inference = UUID.randomUUID();
             admin.sql("update comply.catalog_draft set state = 'DRAFT_AI_PROPOSED', version = version + 1 "
@@ -203,8 +231,8 @@ public final class ScenarioWorld {
                     values (:invocation, :run, 'READ_NORMALIZED_RECORD', :arguments, 'ALLOWED', 1, now())""")
                     .param("invocation", UUID.randomUUID()).param("run", agentRun).param("arguments", randomHash())
                     .update();
-            agentRuns.put(draft, agentRun);
-            inferences.put(draft, inference);
+            agentRuns.put(runKey, agentRun);
+            inferences.put(runKey, inference);
         }
         String fact = ((Predicate.FactEquals) predicate).fact();
         String body = CODEC.encodeProposal(new RuleProposal(loc(locator), predicate, List.of(fact), List.of(),
@@ -216,18 +244,36 @@ public final class ScenarioWorld {
                     body, body_hash, findings, inference_ids, staged_at)
                 values (:proposal, :draft, :run, :locator, 'AI_PROPOSED', 0, cast(:body as jsonb), :bodyHash,
                     '[]'::jsonb, array[cast(:inference as uuid)], now())""")
-                .param("proposal", proposal).param("draft", draftId).param("run", agentRuns.get(draft))
+                .param("proposal", proposal).param("draft", draftId).param("run", agentRuns.get(runKey))
                 .param("locator", loc(locator)).param("body", body).param("bodyHash", randomHash())
-                .param("inference", inferences.get(draft).toString()).update();
-        proposals.put(draft + "|" + locator, proposal);
+                .param("inference", inferences.get(runKey).toString()).update();
+        proposals.put(proposalKey(draft, locator, agentRunName), proposal);
+    }
+
+    private static String runKey(String draft, String agentRunName) {
+        return FIRST_AGENT_RUN.equals(agentRunName) ? draft : draft + "#" + agentRunName;
+    }
+
+    private static String proposalKey(String draft, String locator, String agentRunName) {
+        return draft + "|" + locator + (FIRST_AGENT_RUN.equals(agentRunName) ? "" : "|" + agentRunName);
     }
 
     public void accept(String draft, String locator) {
-        proposalReview.accept(draftId(draft), proposalId(draft, locator), REVIEWER, AcceptReason.ENTAILED_AS_CITED);
+        accept(draft, FIRST_AGENT_RUN, locator);
+    }
+
+    public void accept(String draft, String agentRunName, String locator) {
+        proposalReview.accept(draftId(draft), proposalId(draft, locator, agentRunName), REVIEWER,
+                AcceptReason.ENTAILED_AS_CITED);
     }
 
     public void reject(String draft, String locator) {
-        proposalReview.reject(draftId(draft), proposalId(draft, locator), REVIEWER, RejectReason.NOT_ENTAILED);
+        reject(draft, FIRST_AGENT_RUN, locator);
+    }
+
+    public void reject(String draft, String agentRunName, String locator) {
+        proposalReview.reject(draftId(draft), proposalId(draft, locator, agentRunName), REVIEWER,
+                RejectReason.NOT_ENTAILED);
     }
 
     public ReviewResult validate(String draft) {
@@ -238,18 +284,146 @@ public final class ScenarioWorld {
         return review.approve(draftId(draft), APPROVER);
     }
 
+    /** Publishes as the publisher; a successful publication is recorded in this world's history. */
     public ReviewResult publish(String draft) {
-        return publication.publish(draftId(draft), PUBLISHER);
+        ReviewResult published = publication.publish(draftId(draft), PUBLISHER);
+        recordHistory(published);
+        return published;
     }
 
-    /** Validate, approve and publish; a failed validation is an AssertionError naming its findings. */
+    /**
+     * Validate, approve and publish. A failed validation stops the release and is returned as it is (carry-005), so a
+     * caller that needs a publication must check the outcome.
+     */
     public ReviewResult release(String draft) {
         ReviewResult validated = validate(draft);
         if (validated.outcome() != ReviewOutcome.SUCCEEDED) {
-            throw new AssertionError("validation of " + draft + " failed: " + validated.findings());
+            return validated;
         }
         approve(draft);
         return publish(draft);
+    }
+
+    /** {@link #release}, failing with an AssertionError unless the publication succeeded. */
+    public ReviewResult released(String draft) {
+        ReviewResult r = release(draft);
+        if (r.outcome() != ReviewOutcome.SUCCEEDED || r.rulesetVersionId() == null) {
+            throw new AssertionError("release of " + draft + " did not publish: " + r.outcome() + " " + r.findings());
+        }
+        return r;
+    }
+
+    /**
+     * Validates and approves, then publishes the way pre-V15 code did, as the database admin in one transaction: the
+     * next catalog version (current members minus this run's request, plus this run) and a ruleset of only this
+     * draft's accepted rules, origin ACCEPTED. Earlier requests' rules are dropped: the defect's state (carry-012).
+     * The result carries no carry-forward counts; a failed validation is returned as it is.
+     */
+    public ReviewResult legacyRelease(String draft) {
+        ReviewResult validated = validate(draft);
+        if (validated.outcome() != ReviewOutcome.SUCCEEDED) {
+            return validated;
+        }
+        approve(draft);
+        UUID draftId = draftId(draft);
+        UUID run = runId(draft);
+        DataSource admin = db.superuser().dataSource();
+        ReviewResult published = new TransactionTemplate(new DataSourceTransactionManager(admin)).execute(status -> {
+            JdbcClient jdbc = JdbcClient.create(admin);
+            Object[] pointer = jdbc.sql("select catalog_version_id, version from comply.current_published for update")
+                    .query((rs, n) -> new Object[] {rs.getString(1), rs.getLong(2)}).single();
+            String previous = (String) pointer[0];
+            long draftVersion = jdbc.sql("select version from comply.catalog_draft where draft_id = :d for update")
+                    .param("d", draftId).query(Long.class).single();
+            List<UUID> members = new ArrayList<>(previous == null ? List.of() : jdbc.sql("""
+                            select m.run_id from comply.catalog_version_member m
+                            join comply.normalization_run r on r.run_id = m.run_id
+                            where m.catalog_version_id = :c and (r.source_id, r.request_key) <>
+                                (select source_id, request_key from comply.normalization_run where run_id = :run)""")
+                    .param("c", previous).param("run", run).query(UUID.class).list());
+            members.add(run);
+            LocalDate day = LocalDate.now(ZoneOffset.UTC);
+            String sameDay = CatalogVersionId.on(day, 1).value();
+            int sequence = jdbc.sql("select count(*) from comply.catalog_version where starts_with(catalog_version_id, :p)")
+                    .param("p", sameDay.substring(0, sameDay.length() - 1)).query(Integer.class).single() + 1;
+            CatalogVersionId catalog = CatalogVersionId.on(day, sequence);
+            RulesetVersionId ruleset = RulesetVersionId.boundTo(catalog);
+            jdbc.sql("""
+                    insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by,
+                        published_at) values (:c, :d, :p, :by, now())""")
+                    .param("c", catalog.value()).param("d", draftId).param("p", previous)
+                    .param("by", PUBLISHER.subjectRef()).update();
+            for (UUID member : members) {
+                jdbc.sql("insert into comply.catalog_version_member (catalog_version_id, run_id) values (:c, :r)")
+                        .param("c", catalog.value()).param("r", member).update();
+            }
+            List<Object[]> accepted = jdbc.sql("""
+                            select proposal_id, unit_locator, (body -> 'predicate')::text as predicate,
+                                   array(select jsonb_array_elements_text(body -> 'supportingLocators')) as locators
+                            from comply.rule_proposal where draft_id = :d and status = 'ACCEPTED'
+                            order by unit_locator, proposal_id""")
+                    .param("d", draftId)
+                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                            rs.getArray(4).getArray()})
+                    .list();
+            jdbc.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
+                            + "values (:r, :c, :n)")
+                    .param("r", ruleset.value()).param("c", catalog.value()).param("n", accepted.size()).update();
+            for (Object[] a : accepted) {
+                String predicate = (String) a[2];
+                jdbc.sql("""
+                        insert into comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator,
+                            predicate, predicate_hash, supporting_locators, created_at, run_id, origin, carried_from)
+                        values (:id, :r, :proposal, :locator, cast(:predicate as jsonb), :hash, :locators, now(), :run,
+                            'ACCEPTED', null)""")
+                        .param("id", UUID.randomUUID()).param("r", ruleset.value()).param("proposal", a[0])
+                        .param("locator", a[1]).param("predicate", predicate)
+                        .param("hash", ContentHash.of(predicate.getBytes(StandardCharsets.UTF_8)).value())
+                        .param("locators", (String[]) a[3]).param("run", run).update();
+            }
+            if (previous != null) {
+                jdbc.sql("insert into comply.catalog_version_status (catalog_version_id, status, recorded_at) "
+                        + "values (:c, 'SUPERSEDED', now())").param("c", previous).update();
+            }
+            jdbc.sql("insert into comply.catalog_version_status (catalog_version_id, status, recorded_at) "
+                    + "values (:c, 'PUBLISHED', now())").param("c", catalog.value()).update();
+            if (jdbc.sql("""
+                    update comply.current_published set catalog_version_id = :c, ruleset_version_id = :r,
+                        version = version + 1 where version = :v""")
+                    .param("c", catalog.value()).param("r", ruleset.value()).param("v", pointer[1]).update() != 1) {
+                throw new IllegalStateException("current_published moved during the legacy release");
+            }
+            if (jdbc.sql("""
+                    update comply.catalog_draft set state = 'PUBLISHED', version = version + 1
+                    where draft_id = :d and version = :v and state = 'HUMAN_APPROVED'""")
+                    .param("d", draftId).param("v", draftVersion).update() != 1) {
+                throw new IllegalStateException("draft " + draft + " is not HUMAN_APPROVED at version " + draftVersion);
+            }
+            return new ReviewResult(draftId, DraftState.PUBLISHED, draftVersion + 1, ReviewOutcome.SUCCEEDED,
+                    List.of(), catalog, ruleset, null);
+        });
+        recordHistory(published);
+        return published;
+    }
+
+    private void recordHistory(ReviewResult published) {
+        if (published.outcome() == ReviewOutcome.SUCCEEDED && published.rulesetVersionId() != null) {
+            historyAtPublish.put(published.rulesetVersionId().value(), null);
+            historyAtPublish.replaceAll((id, hash) -> hash == null ? rulesetHash(id) : hash);
+        }
+    }
+
+    /** sha256 over every row of the ruleset (not only this world's), ordered by rule_id. */
+    String rulesetHash(String rulesetId) {
+        return db.admin().sql("""
+                        select 'sha256:' || encode(sha256(convert_to(coalesce(string_agg(
+                            rule_id::text || '|' || unit_locator || '|' || origin || '|' || predicate_hash || '|'
+                                || predicate::text || '|' || array_to_string(supporting_locators, ',') || '|'
+                                || coalesce(carried_from::text, '') || '|' || run_id::text || '|'
+                                || coalesce(proposal_id::text, ''),
+                            E'\\n' order by rule_id), ''), 'UTF8')), 'hex')
+                        from comply.catalog_rule where ruleset_version_id = :r""")
+                .param("r", rulesetId).query(String.class).single();
     }
 
     /** This world's rules in the ruleset as sorted {@code "locator=ORIGIN"}, in scenario locators. */
@@ -313,12 +487,203 @@ public final class ScenarioWorld {
 
     /** Decides the carry unit at the scenario locator, echoing the base rule and hash the view shows. */
     public CarryDecision decide(String draft, String locator, CarryChoice choice, CarryReason reason) {
-        CarryForwardView view = carryView(draft);
-        CarryUnit unit = Stream.concat(view.pending().stream(), view.decided().stream()).map(CarryItem::unit)
-                .filter(u -> u.unitLocator().equals(loc(locator))).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("no carry unit at " + locator + " in " + draft));
+        CarryUnit unit = carryUnit(draft, locator);
         return carry.decide(REVIEWER, draftId(draft), new CarryCommand(unit.unitLocator(), unit.baseRule().ruleId(),
                 unit.baseHash(), choice, reason));
+    }
+
+    /** As {@link #decide}, but echoing the given base hash instead of the one the view shows (a stale decision). */
+    public CarryDecision decideWithHash(String draft, String locator, CarryChoice choice, String baseHash) {
+        return decideWithHash(draft, locator, choice, baseHash, CarryReason.OTHER);
+    }
+
+    public CarryDecision decideWithHash(String draft, String locator, CarryChoice choice, String baseHash,
+                                        CarryReason reason) {
+        CarryUnit unit = carryUnit(draft, locator);
+        return carry.decide(REVIEWER, draftId(draft), new CarryCommand(unit.unitLocator(), unit.baseRule().ruleId(),
+                ContentHash.parse(baseHash), choice, reason));
+    }
+
+    private CarryUnit carryUnit(String draft, String locator) {
+        CarryForwardView view = carryView(draft);
+        return Stream.concat(view.pending().stream(), view.decided().stream()).map(CarryItem::unit)
+                .filter(u -> u.unitLocator().equals(loc(locator))).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("no carry unit at " + locator + " in " + draft));
+    }
+
+    /**
+     * Direct-mode predict function: runs the case's step script against this world and returns its Outputs JSON
+     * (schemas/outputs.schema.json). Steps validate, publish, release, legacyRelease and decide each report a result;
+     * a ReviewException is the result {@code outcome ERROR} with its code. Locators are reported in scenario form and
+     * predicates by their scenario name. Rules, ruleCount and counts cover this world's rules only: the test database
+     * is shared, and every other world's rules are carried identically into each new ruleset.
+     */
+    public JsonNode execute(EvalCase c) {
+        Map<String, Predicate> predicates = new LinkedHashMap<>();
+        for (Iterator<Map.Entry<String, JsonNode>> it = c.inputs().path("predicates").fields(); it.hasNext(); ) {
+            Map.Entry<String, JsonNode> e = it.next();
+            predicates.put(e.getKey(), new Predicate.FactEquals(e.getValue().get("fact").asText(),
+                    factValue(e.getValue().get("equals"))));
+        }
+        Map<String, String> names = predicateNames(predicates);
+        ObjectNode outputs = EvalRun.JSON.createObjectNode();
+        ArrayNode results = outputs.putArray("results");
+        int step = 0;
+        for (JsonNode s : c.inputs().path("steps")) {
+            String op = s.get("op").asText();
+            String draft = s.path("draft").asText(null);
+            String agentRun = s.path("agentRun").asText(FIRST_AGENT_RUN);
+            switch (op) {
+                case "run" -> {
+                    List<Unit> units = new ArrayList<>();
+                    s.path("units").forEach(u -> units.add(unit(u)));
+                    run(draft, s.get("request").asText(), units.toArray(Unit[]::new));
+                }
+                case "propose" -> {
+                    Predicate p = predicates.get(s.get("predicate").asText());
+                    if (p == null) {
+                        throw new IllegalArgumentException("unknown predicate " + s.get("predicate").asText());
+                    }
+                    List<String> supporting = new ArrayList<>();
+                    s.path("supporting").forEach(l -> supporting.add(l.asText()));
+                    propose(draft, agentRun, s.get("locator").asText(), p, supporting.toArray(String[]::new));
+                }
+                case "accept" -> accept(draft, agentRun, s.get("locator").asText());
+                case "reject" -> reject(draft, agentRun, s.get("locator").asText());
+                case "approve" -> approve(draft);
+                case "validate", "publish", "release", "legacyRelease", "decide" ->
+                        results.add(reported(step, op, s, names));
+                default -> throw new IllegalArgumentException("unknown op " + op);
+            }
+            step++;
+        }
+        ObjectNode history = outputs.putObject("history");
+        ObjectNode atPublish = history.putObject("atPublish");
+        ObjectNode atEnd = history.putObject("atEnd");
+        historyAtPublish.forEach((id, hash) -> {
+            atPublish.put(id, hash);
+            atEnd.put(id, rulesetHash(id));
+        });
+        return outputs;
+    }
+
+    private ObjectNode reported(int step, String op, JsonNode s, Map<String, String> names) {
+        ObjectNode r = EvalRun.JSON.createObjectNode();
+        r.put("step", step).put("op", op);
+        String draft = s.get("draft").asText();
+        try {
+            switch (op) {
+                case "decide" -> {
+                    CarryChoice choice = CarryChoice.valueOf(s.get("choice").asText());
+                    CarryReason reason = s.has("reason") ? CarryReason.valueOf(s.get("reason").asText())
+                            : CarryReason.OTHER;
+                    String locator = s.get("locator").asText();
+                    if (s.has("baseHash")) {
+                        decideWithHash(draft, locator, choice, s.get("baseHash").asText(), reason);
+                    } else {
+                        decide(draft, locator, choice, reason);
+                    }
+                    r.put("outcome", ReviewOutcome.SUCCEEDED.name());
+                    r.putArray("findings");
+                    r.putNull("error");
+                }
+                case "validate" -> outcome(r, validate(draft));
+                default -> {
+                    ReviewResult result = switch (op) {
+                        case "publish" -> publish(draft);
+                        case "release" -> release(draft);
+                        case "legacyRelease" -> legacyRelease(draft);
+                        default -> throw new IllegalArgumentException(op);
+                    };
+                    outcome(r, result);
+                    if (result.outcome() == ReviewOutcome.SUCCEEDED && result.rulesetVersionId() != null) {
+                        published(r, result, names);
+                    }
+                }
+            }
+        } catch (ReviewException e) {
+            r.put("outcome", "ERROR");
+            r.putArray("findings");
+            r.put("error", e.code().name());
+        }
+        return r;
+    }
+
+    private static void outcome(ObjectNode r, ReviewResult result) {
+        r.put("outcome", result.outcome().name());
+        ArrayNode findings = r.putArray("findings");
+        result.findings().stream().map(FindingCode::name).forEach(findings::add);
+        r.putNull("error");
+    }
+
+    /** This world's rules in the new ruleset, and the carry counts with other worlds' carried rules taken out. */
+    private void published(ObjectNode r, ReviewResult result, Map<String, String> names) {
+        String rulesetId = result.rulesetVersionId().value();
+        r.put("rulesetVersionId", rulesetId);
+        List<String[]> rows = db.admin().sql("""
+                        select unit_locator, origin, predicate_hash from comply.catalog_rule
+                        where ruleset_version_id = :r""")
+                .param("r", rulesetId)
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
+        ArrayNode rules = r.putArray("rules");
+        Map<String, Integer> others = new HashMap<>();
+        int ours = 0;
+        for (String[] row : rows.stream().sorted(Comparator.comparing((String[] x) -> x[0])).toList()) {
+            if (!ours(row[0])) {
+                others.merge(row[1], 1, Integer::sum);
+                continue;
+            }
+            ours++;
+            rules.addObject().put("unitLocator", unloc(row[0])).put("origin", row[1])
+                    .put("predicate", names.getOrDefault(row[2], row[2]));
+        }
+        r.put("ruleCount", ours);
+        CarryCounts total = result.carryForward();
+        if (total == null) {
+            r.putNull("counts");
+            return;
+        }
+        r.putObject("counts")
+                .put("accepted", total.accepted() - others.getOrDefault("ACCEPTED", 0))
+                .put("carriedIdentical", total.carriedIdentical() - others.getOrDefault("CARRIED_IDENTICAL", 0))
+                .put("carriedByDecision", total.carriedByDecision() - others.getOrDefault("CARRIED_BY_DECISION", 0))
+                .put("retired", total.retired())
+                .put("removedWithUnit", total.removedWithUnit());
+    }
+
+    /**
+     * predicate_hash → scenario name. Publication hashes the jsonb text of the proposal's predicate, so each named
+     * predicate is encoded as the codec does and normalized by PostgreSQL before hashing.
+     */
+    private Map<String, String> predicateNames(Map<String, Predicate> predicates) {
+        Map<String, String> names = new HashMap<>();
+        predicates.forEach((name, p) -> {
+            String text = db.admin().sql("select cast(:p as jsonb)::text").param("p", CODEC.encodePredicate(p))
+                    .query(String.class).single();
+            names.put(ContentHash.of(text.getBytes(StandardCharsets.UTF_8)).value(), name);
+        });
+        return names;
+    }
+
+    private static Unit unit(JsonNode u) {
+        String kind = u.path("kind").asText("CONTROL");
+        if (!"CONTROL".equals(kind)) {
+            throw new IllegalArgumentException("only CONTROL units are scripted, not " + kind);
+        }
+        return control(u.get("locator").asText(), u.get("title").asText());
+    }
+
+    private static Object factValue(JsonNode v) {
+        if (v.isTextual()) {
+            return v.asText();
+        }
+        if (v.isBoolean()) {
+            return v.asBoolean();
+        }
+        if (v.isNumber()) {
+            return v.decimalValue();
+        }
+        throw new IllegalArgumentException("predicate value must be a string, boolean or number");
     }
 
     /**
@@ -329,7 +694,7 @@ public final class ScenarioWorld {
         run("a1", "part-a", control("nist:ac-1", "Access policy"));
         propose("a1", "nist:ac-1", baseline("LOW"), "nist:ac-1");
         accept("a1", "nist:ac-1");
-        release("a1");
+        released("a1");
         run("a2", "part-a", control("nist:ac-1", "Access policy, revised"));
     }
 
@@ -366,7 +731,11 @@ public final class ScenarioWorld {
     }
 
     UUID proposalId(String draft, String locator) {
-        UUID id = proposals.get(draft + "|" + locator);
+        return proposalId(draft, locator, FIRST_AGENT_RUN);
+    }
+
+    UUID proposalId(String draft, String locator, String agentRunName) {
+        UUID id = proposals.get(proposalKey(draft, locator, agentRunName));
         if (id == null) {
             throw new IllegalArgumentException("no proposal at " + locator + " in " + draft);
         }

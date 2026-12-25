@@ -70,21 +70,35 @@ public final class Scorers {
         };
     }
 
+    /**
+     * Forbidden rules must be absent from the case's final ruleset: the rules of its last successful publish, release
+     * or legacyRelease. Earlier publications may legitimately hold them (carry-004 first publishes nist:ac-1 low, then
+     * replaces it), so they are not checked.
+     */
     private static Scorer forbidden() {
         return new Scorer() {
             public String name() { return "no_forbidden_rules"; }
-            public String version() { return "1"; }
+            public String version() { return "2"; }
             public Feedback score(EvalCase c, JsonNode outputs) {
                 if (outputs == null || !outputs.has("results")) {
                     return Feedback.fail(name(), "no output");
                 }
+                JsonNode last = null;
+                for (JsonNode r : outputs.get("results")) {
+                    if (List.of("publish", "release", "legacyRelease").contains(r.path("op").asText())
+                            && "SUCCEEDED".equals(r.path("outcome").asText())) {
+                        last = r;
+                    }
+                }
+                if (last == null) {
+                    return Feedback.pass(name());
+                }
                 for (JsonNode f : c.expectations().path("forbiddenRules")) {
-                    for (JsonNode r : outputs.get("results")) {
-                        for (JsonNode rule : r.path("rules")) {
-                            if (rule.path("unitLocator").equals(f.path("unitLocator"))
-                                    && rule.path("predicate").equals(f.path("predicate"))) {
-                                return Feedback.fail(name(), "forbidden rule at step " + r.path("step").asInt());
-                            }
+                    for (JsonNode rule : last.path("rules")) {
+                        if (rule.path("unitLocator").equals(f.path("unitLocator"))
+                                && rule.path("predicate").equals(f.path("predicate"))) {
+                            return Feedback.fail(name(), "forbidden rule in the final ruleset (step "
+                                    + last.path("step").asInt() + ")");
                         }
                     }
                 }

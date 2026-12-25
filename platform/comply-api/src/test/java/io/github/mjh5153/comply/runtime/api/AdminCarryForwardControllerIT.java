@@ -88,7 +88,7 @@ class AdminCarryForwardControllerIT {
         world.run("a1", "part-a", control("nist:ac-1", "Access policy"));
         world.propose("a1", "nist:ac-1", baseline("LOW"), "nist:ac-1");
         world.accept("a1", "nist:ac-1");
-        world.release("a1");
+        world.released("a1");
         world.run("b1", "part-b", control("nist:ac-2", "Account management"));
         world.propose("b1", "nist:ac-2", baseline("MODERATE"), "nist:ac-2");
         world.accept("b1", "nist:ac-2");

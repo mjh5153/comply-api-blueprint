@@ -185,7 +185,7 @@ class JdbcReviewRepositoryIT {
         w.run("a1", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"));
         w.propose("a1", "nist:ac-1", ScenarioWorld.baseline("LOW"), "nist:ac-1");
         w.accept("a1", "nist:ac-1");
-        w.release("a1");
+        w.released("a1");
         w.run("a2", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy, revised"));
 
         CarryForwardInputs in = w.carryInputs("a2");

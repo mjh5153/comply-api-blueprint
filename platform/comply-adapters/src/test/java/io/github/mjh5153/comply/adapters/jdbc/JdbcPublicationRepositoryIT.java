@@ -112,8 +112,15 @@ class JdbcPublicationRepositoryIT {
                 .query(UUID.class).single();
         assertThat(membersA).contains(firstRun);
         assertThat(membersB).hasSameSizeAs(membersA).contains(secondRun).doesNotContain(firstRun);
+        // The seeds accept no rules. Other ITs' rules in the shared database are carried into b (RKG-01), so b holds
+        // no rule of the seed runs, and its rule_count is its own rows.
+        assertThat(admin.sql("select count(*) from comply.catalog_rule where ruleset_version_id = :id and run_id in (:a, :b)")
+                .param("id", b.rulesetVersionId().value()).param("a", firstRun).param("b", secondRun)
+                .query(Integer.class).single()).isZero();
         assertThat(admin.sql("select rule_count from comply.ruleset_version where ruleset_version_id = :id")
-                .param("id", b.rulesetVersionId().value()).query(Integer.class).single()).isZero();
+                .param("id", b.rulesetVersionId().value()).query(Integer.class).single())
+                .isEqualTo(admin.sql("select count(*) from comply.catalog_rule where ruleset_version_id = :id")
+                        .param("id", b.rulesetVersionId().value()).query(Integer.class).single());
         assertThat(admin.sql("select status from comply.catalog_version_status where catalog_version_id = :id order by status")
                 .param("id", a.catalogVersionId().value()).query(String.class).list()).containsExactly("PUBLISHED", "SUPERSEDED");
         assertThat(admin.sql("""

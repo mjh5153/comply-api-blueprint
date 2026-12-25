@@ -102,7 +102,7 @@ class JdbcCarryDecisionRepositoryIT {
         ScenarioWorld w = new ScenarioWorld(DB);
         w.changedUnitWithKeepDecision();
 
-        ReviewResult a2 = w.release("a2");
+        ReviewResult a2 = w.released("a2");
 
         assertThat(w.ruleOrigins(a2.rulesetVersionId().value())).containsExactly("nist:ac-1=CARRIED_BY_DECISION");
         // Other worlds' rules in the shared database are carried identically; only this world's outcome is fixed.
@@ -117,7 +117,7 @@ class JdbcCarryDecisionRepositoryIT {
         w.changedUnitWithKeepDecision();
         w.decide("a2", "nist:ac-1", CarryChoice.RETIRE, CarryReason.RULE_NO_LONGER_SUPPORTED);
 
-        ReviewResult a2 = w.release("a2");
+        ReviewResult a2 = w.released("a2");
 
         assertThat(w.ruleOrigins(a2.rulesetVersionId().value())).isEmpty();
         assertThat(a2.carryForward()).extracting(CarryCounts::accepted, CarryCounts::carriedByDecision,
@@ -135,7 +135,7 @@ class JdbcCarryDecisionRepositoryIT {
         insertDecision(p.draftId(), u, UUID.fromString("ffffffff-0000-4000-8000-" + tail), "KEEP", at);
         insertDecision(p.draftId(), u, UUID.fromString("00000000-0000-4000-8000-" + tail), "RETIRE", at);
 
-        ReviewResult a2 = w.release("a2");
+        ReviewResult a2 = w.released("a2");
 
         assertThat(w.ruleOrigins(a2.rulesetVersionId().value())).containsExactly("nist:ac-1=CARRIED_BY_DECISION");
     }

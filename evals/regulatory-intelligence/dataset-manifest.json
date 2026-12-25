@@ -1,0 +1,64 @@
+{
+  "datasetVersion" : "rkg-0.1",
+  "created" : "2026-12-24",
+  "files" : {
+    "dev/expectations.jsonl" : "sha256:f675543aefa8bd4d4c1f2f3bcd9caf50f66bcefa467c96c239a87c93162e6b92",
+    "dev/inputs.jsonl" : "sha256:20e8736420cda2f919faa2b946edddf2cc69086e8c2049a1ea6f9d55cdb114ee",
+    "regression/expectations.jsonl" : "sha256:751a28a1e197a1479433853e35e573bb5e781bef756ea4a7c37bd2c20622dd4b",
+    "regression/inputs.jsonl" : "sha256:893d3d44ac5e7b1297423bade6e3111973110acd559377e14ff1b331b735789b"
+  },
+  "cases" : {
+    "carry-001" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-002" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-004" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-005" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-006" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-007" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-008" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-009" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-010" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-011" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-012" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-003" : {
+      "split" : "regression",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-013" : {
+      "split" : "regression",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    }
+  }
+}
