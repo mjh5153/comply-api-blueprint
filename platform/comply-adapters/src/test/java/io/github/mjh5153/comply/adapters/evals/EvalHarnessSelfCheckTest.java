@@ -140,6 +140,14 @@ class EvalHarnessSelfCheckTest {
         assertThat(forbidden.score(sample(), replaced).passed()).isTrue();
         JsonNode kept = corrupt(replaced, "/results/1/rules/0/predicate=high");
         assertThat(forbidden.score(sample(), kept).passed()).isFalse();
+        JsonNode nothingPublished = corrupt(corrupt(replaced, "/results/0/outcome=FAILED"), "/results/1/outcome=FAILED");
+        Feedback none = forbidden.score(sample(), nothingPublished);
+        assertThat(none.rationale()).startsWith("skipped:");
+        EvalCase noForbidden = new EvalCase("self-004", 1, "dev", sample().source(), sample().tags(), sample().inputs(),
+                JSON.readTree("{\"results\":[{\"step\":0,\"outcome\":\"FAILED\",\"findings\":[],\"error\":null}]}"));
+        Feedback plain = forbidden.score(noForbidden, nothingPublished);
+        assertThat(plain.passed()).isTrue();
+        assertThat(plain.rationale()).isNull();
     }
 
     @Test

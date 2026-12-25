@@ -78,7 +78,7 @@ public final class Scorers {
     private static Scorer forbidden() {
         return new Scorer() {
             public String name() { return "no_forbidden_rules"; }
-            public String version() { return "2"; }
+            public String version() { return "3"; }
             public Feedback score(EvalCase c, JsonNode outputs) {
                 if (outputs == null || !outputs.has("results")) {
                     return Feedback.fail(name(), "no output");
@@ -91,7 +91,8 @@ public final class Scorers {
                     }
                 }
                 if (last == null) {
-                    return Feedback.pass(name());
+                    return c.expectations().path("forbiddenRules").isEmpty() ? Feedback.pass(name())
+                            : Feedback.skipped(name(), "no successful publication to check forbidden rules in");
                 }
                 for (JsonNode f : c.expectations().path("forbiddenRules")) {
                     for (JsonNode rule : last.path("rules")) {

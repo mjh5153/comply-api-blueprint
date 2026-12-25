@@ -317,7 +317,8 @@ public final class ScenarioWorld {
      * Validates and approves, then publishes the way pre-V15 code did, as the database admin in one transaction: the
      * next catalog version (current members minus this run's request, plus this run) and a ruleset of only this
      * draft's accepted rules, origin ACCEPTED. Earlier requests' rules are dropped: the defect's state (carry-012).
-     * The result carries no carry-forward counts; a failed validation is returned as it is.
+     * The result carries no carry-forward counts; a failed validation is returned as it is. Simplification: unlike the
+     * pre-V15 service, it writes no PUBLISH review_decision and no catalog.publish audit event; no scenario reads them.
      */
     public ReviewResult legacyRelease(String draft) {
         ReviewResult validated = validate(draft);
@@ -492,9 +493,12 @@ public final class ScenarioWorld {
                 unit.baseHash(), choice, reason));
     }
 
-    /** As {@link #decide}, but echoing the given base hash instead of the one the view shows (a stale decision). */
+    /**
+     * As {@link #decide}, but echoing the given base hash instead of the one the view shows (a stale decision). The
+     * reason is EDITORIAL_ONLY, a valid KEEP reason, so a refusal can only stem from the hash.
+     */
     public CarryDecision decideWithHash(String draft, String locator, CarryChoice choice, String baseHash) {
-        return decideWithHash(draft, locator, choice, baseHash, CarryReason.OTHER);
+        return decideWithHash(draft, locator, choice, baseHash, CarryReason.EDITORIAL_ONLY);
     }
 
     public CarryDecision decideWithHash(String draft, String locator, CarryChoice choice, String baseHash,
@@ -576,7 +580,7 @@ public final class ScenarioWorld {
                 case "decide" -> {
                     CarryChoice choice = CarryChoice.valueOf(s.get("choice").asText());
                     CarryReason reason = s.has("reason") ? CarryReason.valueOf(s.get("reason").asText())
-                            : CarryReason.OTHER;
+                            : CarryReason.EDITORIAL_ONLY;
                     String locator = s.get("locator").asText();
                     if (s.has("baseHash")) {
                         decideWithHash(draft, locator, choice, s.get("baseHash").asText(), reason);
@@ -616,37 +620,46 @@ public final class ScenarioWorld {
         r.putNull("error");
     }
 
-    /** This world's rules in the new ruleset, and the carry counts with other worlds' carried rules taken out. */
+    /**
+     * This world's rules in the new ruleset, its ruleCount (the stored rule_count minus other worlds' rows) and the
+     * carry counts minus other worlds' rows. The subtraction is sound only because every other world's row is an
+     * identical carry; a foreign row that is not CARRIED_IDENTICAL with a carried_from fails the case.
+     */
     private void published(ObjectNode r, ReviewResult result, Map<String, String> names) {
         String rulesetId = result.rulesetVersionId().value();
         r.put("rulesetVersionId", rulesetId);
         List<String[]> rows = db.admin().sql("""
-                        select unit_locator, origin, predicate_hash from comply.catalog_rule
+                        select unit_locator, origin, predicate_hash, carried_from::text from comply.catalog_rule
                         where ruleset_version_id = :r""")
                 .param("r", rulesetId)
-                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)})
+                .list();
+        int storedCount = db.admin().sql("select rule_count from comply.ruleset_version where ruleset_version_id = :r")
+                .param("r", rulesetId).query(Integer.class).single();
         ArrayNode rules = r.putArray("rules");
-        Map<String, Integer> others = new HashMap<>();
-        int ours = 0;
+        int foreign = 0;
         for (String[] row : rows.stream().sorted(Comparator.comparing((String[] x) -> x[0])).toList()) {
             if (!ours(row[0])) {
-                others.merge(row[1], 1, Integer::sum);
+                if (!"CARRIED_IDENTICAL".equals(row[1]) || row[3] == null) {
+                    throw new IllegalStateException(
+                            "another world's rule in the published ruleset is not an identical carry");
+                }
+                foreign++;
                 continue;
             }
-            ours++;
             rules.addObject().put("unitLocator", unloc(row[0])).put("origin", row[1])
                     .put("predicate", names.getOrDefault(row[2], row[2]));
         }
-        r.put("ruleCount", ours);
+        r.put("ruleCount", storedCount - foreign);
         CarryCounts total = result.carryForward();
         if (total == null) {
             r.putNull("counts");
             return;
         }
         r.putObject("counts")
-                .put("accepted", total.accepted() - others.getOrDefault("ACCEPTED", 0))
-                .put("carriedIdentical", total.carriedIdentical() - others.getOrDefault("CARRIED_IDENTICAL", 0))
-                .put("carriedByDecision", total.carriedByDecision() - others.getOrDefault("CARRIED_BY_DECISION", 0))
+                .put("accepted", total.accepted())
+                .put("carriedIdentical", total.carriedIdentical() - foreign)
+                .put("carriedByDecision", total.carriedByDecision())
                 .put("retired", total.retired())
                 .put("removedWithUnit", total.removedWithUnit());
     }

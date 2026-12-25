@@ -117,6 +117,9 @@ class JdbcPublicationRepositoryIT {
         assertThat(admin.sql("select count(*) from comply.catalog_rule where ruleset_version_id = :id and run_id in (:a, :b)")
                 .param("id", b.rulesetVersionId().value()).param("a", firstRun).param("b", secondRun)
                 .query(Integer.class).single()).isZero();
+        assertThat(admin.sql("select distinct origin from comply.catalog_rule where ruleset_version_id = :id")
+                .param("id", b.rulesetVersionId().value()).query(String.class).list())
+                .isSubsetOf("CARRIED_IDENTICAL");
         assertThat(admin.sql("select rule_count from comply.ruleset_version where ruleset_version_id = :id")
                 .param("id", b.rulesetVersionId().value()).query(Integer.class).single())
                 .isEqualTo(admin.sql("select count(*) from comply.catalog_rule where ruleset_version_id = :id")
