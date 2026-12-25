@@ -344,7 +344,7 @@ g. **Publication fails when two current catalog members share a unit locator:** 
    publish returns 409 `PUBLICATION_CONFLICT` (any plan finding does), consistent
    with §4. Test seeds share one request key (`ReviewSeeds.REQUEST_KEY`).
 h. **The harness scorer `no_forbidden_rules` checks only the final published ruleset** (cases intentionally publish a
-   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. The scorer's own version string is "3". When no publication succeeded, it passes if the case lists no `forbiddenRules`, and otherwise returns a `skipped` feedback (recorded as skipped, with value true, so it does not fail the case but is not counted as a real check).
+   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. The scorer's own version string is "3". When no publication succeeded, it passes if the case lists no `forbiddenRules`, and otherwise returns a `skipped` feedback (value true, rationale `skipped: <reason>` in the stored assessment; it is tallied as passed in the per-scorer and per-case totals of `summary.json`, so it does not fail the case).
 i. **Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`.** The web panel shows Keep and Retire only
    to `CATALOG_REVIEWER` in those states.
 j. **Requirement IDs are `RKG-01`…`RKG-11`,** not `RKG-0.01`…: the traceability tool rejects dots.
