@@ -52,11 +52,12 @@ public final class JdbcCarryDecisionRepository implements CarryDecisionRepositor
             }
             jdbc.sql("""
                             insert into comply.rule_carry_decision (decision_id, draft_id, unit_locator, base_rule_id,
-                                base_hash, decision, reason, subject_ref, role, decided_at)
-                            values (:id, :draft, :locator, :base, :hash, :decision, :reason, :subject,
+                                base_proposal_id, base_hash, decision, reason, subject_ref, role, decided_at)
+                            values (:id, :draft, :locator, :base, :proposal, :hash, :decision, :reason, :subject,
                                 'CATALOG_REVIEWER', :at)""")
                     .param("id", d.decisionId()).param("draft", d.draftId()).param("locator", d.unitLocator())
-                    .param("base", d.baseRuleId()).param("hash", d.baseHash().value())
+                    .param("base", d.baseRuleId()).param("proposal", d.baseProposalId())
+                    .param("hash", d.baseHash().value())
                     .param("decision", d.choice().name()).param("reason", d.reason().name())
                     .param("subject", d.subjectRef()).param("at", d.decidedAt().value().atOffset(ZoneOffset.UTC))
                     .update();

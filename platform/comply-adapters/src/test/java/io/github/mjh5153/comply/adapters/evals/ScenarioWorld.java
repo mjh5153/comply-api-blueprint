@@ -94,7 +94,7 @@ public final class ScenarioWorld {
         /** A reviewer decision on the pending unit, as CarryForwardService would build it. */
         public CarryDecision decision(CarryChoice choice) {
             return new CarryDecision(UUID.randomUUID(), draftId, unit.unitLocator(), unit.baseRule().ruleId(),
-                    unit.baseHash(), choice, CarryReason.OTHER, REVIEWER.subjectRef(),
+                    unit.baseRule().proposalId(), unit.baseHash(), choice, CarryReason.OTHER, REVIEWER.subjectRef(),
                     new RecordedInstant(Instant.now().truncatedTo(ChronoUnit.MICROS)));
         }
 

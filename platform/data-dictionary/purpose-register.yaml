@@ -127,6 +127,9 @@ indexes:
   - name: rule_carry_decision_by_draft
     table: rule_carry_decision
     accessPath: one draft's carry decisions by unit locator, newest first (carry-forward effective decision, RKG-06)
+  - name: catalog_audit_event_one_per_carry_decision
+    table: catalog_audit_event
+    accessPath: at most one catalog.carry_decision audit event per carry decision (comply.audit_carry_decision, RKG-08)
   - name: review_decision_by_proposal
     table: review_decision
     accessPath: the decision recorded for one rule proposal (JdbcProposalDecisionRepository.decisionOf)
@@ -741,8 +744,9 @@ classes:
       decision_id: {purpose: decision identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       draft_id: {purpose: which draft the decision belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       unit_locator: {purpose: which unit the decision is about, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      base_rule_id: {purpose: the earlier rule the decision is about, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
-      base_hash: {purpose: hash of the earlier rule predicate the decision was made against, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      base_rule_id: {purpose: the earlier rule row the reviewer read when deciding, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      base_proposal_id: {purpose: the proposal that originated the earlier rule; with base_hash it is the key the decision applies by (carried copies keep it), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      base_hash: {purpose: hash of the earlier rule predicate and unit bodies the decision was made against, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       decision: {purpose: KEEP or RETIRE, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       reason: {purpose: why the reviewer decided, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       subject_ref: {purpose: who decided (opaque reference), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

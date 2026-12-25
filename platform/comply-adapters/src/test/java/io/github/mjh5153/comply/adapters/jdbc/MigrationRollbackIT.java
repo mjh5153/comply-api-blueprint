@@ -1,6 +1,7 @@
 package io.github.mjh5153.comply.adapters.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
@@ -54,6 +55,72 @@ class MigrationRollbackIT {
         migrate(rehearsal, LATEST);
         assertThat(snapshot(rehearsal)).as("forward again equals a fresh V%d", LATEST)
                 .containsExactlyElementsOf(reference.get(LATEST));
+    }
+
+    /**
+     * R15 after a V15 validation recorded the two V15 finding codes (review_decision is append-only): the rollback
+     * succeeds, keeps those rows, and leaves the V14 findings list NOT VALID, so new rows are checked and old ones are
+     * not. It drops the carry decision table; carry-decision audit events stay. Forward again validates the V15 list.
+     */
+    @Test
+    @Tag("AC-17")
+    void AC17_r15SucceedsAfterValidationsRecordedTheV15FindingCodes() throws Exception {
+        Login login = scratchDatabase("rb_findings");
+        migrate(login, LATEST);
+        JdbcClient su = JdbcClient.create(
+                new Login(login.url(), DB.superuser().username(), DB.superuser().password()).dataSource());
+        UUID run = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        UUID failed = UUID.randomUUID();
+        UUID audit = UUID.randomUUID();
+        su.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count,
+                    processed_at)
+                values (:run, 'nist-sp-800-53-r5', 'rb-findings', :hash, 'oscal-catalog-json', 1, 'canonical/1',
+                    :hash, 'SUCCEEDED', null, 1, now())""")
+                .param("run", run).param("hash", "sha256:" + "1".repeat(64)).update();
+        su.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", run).update();
+        su.sql("""
+                insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role,
+                    decided_at, findings)
+                values (:id, :d, 'VALIDATE', 'FAILED', 'reviewer', 'CATALOG_REVIEWER', now(),
+                    array['CARRY_DECISION_MISSING', 'RULE_UNIT_AMBIGUOUS'])""")
+                .param("id", failed).param("d", draft).update();
+        su.sql("""
+                insert into comply.catalog_audit_event (audit_id, actor_ref, action, target_type, target_ref,
+                    target_version, outcome, occurred_at)
+                values (:id, 'reviewer', 'catalog.carry_decision', 'rule_carry_decision', :d, :v, 'SUCCEEDED', now())""")
+                .param("id", audit).param("d", draft.toString()).param("v", UUID.randomUUID().toString()).update();
+
+        rollBack(login, LATEST);
+
+        assertThat(constraintValidated(su)).as("V14 findings list after R15").isFalse();
+        assertThat(su.sql("select count(*) from comply.review_decision where decision_id = :id").param("id", failed)
+                .query(Integer.class).single()).isEqualTo(1);
+        assertThatThrownBy(() -> su.sql("""
+                insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role,
+                    decided_at, findings)
+                values (gen_random_uuid(), :d, 'VALIDATE', 'FAILED', 'reviewer', 'CATALOG_REVIEWER', now(),
+                    array['CARRY_DECISION_MISSING'])""").param("d", draft).update())
+                .rootCause().hasMessageContaining("review_decision_findings_known");
+        assertThat(su.sql("select to_regclass('comply.rule_carry_decision') is null").query(Boolean.class).single())
+                .as("R15 drops the carry decision history").isTrue();
+        assertThat(su.sql("select count(*) from comply.catalog_audit_event where audit_id = :id").param("id", audit)
+                .query(Integer.class).single()).as("carry-decision audit events stay").isEqualTo(1);
+        assertThat(su.sql("select max(version::int) from comply.flyway_schema_history where success")
+                .query(Integer.class).single()).isEqualTo(LATEST - 1);
+
+        migrate(login, LATEST);
+        assertThat(constraintValidated(su)).as("V15 findings list after forward again").isTrue();
+    }
+
+    static boolean constraintValidated(JdbcClient jdbc) {
+        return jdbc.sql("""
+                select convalidated from pg_constraint
+                where conrelid = 'comply.review_decision'::regclass and conname = 'review_decision_findings_known'""")
+                .query(Boolean.class).single();
     }
 
     @Test

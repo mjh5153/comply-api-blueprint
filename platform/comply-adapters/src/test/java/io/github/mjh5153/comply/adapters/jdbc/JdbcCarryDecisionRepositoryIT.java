@@ -8,11 +8,15 @@ import io.github.mjh5153.comply.adapters.evals.ScenarioWorld;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
 import io.github.mjh5153.comply.review.application.CarryForwardView;
 import io.github.mjh5153.comply.review.application.ReviewResult;
+import io.github.mjh5153.comply.review.domain.BaseRule;
 import io.github.mjh5153.comply.review.domain.CarryChoice;
 import io.github.mjh5153.comply.review.domain.CarryCounts;
 import io.github.mjh5153.comply.review.domain.CarryDecision;
 import io.github.mjh5153.comply.review.domain.CarryReason;
 import io.github.mjh5153.comply.review.domain.CarryUnit;
+import io.github.mjh5153.comply.review.domain.DraftState;
+import io.github.mjh5153.comply.review.domain.ReviewOutcome;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -81,6 +85,60 @@ class JdbcCarryDecisionRepositoryIT {
 
     @Test
     @Tag("RKG-08")
+    void RKG08_aCarryDecisionIsAuditedOnceASecondAuditCallIsRefused() {
+        ScenarioWorld w = new ScenarioWorld(DB);
+        UUID decisionId = w.changedUnitWithKeepDecision();
+        JdbcClient api = JdbcClient.create(DB.loginAs("api_rw").dataSource());
+
+        assertThatThrownBy(() -> api.sql("select comply.audit_carry_decision(gen_random_uuid(), :d, null)")
+                .param("d", decisionId).query().singleRow())
+                .rootCause().isInstanceOf(SQLException.class)
+                .hasMessageContaining("catalog_audit_event_one_per_carry_decision")
+                .satisfies(e -> assertThat(((SQLException) e).getSQLState()).isEqualTo("23505"));
+        assertThat(DB.admin().sql("""
+                        select count(*) from comply.catalog_audit_event
+                        where action = 'catalog.carry_decision' and target_version = :d""")
+                .param("d", decisionId.toString()).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    /**
+     * Spec §11 k: another source's publication copies the base rule into a new ruleset under a new rule_id. A decision
+     * made before it is keyed on the base rule's proposal and base hash, so it still applies, and a draft that was
+     * already approved publishes without a new decision.
+     */
+    @Test
+    @Tag("RKG-03")
+    void RKG03_aDecisionSurvivesAnotherSourcesPublicationAndTheApprovedDraftStillPublishes() {
+        ScenarioWorld w = new ScenarioWorld(DB);
+        UUID decisionId = w.changedUnitWithKeepDecision();
+        assertThat(w.validate("a2").outcome()).isEqualTo(ReviewOutcome.SUCCEEDED);
+        assertThat(w.approve("a2").state()).isEqualTo(DraftState.HUMAN_APPROVED);
+        UUID decidedOn = DB.admin().sql("select base_rule_id from comply.rule_carry_decision where decision_id = :d")
+                .param("d", decisionId).query(UUID.class).single();
+
+        w.run("b1", "part-b", ScenarioWorld.control("nist:ac-2", "Account management"));
+        w.propose("b1", "nist:ac-2", ScenarioWorld.baseline("LOW"), "nist:ac-2");
+        w.accept("b1", "nist:ac-2");
+        w.released("b1");
+        BaseRule recarried = w.carryInputs("a2").baseRules().stream()
+                .filter(r -> r.unitLocator().equals(w.loc("nist:ac-1"))).findFirst().orElseThrow();
+        assertThat(recarried.ruleId()).as("source B's publication re-carried a1's rule under a new rule_id")
+                .isNotEqualTo(decidedOn);
+
+        ReviewResult a2 = w.publish("a2");
+
+        assertThat(a2.outcome()).isEqualTo(ReviewOutcome.SUCCEEDED);
+        assertThat(w.ruleOrigins(a2.rulesetVersionId().value()))
+                .containsExactly("nist:ac-1=CARRIED_BY_DECISION", "nist:ac-2=CARRIED_IDENTICAL");
+        assertThat(DB.admin().sql("""
+                        select carried_from from comply.catalog_rule
+                        where ruleset_version_id = :r and unit_locator = :l""")
+                .param("r", a2.rulesetVersionId().value()).param("l", w.loc("nist:ac-1")).query(UUID.class).single())
+                .isEqualTo(recarried.ruleId());
+    }
+
+    @Test
+    @Tag("RKG-08")
     void RKG08_theViewShowsTheBaseCatalogAndBothBodiesOfAPendingUnit() {
         ScenarioWorld w = new ScenarioWorld(DB);
         w.changedUnit();
@@ -143,11 +201,12 @@ class JdbcCarryDecisionRepositoryIT {
     private static void insertDecision(UUID draftId, CarryUnit u, UUID id, String decision, OffsetDateTime at) {
         DB.admin().sql("""
                         insert into comply.rule_carry_decision (decision_id, draft_id, unit_locator, base_rule_id,
-                            base_hash, decision, reason, subject_ref, role, decided_at)
-                        values (:id, :draft, :locator, :base, :hash, :decision, 'OTHER', 'eval-reviewer',
+                            base_proposal_id, base_hash, decision, reason, subject_ref, role, decided_at)
+                        values (:id, :draft, :locator, :base, :proposal, :hash, :decision, 'OTHER', 'eval-reviewer',
                             'CATALOG_REVIEWER', :at)""")
                 .param("id", id).param("draft", draftId).param("locator", u.unitLocator())
-                .param("base", u.baseRule().ruleId()).param("hash", u.baseHash().value())
+                .param("base", u.baseRule().ruleId()).param("proposal", u.baseRule().proposalId())
+                .param("hash", u.baseHash().value())
                 .param("decision", decision).param("at", at).update();
     }
 }

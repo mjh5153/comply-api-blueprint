@@ -67,7 +67,8 @@ public final class CarryForwardService {
         // PostgreSQL keeps microseconds; truncating here makes the returned decision equal the stored one.
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         CarryDecision decision = new CarryDecision(UUID.randomUUID(), draftId, command.unitLocator(),
-                command.baseRuleId(), command.baseHash(), command.choice(), command.reason(), actor.subjectRef(),
+                command.baseRuleId(), unit.baseRule().proposalId(), command.baseHash(), command.choice(),
+                command.reason(), actor.subjectRef(),
                 new RecordedInstant(now));
         AuditEvent event = new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), AUDIT_ACTION,
                 AUDIT_TARGET, draftId.toString(), decision.decisionId().toString(), AuditOutcome.SUCCEEDED, now, null);

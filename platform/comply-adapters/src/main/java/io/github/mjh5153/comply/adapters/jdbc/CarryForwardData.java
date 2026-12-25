@@ -101,12 +101,14 @@ final class CarryForwardData {
 
     static List<CarryDecision> decisions(JdbcClient jdbc, UUID draftId) {
         return jdbc.sql("""
-                        select decision_id, unit_locator, base_rule_id, base_hash, decision, reason, subject_ref, decided_at
+                        select decision_id, unit_locator, base_rule_id, base_proposal_id, base_hash, decision, reason,
+                               subject_ref, decided_at
                         from comply.rule_carry_decision where draft_id = :d
                         order by unit_locator, decided_at, decision_id""")
                 .param("d", draftId)
                 .query((rs, n) -> new CarryDecision(rs.getObject("decision_id", UUID.class), draftId,
                         rs.getString("unit_locator"), rs.getObject("base_rule_id", UUID.class),
+                        rs.getObject("base_proposal_id", UUID.class),
                         ContentHash.parse(rs.getString("base_hash")), CarryChoice.valueOf(rs.getString("decision")),
                         CarryReason.valueOf(rs.getString("reason")), rs.getString("subject_ref"),
                         new RecordedInstant(rs.getObject("decided_at", OffsetDateTime.class).toInstant())))

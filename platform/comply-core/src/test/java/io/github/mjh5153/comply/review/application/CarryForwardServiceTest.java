@@ -126,6 +126,8 @@ class CarryForwardServiceTest {
         assertThat(expectedVersions).containsExactly(drafts.snapshot(draftId).orElseThrow().version());
         assertThat(d.draftId()).isEqualTo(draftId);
         assertThat(d.unitLocator()).isEqualTo("a/1");
+        assertThat(d.baseRuleId()).isEqualTo(u.baseRule().ruleId());
+        assertThat(d.baseProposalId()).isEqualTo(u.baseRule().proposalId());
         assertThat(d.choice()).isEqualTo(CarryChoice.KEEP);
         assertThat(d.subjectRef()).isEqualTo("rev");
         // PostgreSQL keeps microseconds: the in-memory value equals the stored one.

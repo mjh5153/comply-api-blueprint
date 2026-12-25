@@ -21,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The database guards that bind even the publisher role: a rule is published only from an ACCEPTED proposal of the
  * ruleset's own draft and unit, and a ruleset's count equals its rules at commit (P3b decisions 18 and 19).
  */
-@Implements({"NORM-13", "AC-05", "INV-01"})
+@Implements({"NORM-13", "AC-05", "INV-01", "RKG-07"})
 class PublisherRuleGuardsIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final String NO_ACCEPTED_PROPOSAL = "catalog_rule needs an accepted proposal of its draft";
@@ -59,6 +59,21 @@ class PublisherRuleGuardsIT {
                     (select d.run_id from comply.rule_proposal rp join comply.catalog_draft d on d.draft_id = rp.draft_id where rp.proposal_id = :p), 'ACCEPTED')""")
                 .param("id", UUID.randomUUID()).param("r", ids.ruleset()).param("p", proposal).param("u", locator)
                 .param("h", "sha256:" + "0".repeat(64)).update();
+    }
+
+    /** As {@link #insertRule}, with an explicit run_id instead of the proposal's draft's run. */
+    static void insertRuleInRun(JdbcClient jdbc, Ids ids, UUID proposal, String locator, UUID run) {
+        jdbc.sql("""
+                insert into comply.catalog_rule (rule_id, ruleset_version_id, proposal_id, unit_locator, predicate,
+                    predicate_hash, supporting_locators, created_at, run_id, origin)
+                values (:id, :r, :p, :u, cast('{"always":true}' as jsonb), :h, array[:u], now(), :run, 'ACCEPTED')""")
+                .param("id", UUID.randomUUID()).param("r", ids.ruleset()).param("p", proposal).param("u", locator)
+                .param("h", "sha256:" + "0".repeat(64)).param("run", run).update();
+    }
+
+    static UUID normalizationRun(UUID draft) {
+        return DB.admin().sql("select run_id from comply.catalog_draft where draft_id = :d").param("d", draft)
+                .query(UUID.class).single();
     }
 
     static void assertRefused(Runnable action, String sqlState, String message) {
@@ -104,6 +119,25 @@ class PublisherRuleGuardsIT {
             insertVersions(jdbc, ids, staged.draftId(), 1);
             insertRule(jdbc, ids, staged.proposalId(), "nist:ac-2");
         }), "42501", NO_ACCEPTED_PROPOSAL);
+    }
+
+    /** V15 (RKG-07): base rules are found by run_id, so an ACCEPTED rule must carry its own draft's run. */
+    @Test
+    @Tag("RKG-07")
+    void RKG07_thePublisherCannotPublishAnAcceptedRuleUnderAnotherRun() {
+        AgentSeeds.Staged staged = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        AgentSeeds.acceptProposal(DB, staged);
+        AgentSeeds.Staged other = AgentSeeds.stagedProposal(DB, "AI_PROPOSED");
+        Ids ids = Ids.next();
+        assertRefused(() -> asPublisher(jdbc -> {
+            insertVersions(jdbc, ids, staged.draftId(), 1);
+            insertRuleInRun(jdbc, ids, staged.proposalId(), "nist:ac-1", normalizationRun(other.draftId()));
+        }), "42501", "catalog_rule needs an accepted proposal of its draft, in its run");
+        Ids own = Ids.next();
+        asPublisher(jdbc -> {
+            insertVersions(jdbc, own, staged.draftId(), 1);
+            insertRuleInRun(jdbc, own, staged.proposalId(), "nist:ac-1", normalizationRun(staged.draftId()));
+        });
     }
 
     @Test

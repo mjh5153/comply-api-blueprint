@@ -93,7 +93,8 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
             ChangeKind kind = changed.contains(locator) ? ChangeKind.UNIT_CHANGED : ChangeKind.SUPPORT_CHANGED;
             ContentHash hash = baseHash(r, oldCatalog, newCatalog);
             CarryDecision d = effective.get(locator);
-            boolean valid = d != null && d.baseRuleId().equals(r.ruleId()) && d.baseHash().equals(hash);
+            // Keyed on the originating proposal, not the row: a carry copies the row under a new rule_id (spec §11 k).
+            boolean valid = d != null && d.baseProposalId().equals(r.proposalId()) && d.baseHash().equals(hash);
             units.add(new CarryUnit(locator, r, kind, changed, hash, target.runId(), valid ? d : null));
             if (!valid) {
                 findings.add(FindingCode.CARRY_DECISION_MISSING);

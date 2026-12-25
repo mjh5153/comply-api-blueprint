@@ -42,8 +42,8 @@ class CarryForwardPlanTest {
     }
 
     static CarryDecision decision(CarryUnit u, CarryChoice choice, Instant at) {
-        return new CarryDecision(UUID.randomUUID(), DRAFT, u.unitLocator(), u.baseRule().ruleId(), u.baseHash(), choice,
-                CarryReason.OTHER, "reviewer", new RecordedInstant(at));
+        return new CarryDecision(UUID.randomUUID(), DRAFT, u.unitLocator(), u.baseRule().ruleId(),
+                u.baseRule().proposalId(), u.baseHash(), choice, CarryReason.OTHER, "reviewer", new RecordedInstant(at));
     }
 
     static Map<String, RuleOrigin> origins(CarryForwardPlan plan) {
@@ -134,12 +134,52 @@ class CarryForwardPlanTest {
         CarryUnit u = CarryForwardPlan.of(base).pending().get(0);
         CarryDecision older = decision(u, CarryChoice.RETIRE, Instant.parse("2026-12-24T10:00:00Z"));
         CarryDecision newer = decision(u, CarryChoice.KEEP, Instant.parse("2026-12-24T11:00:00Z"));
-        CarryDecision stale = new CarryDecision(UUID.randomUUID(), DRAFT, "a/1", u.baseRule().ruleId(), h("other"),
+        CarryDecision stale = new CarryDecision(UUID.randomUUID(), DRAFT, "a/1", u.baseRule().ruleId(),
+                u.baseRule().proposalId(), h("other"),
                 CarryChoice.KEEP, CarryReason.OTHER, "reviewer", new RecordedInstant(Instant.parse("2026-12-24T12:00:00Z")));
 
         assertThat(origins(CarryForwardPlan.of(withDecisions(base, older, newer))))
                 .containsOnly(Map.entry("a/1", RuleOrigin.CARRIED_BY_DECISION));
         assertThat(CarryForwardPlan.of(withDecisions(base, older, newer, stale)).findings())
+                .containsExactly(FindingCode.CARRY_DECISION_MISSING);
+    }
+
+    /** The base rule as another source's publication carried it: same proposal and content, a new rule_id. */
+    static BaseRule recarried(BaseRule r) {
+        return new BaseRule(UUID.nameUUIDFromBytes(("recarried" + r.ruleId()).getBytes(StandardCharsets.UTF_8)),
+                r.runId(), r.proposalId(), r.unitLocator(), r.predicateJson(), r.predicateHash(), r.supportingLocators());
+    }
+
+    @Test
+    @Tag("RKG-03")
+    void RKG03_aDecisionStillAppliesWhenTheBaseRuleWasCarriedIntoANewerRulesetUnderANewRuleId() {
+        CarryForwardInputs before = inputs(List.of(unit("a/1", NEW_A, "a1-changed")),
+                List.of(rule("a/1", OLD_A, "a/1")), List.of(), List.of());
+        CarryUnit u = CarryForwardPlan.of(before).pending().get(0);
+        CarryDecision keep = decision(u, CarryChoice.KEEP, Instant.parse("2026-12-24T10:00:00Z"));
+        CarryForwardInputs after = new CarryForwardInputs(before.newRunId(), before.oldCatalog(), before.newCatalog(),
+                List.of(recarried(rule("a/1", OLD_A, "a/1"))), List.of(), List.of(keep));
+
+        CarryForwardPlan plan = CarryForwardPlan.of(after);
+
+        assertThat(plan.findings()).isEmpty();
+        assertThat(plan.rules()).singleElement().satisfies(r -> {
+            assertThat(r.origin()).isEqualTo(RuleOrigin.CARRIED_BY_DECISION);
+            assertThat(r.carriedFrom()).isEqualTo(recarried(rule("a/1", OLD_A)).ruleId());
+        });
+    }
+
+    @Test
+    @Tag("RKG-03")
+    void RKG03_aDecisionForAnotherProposalOnTheSameUnitIsIgnored() {
+        CarryForwardInputs base = inputs(List.of(unit("a/1", NEW_A, "a1-changed")),
+                List.of(rule("a/1", OLD_A, "a/1")), List.of(), List.of());
+        CarryUnit u = CarryForwardPlan.of(base).pending().get(0);
+        CarryDecision otherProposal = new CarryDecision(UUID.randomUUID(), DRAFT, "a/1", u.baseRule().ruleId(),
+                UUID.randomUUID(), u.baseHash(), CarryChoice.KEEP, CarryReason.OTHER, "reviewer",
+                new RecordedInstant(Instant.parse("2026-12-24T10:00:00Z")));
+
+        assertThat(CarryForwardPlan.of(withDecisions(base, otherProposal)).findings())
                 .containsExactly(FindingCode.CARRY_DECISION_MISSING);
     }
 
