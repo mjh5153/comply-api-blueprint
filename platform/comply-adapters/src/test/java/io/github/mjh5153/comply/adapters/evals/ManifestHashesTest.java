@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 class ManifestHashesTest {
     @Test
     @Tag("RKG-11")
-    @Tag("manifest")
     void RKG11_theDatasetManifestMatchesTheSplitFiles() throws Exception {
         Path root = EvalSchemas.root();
         if (Boolean.getBoolean("eval.rewriteManifest")) {

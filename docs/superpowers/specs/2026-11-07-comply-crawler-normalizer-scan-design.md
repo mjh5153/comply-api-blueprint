@@ -1550,7 +1550,7 @@ originate in this session, not the source document, so their "source quote" is
 | DEC-P5-SPLIT | P5a | (session decision) | 15.6, 16 | T | IMPLEMENTED |
 | DEC-LOAD-HARNESS | P5a | (session decision) | 14, 15.2 | T | IMPLEMENTED |
 | DEC-LOG-METRICS | P5a | (session decision) | 14 | T | IMPLEMENTED |
-| DEC-RKG-ORDER | RKG-0 | (session decision) | 16, RKG | T | PLANNED |
+| DEC-RKG-ORDER | RKG-0 | (session decision) | 16, RKG | T | IMPLEMENTED |
 | FUT-01 | — | (session decision) | 17 | — | DEFERRED(DEC-RESCAN) |
 | FUT-02 | — | (session decision) | 17 | — | DEFERRED(ING-03) |
 | FUT-03 | — | (session decision) | 17 | — | DEFERRED(AGT-31) |
@@ -1612,14 +1612,14 @@ Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
-| RKG-01 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-02 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-03 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-04 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-05 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-06 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-07 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-08 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-09 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-10 | RKG-0 | (session decision) | RKG | P | PLANNED |
-| RKG-11 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-01 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-02 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-03 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-04 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-05 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-06 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-07 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-08 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-09 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-10 | RKG-0 | (session decision) | RKG | P | IMPLEMENTED |
+| RKG-11 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |

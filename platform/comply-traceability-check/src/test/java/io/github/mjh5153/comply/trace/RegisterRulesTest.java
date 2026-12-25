@@ -155,4 +155,19 @@ class RegisterRulesTest {
         assertThat(SpecRegister.parse("| PERF 99 | PERF-1 | (session decision) | PERF | T | PLANNED |\n")
                 .malformedLines()).hasSize(1);
     }
+
+    @Test
+    @Tag("DEC-RKG-ORDER")
+    @Implements({"DEC-RKG-ORDER"})
+    void DECRKGORDER_rkgSliceRanksAfterPerf1() {
+        assertThat(Phase.rank("PERF-1")).isLessThan(Phase.rank("RKG-0"));
+        assertThat(Phase.isDue("RKG-0", "PERF-1")).isFalse();
+        assertThat(Phase.isDue("PERF-1", "RKG-0")).isTrue();
+        for (String bad : List.of("RKG", "RKG-1", "rkg-0")) {
+            assertThatThrownBy(() -> Phase.rank(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+        // An RKG row with a broken ID is reported as malformed, not silently skipped.
+        assertThat(SpecRegister.parse("| RKG 99 | RKG-0 | (session decision) | RKG | T | PLANNED |\n")
+                .malformedLines()).hasSize(1);
+    }
 }

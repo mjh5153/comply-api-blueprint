@@ -286,7 +286,7 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
 | RKG-06 | RKG-0 | `rule_carry_decision` is append-only, shared-scope, and inaccessible to tenant roles. | T |
 | RKG-07 | RKG-0 | V15 backfills existing rules as `ACCEPTED` with their run and leaves the `catalog_rule` append-only trigger enabled. | T |
 | RKG-08 | RKG-0 | The carry-forward GET and decision POST behave as §5, including 409 on a stale `baseHash` and an audit event per decision. | T |
-| RKG-09 | RKG-0 | The publish response and audit event carry the carry-forward counts. | T |
+| RKG-09 | RKG-0 | The publish response carries the carry-forward counts. | T |
 | RKG-10 | RKG-0 | The draft page lets a reviewer keep or retire each pending rule with a reason. | P |
 | RKG-11 | RKG-0 | The eval harness runs the seed cases in direct and answer-sheet modes, writes manifest, results and summary, and fails on any failing case or corrupted output. | T |
 
@@ -322,3 +322,27 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
 
 About 5–8 engineering days: migration and domain 1–2, API 1, web panel 1–2, harness skeleton and seed cases 2–3. An
 estimate based on the existing codebase, not a commitment.
+
+## 11. Planning and implementation notes
+
+Deviations from the spec above, found while planning and building. The spec text is left as approved; these notes win
+where they differ.
+
+a. **V15 replaces V8's `catalog_rule` insert guard** with an origin-aware one: a carried row must copy an earlier rule
+   exactly, and `CARRIED_BY_DECISION` needs an effective `KEEP` decision.
+b. **`AuditEvent` has no attributes.** Publish carry-forward counts are in the publish response only; RKG-09 is
+   reworded to "The publish response carries the carry-forward counts."
+c. **Cross-run supporting locators cannot arise through the validated workflow today.** `CarryForwardPlan` handles
+   them (unit test); harness case 9 uses an in-run supporting unit.
+d. **The harness `run` inserts normalized runs and units directly;** the fixtures are NIST-shaped.
+e. **The web journey asserts only the panel heading.** The decision flow is a Playwright test on fakes.
+f. **The API role cannot write `catalog_audit_event` (SEC-07).** V15 adds `SECURITY DEFINER`
+   `comply.audit_carry_decision(audit_id, decision_id, trace_ref)`, which writes only the audit row of a stored
+   decision from that row's fields. `EXECUTE` is granted to `api_rw` only.
+g. **Publication refuses when two current catalog members share a unit locator** (`DUPLICATE_CITATION`), consistent
+   with §4. Test seeds share one request key (`ReviewSeeds.REQUEST_KEY`).
+h. **The harness scorer `no_forbidden_rules` checks only the final published ruleset** (cases intentionally publish a
+   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately.
+i. **Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`.** The web panel shows Keep and Retire only
+   to `CATALOG_REVIEWER` in those states.
+j. **Requirement IDs are `RKG-01`…`RKG-11`,** not `RKG-0.01`…: the traceability tool rejects dots.

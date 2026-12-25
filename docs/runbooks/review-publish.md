@@ -50,7 +50,8 @@ curl -sS -X POST https://<api-host>/v1/admin/catalog-drafts/<draftId>/validate \
    Success: `{"draftId":"<draftId>","state":"VALIDATED","version":1,"outcome":"SUCCEEDED","findings":[]}`.
    A failed validation still returns 200, with `"outcome":"FAILED"`, the state unchanged and the
    findings listed (`RUN_NOT_SUCCEEDED`, `UNIT_SCHEMA_INVALID`, `LOCATOR_MISSING`,
-   `DUPLICATE_CITATION`, `CURRENT_CONFLICT`). The failed check is recorded as a review decision.
+   `DUPLICATE_CITATION`, `CURRENT_CONFLICT`, `CARRY_DECISION_MISSING`, `RULE_UNIT_AMBIGUOUS`).
+   The last two are explained in `docs/runbooks/carry-forward.md`. The failed check is recorded as a review decision.
    Fix the cause (a new normalization run makes a new draft) or reject the draft.
 
 2. Reviewer approves (state `HUMAN_APPROVED`).
@@ -96,6 +97,8 @@ Errors are `application/problem+json`; the body carries `code`, and `type` is
 | 403 | `MISSING_ROLE` | The token lacks the role for this action. | Ask the identity administrator for the role; do not share tokens. |
 | 403 | `SEPARATION_OF_DUTIES` | The caller approved this draft and is now publishing it. | Have the other person publish. |
 | 404 | `DRAFT_NOT_FOUND` | No such draft. | Re-read the id from the query above. |
+| 409 | `CARRY_BASE_CHANGED` | A carry decision's `baseHash` no longer matches the unit and its supporting units. | Re-read `GET …/carry-forward` and decide again on the new hash. See `carry-forward.md`. |
+| 422 | `CARRY_NOT_PENDING` | The locator in a carry decision is not pending for this draft. | Re-read `GET …/carry-forward`; only the `pending[]` locators take a decision. |
 | 409 | `ILLEGAL_TRANSITION` | The draft's state does not allow this action (for example, publishing an unapproved draft). | Read the draft's state and follow the workflow in order. |
 | 409 | `CONCURRENT_UPDATE` | Someone else changed the draft at the same time. | Re-read the state and retry. |
 | 409 | `PUBLICATION_CONFLICT` | The publication transaction lost a race or hit a conflict; nothing was published. | Re-read the draft and the current catalog, then retry once. If it repeats, stop and escalate. |
