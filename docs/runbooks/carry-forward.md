@@ -62,7 +62,8 @@ draft returns `409 PUBLICATION_CONFLICT`.
 V15 adds a unique index on `(ruleset_version_id, unit_locator)`. Run these three against the dev database before
 merging to `platform`. Queries 1 and 3 should return no rows. Query 2 lists the dropped rules; rows are expected and are for the record.
 
-1. One rule per locator. Any row makes the V15 migration fail:
+1. One rule per locator. Applies only before V15 (afterwards the unique index prevents duplicates). Any row makes the V15
+   migration fail:
 
 ```sql
 select ruleset_version_id, unit_locator, count(*) from comply.catalog_rule
@@ -70,8 +71,8 @@ group by ruleset_version_id, unit_locator having count(*) > 1;
 ```
 
 2. Legacy rules the current ruleset no longer holds for an identical unit (the rules that earlier publications
-   dropped). This version works before V15 (it takes the run from the accepted proposal's draft). A non-zero count is
-   expected; it is the number carry-forward will not recover on its own and is for the record:
+   dropped). This version works before V15 (it takes the run from the accepted proposal's draft). Rows are
+   expected; the row count is the number carry-forward will not recover on its own and is for the record:
 
 ```sql
 select old.unit_locator, d.run_id as old_run, cur_member.run_id as current_run

@@ -138,7 +138,8 @@ with that source's own draft.
 Let **old catalog** = units of B ∪ M₁…Mₙ and **new catalog** = units of P ∪ M₁…Mₙ. Supporting locators may cross
 runs (a part-164 rule supported by a §160.103 definition from another HIPAA run), so every comparison is between the
 old and new catalog, not just B and P. Locators are assumed unique within a catalog; a duplicate across member runs
-fails the plan with the existing `DUPLICATE_CITATION`.
+fails the plan with the existing `DUPLICATE_CITATION`
+(validate shows the finding; publish returns 409 `PUBLICATION_CONFLICT`; see §11 g).
 
 For each base rule r (of B or of any Mᵢ) and each accepted proposal of the draft, by locator L:
 
@@ -339,10 +340,11 @@ e. **The web journey asserts only the panel heading.** The decision flow is a Pl
 f. **The API role cannot write `catalog_audit_event` (SEC-07).** V15 adds `SECURITY DEFINER`
    `comply.audit_carry_decision(audit_id, decision_id, trace_ref)`, which writes only the audit row of a stored
    decision from that row's fields. `EXECUTE` is granted to `api_rw` only.
-g. **Publication refuses when two current catalog members share a unit locator** (`DUPLICATE_CITATION`), consistent
+g. **Publication fails when two current catalog members share a unit locator:** validate shows `DUPLICATE_CITATION` and
+   publish returns 409 `PUBLICATION_CONFLICT` (any plan finding does), consistent
    with §4. Test seeds share one request key (`ReviewSeeds.REQUEST_KEY`).
 h. **The harness scorer `no_forbidden_rules` checks only the final published ruleset** (cases intentionally publish a
-   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. When nothing was published the scorer returns `skipped`, not a pass (v3).
+   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. The scorer's own version string is "3". When no publication succeeded, it passes if the case lists no `forbiddenRules`, and otherwise returns a `skipped` feedback (recorded as skipped, with value true, so it does not fail the case but is not counted as a real check).
 i. **Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`.** The web panel shows Keep and Retire only
    to `CATALOG_REVIEWER` in those states.
 j. **Requirement IDs are `RKG-01`…`RKG-11`,** not `RKG-0.01`…: the traceability tool rejects dots.
