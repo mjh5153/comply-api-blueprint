@@ -342,7 +342,7 @@ f. **The API role cannot write `catalog_audit_event` (SEC-07).** V15 adds `SECUR
 g. **Publication refuses when two current catalog members share a unit locator** (`DUPLICATE_CITATION`), consistent
    with §4. Test seeds share one request key (`ReviewSeeds.REQUEST_KEY`).
 h. **The harness scorer `no_forbidden_rules` checks only the final published ruleset** (cases intentionally publish a
-   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately.
+   rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. When nothing was published the scorer returns `skipped`, not a pass (v3).
 i. **Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`.** The web panel shows Keep and Retire only
    to `CATALOG_REVIEWER` in those states.
 j. **Requirement IDs are `RKG-01`…`RKG-11`,** not `RKG-0.01`…: the traceability tool rejects dots.

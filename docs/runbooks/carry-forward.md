@@ -4,7 +4,8 @@
 What carry-forward does, how a reviewer reads and resolves it, the checks before the V15 deploy, the reconciliation
 after it, and the limits on rollback. Spec: `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md`.
 Every query here is read-only. Each is executed against a Testcontainers database by `CarryForwardRunbookQueriesIT`,
-which fails if a query stops parsing against the migrations.
+which fails if a query stops parsing against the migrated (post-V15) schema. It runs on an empty schema, so it proves
+only that the queries parse; it cannot show that a pre-deploy query avoids V15-only columns.
 
 ## What carry-forward does
 
@@ -36,8 +37,9 @@ The publish response carries the same counts (`carryForward`). The counts are no
 
 ## `CARRY_DECISION_MISSING`
 
-Validation (and publication) fails with this finding when at least one rule in `pending[]` has no decision whose
-`baseHash` matches. Nothing is published. To resolve it:
+Validation fails with this finding when at least one rule in `pending[]` has no decision whose
+`baseHash` matches. Publication of such a draft returns `409 PUBLICATION_CONFLICT` and nothing is published (the
+finding code itself is shown only by validate). To resolve it:
 
 1. A `CATALOG_REVIEWER` reads `GET …/carry-forward` and compares `oldBody` with `newBody` for each pending rule.
 2. For each one, POST `…/carry-decisions` with `{unitLocator, baseRuleId, baseHash, decision, reason}`. `decision` is
@@ -49,14 +51,16 @@ Decision errors: `409 CARRY_BASE_CHANGED` (the `baseHash` is stale: read again a
 `422 CARRY_NOT_PENDING` (the locator is not pending), `409 ILLEGAL_TRANSITION` (wrong draft state) and `403` (not a
 reviewer). A newer decision for the same locator overrides an older one. Each decision writes a
 `catalog.carry_decision` audit event. `RULE_UNIT_AMBIGUOUS` is different: two accepted proposals for one locator on
-one draft; reject one of them.
+one draft; reject one of them. It is also raised when the base ruleset already holds two rules for one locator; there
+is no proposal to reject then, so run pre-deploy query 1 and report the ruleset to the owner.
 
-Publication also refuses with `DUPLICATE_CITATION` when two current catalog members share a unit locator.
+Validate reports `DUPLICATE_CITATION` when two current catalog members share a unit locator; publication of such a
+draft returns `409 PUBLICATION_CONFLICT`.
 
 ## Before the V15 deploy (read-only, dev, owner-approved)
 
 V15 adds a unique index on `(ruleset_version_id, unit_locator)`. Run these three against the dev database before
-merging to `platform`. All three should return no rows, except the second, which only counts.
+merging to `platform`. Queries 1 and 3 should return no rows. Query 2 lists the dropped rules; rows are expected and are for the record.
 
 1. One rule per locator. Any row makes the V15 migration fail:
 
@@ -89,8 +93,8 @@ group by old.unit_locator, d.run_id, cur_member.run_id
 order by old.unit_locator;
 ```
 
-3. Duplicate unit locators across the current catalog's member runs. Any row blocks every publication with
-   `DUPLICATE_CITATION`:
+3. Duplicate unit locators across the current catalog's member runs. Any row blocks every publication (validate
+   shows `DUPLICATE_CITATION`; publish returns `409 PUBLICATION_CONFLICT`):
 
 ```sql
 select nu.locator, count(distinct nu.run_id) from comply.current_published cp

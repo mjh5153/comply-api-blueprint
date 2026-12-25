@@ -12,7 +12,7 @@ All eleven RKG rows and `DEC-RKG-ORDER` are IMPLEMENTED in register section A.25
 | Requirement | Proof |
 |---|---|
 | RKG-01 .. RKG-09, RKG-11 | `T` rows: each has `@Implements` code and at least one `@Tag` test that the traceability check requires to have run and passed (the check's rule 6) |
-| RKG-05 (runbook) | `CarryForwardRunbookQueriesIT`: every `sql` block of the runbook parses and runs against the migrated schema |
+| RKG-05 (runbook) | `CarryForwardRunbookQueriesIT`: every `sql` block of the runbook parses and runs against the migrated (post-V15) schema. It runs on an empty schema, so it proves only that the queries parse; it does not prove the pre-deploy queries work before V15 or return correct rows |
 | RKG-10 | `P` row. Playwright, `web/e2e/review.spec.ts`: `RKG10 a reviewer keeps a changed rule by keyboard with a reason` (see section 3, `npm run e2e`: 25 passed). The traceability check requires an evidence record to cite the ID; this section is that record |
 | DEC-RKG-ORDER | `RegisterRulesTest.DECRKGORDER_rkgSliceRanksAfterPerf1` |
 
@@ -20,7 +20,7 @@ Two traceability-tool changes were needed and are in this branch (see section 5)
 
 ## 2. Java: `cd platform && ./mvnw verify`
 
-Run on this branch with all nine reactor modules, unit tests, integration tests (Testcontainers PostgreSQL) and the eval harness (`comply-adapters`, tag `eval`). Test counts of the last full run (unit run, then integration run, per module):
+Run on this branch with all nine reactor modules (the parent, `comply-platform`, has no tests; the eight below do), unit tests, integration tests (Testcontainers PostgreSQL) and the eval harness (`comply-adapters`, tag `eval`). Test counts of the last full run (unit run, then integration run, per module):
 
 | Module | Unit | Integration |
 |---|---|---|
@@ -75,7 +75,7 @@ d. The harness `run` inserts normalized runs and units directly; the fixtures ar
 e. The web journey asserts only the panel heading. The decision flow is a Playwright test on fakes.
 f. The API role cannot write `catalog_audit_event` (SEC-07), so V15 adds `SECURITY DEFINER` `comply.audit_carry_decision(audit_id, decision_id, trace_ref)`. It writes only the audit row of a stored decision from that row's fields, and `EXECUTE` is granted to `api_rw` only.
 g. Publication refuses when two current catalog members share a unit locator (`DUPLICATE_CITATION`), as spec §4 says. Test seeds share one request key (`ReviewSeeds.REQUEST_KEY`).
-h. The harness scorer `no_forbidden_rules` checks only the final published ruleset (cases intentionally publish a rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately.
+h. The harness scorer `no_forbidden_rules` checks only the final published ruleset (cases intentionally publish a rule before replacing or retiring it). A seventh scorer, `rules_after_match.counts`, reports counts separately. When nothing was published the scorer returns `skipped`, not a pass (v3).
 i. Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`. The web panel shows Keep and Retire only to `CATALOG_REVIEWER` on those states.
 j. Requirement IDs are `RKG-01` .. `RKG-11`, not `RKG-0.01` .. : the traceability tool rejects dots.
 
