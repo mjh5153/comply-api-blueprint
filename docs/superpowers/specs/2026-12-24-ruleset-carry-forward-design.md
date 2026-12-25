@@ -72,6 +72,7 @@ defect, not MVP intent (2026-12-24).
   predicate, `predicate_hash` and `supporting_locators`.
 - Add `UNIQUE (ruleset_version_id, unit_locator)` (D2) and an index on `(run_id, ruleset_version_id)` for the
   base-rule lookup.
+- Add `UNIQUE (rule_id, proposal_id)` (unique because `rule_id` is), the target of the decision table's foreign key.
 - Backfill existing rows: `origin = 'ACCEPTED'`, `run_id` from `rule_proposal.draft_id → catalog_draft.run_id`. The
   migration disables the `catalog_rule` update trigger inside its own transaction, backfills, sets NOT NULL and
   re-enables the trigger. This is the only exception to append-only and is covered by an integration test that
@@ -86,7 +87,8 @@ defect, not MVP intent (2026-12-24).
 | `decision_id` | `uuid PRIMARY KEY` |
 | `draft_id` | `uuid NOT NULL` → `catalog_draft` |
 | `unit_locator` | `text NOT NULL`, 1–512 chars |
-| `base_rule_id` | `uuid NOT NULL` → `catalog_rule (rule_id)` |
+| `base_rule_id` | `uuid NOT NULL`: the base rule row the reviewer read |
+| `base_proposal_id` | `uuid NOT NULL`: the proposal that originated the base rule; `(base_rule_id, base_proposal_id)` → `catalog_rule (rule_id, proposal_id)` |
 | `base_hash` | `text NOT NULL`, `^sha256:[0-9a-f]{64}$` |
 | `decision` | `KEEP` or `RETIRE` |
 | `reason` | `EDITORIAL_ONLY`, `RULE_STILL_ACCURATE`, `RULE_NO_LONGER_SUPPORTED`, `AWAITING_NEW_PROPOSAL`, `OTHER` |
@@ -99,6 +101,13 @@ defect, not MVP intent (2026-12-24).
 - `base_hash` = sha256 over the canonical concatenation of: base rule `predicate_hash`, the old and new body hashes of
   the unit, and the old and new body hashes of each supporting locator in sorted order. A decision whose `base_hash`
   differs from the recomputed one is ignored.
+- A decision applies to a base rule when its `base_proposal_id` equals the rule's `proposal_id` and its `base_hash`
+  matches; `base_rule_id` is not part of the key. Every publication copies the carried rules into the new ruleset
+  under new `rule_id`s, and a carried row keeps its original `proposal_id`, so a decision keyed on the row would go
+  stale whenever another source published (§11 k). The composite foreign key keeps `base_proposal_id` equal to the
+  proposal of the row named by `base_rule_id`.
+- One `catalog.carry_decision` audit event per decision: a partial unique index on `catalog_audit_event
+  (target_version) WHERE action = 'catalog.carry_decision'` (§11 n).
 - Update/delete/truncate triggers reject mutation, as for `review_decision`. Grants: `api_rw` SELECT, INSERT;
   `publisher` SELECT. No tenant role has access.
 
@@ -113,8 +122,11 @@ No edge table, no generic graph, no per-unit date columns. RKG-1 decides those a
 
 ### R15
 
-Drops `rule_carry_decision`, the new columns, indexes and finding codes, and restores UNIQUE on `proposal_id`. Valid
-only before the first carried rule is published (§9).
+Drops `rule_carry_decision` (the decision history; export it first), `audit_carry_decision`, the new columns,
+constraints and indexes, and restores UNIQUE on `proposal_id`. Valid only before the first carried rule is published
+(§9). Validations recorded under V15 keep their `CARRY_DECISION_MISSING` and `RULE_UNIT_AMBIGUOUS` codes
+(`review_decision` is append-only), so R15 restores the V14 findings list `NOT VALID` and validates it only when no
+row holds a V15 code (§11 m).
 
 ## 4. Carry-forward algorithm
 
@@ -149,7 +161,8 @@ For each base rule r (of B or of any Mᵢ) and each accepted proposal of the dra
    `CARRIED_IDENTICAL`, `run_id` = the new-catalog run holding L (Mᵢ unchanged, or P), `carried_from` = base row.
    In the common case, rules of runs the publication does not touch fall here.
 4. Otherwise (`changeKind` = `UNIT_CHANGED` if L's body differs, else `SUPPORT_CHANGED`; a supporting locator absent
-   from the new catalog counts as changed), take the effective decision on this draft whose `base_hash` matches:
+   from the new catalog counts as changed), take the effective decision on this draft whose `base_proposal_id` is
+   r's `proposal_id` and whose `base_hash` matches:
    `KEEP` → `CARRIED_BY_DECISION`; `RETIRE` → omitted, recorded `RETIRED`; none or stale →
    `CARRY_DECISION_MISSING`. This applies equally to a rule of Mᵢ whose supporting unit lives in the run P replaces.
 5. Every resulting rule's `supporting_locators` must exist among the new catalog's units, else the existing
@@ -178,6 +191,8 @@ added as attributes of the existing `catalog.publish` audit event.
   Conservative, not incorrect.
 - Rules lost before this fix for `UNCHANGED` units of an *older* run of the same request are not recovered
   automatically. A read-only reconciliation query lists them for re-proposal (§8).
+- The "newest ruleset holding run X" look-back can revive a retired rule (§11 l). Impossible today; sub-project 1
+  must add a guard before it introduces cross-run retires.
 
 ## 5. API and web (additive)
 
@@ -186,7 +201,7 @@ added as attributes of the existing `catalog.publish` audit event.
 | Method | Path | Role | Behaviour |
 |---|---|---|---|
 | GET | `/carry-forward` | `CATALOG_REVIEWER`, `CATALOG_PUBLISHER` | `baseCatalogVersionId`; outcome counts if published now; `pending[]` {`unitLocator`, `baseRuleId`, `predicate`, `changeKind`, `oldBody`, `newBody`, `baseHash`}; `decided[]` with the effective decision. 404 unknown draft. |
-| POST | `/carry-decisions` | `CATALOG_REVIEWER` | Body `{unitLocator, baseRuleId, baseHash, decision, reason}`. 201 with the decision; 409 `CARRY_BASE_CHANGED` if `baseHash` is stale; 422 `CARRY_NOT_PENDING` if the locator is not pending; 409 `ILLEGAL_TRANSITION` in a disallowed draft state; 403 wrong role. Writes catalog audit event `catalog.carry_decision`. |
+| POST | `/carry-decisions` | `CATALOG_REVIEWER` | Body `{unitLocator, baseRuleId, baseHash, decision, reason}`. 201 with the decision; 409 `CARRY_BASE_CHANGED` if `baseHash` is stale or `baseRuleId` is not the current base row; 422 `CARRY_NOT_PENDING` if the locator is not pending; 409 `ILLEGAL_TRANSITION` in a disallowed draft state; 403 wrong role. Writes catalog audit event `catalog.carry_decision`. |
 
 - Locators travel in the body because they contain `/` and `:`.
 - The validate response may carry the two new finding codes. The publish response gains
@@ -281,7 +296,7 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
 |---|---|---|---|
 | RKG-01 | RKG-0 | A published ruleset contains every base rule of the current catalog unless it is replaced by an accepted rule, removed with its unit, or retired by decision. | T |
 | RKG-02 | RKG-0 | A rule whose unit and supporting units are identical to the base is carried as `CARRIED_IDENTICAL` with lineage to the base row. | T |
-| RKG-03 | RKG-0 | A rule whose unit or supporting unit changed and has no accepted replacement blocks validation and publication until an effective `KEEP` or `RETIRE` decision with a matching `base_hash` exists. | T |
+| RKG-03 | RKG-0 | A rule whose unit or supporting unit changed and has no accepted replacement blocks validation and publication until an effective `KEEP` or `RETIRE` decision exists whose `base_hash` matches and whose base proposal is the base rule's originating proposal; a publication of another source does not invalidate it. | T |
 | RKG-04 | RKG-0 | A rule whose unit is absent from the new run is omitted and counted as `removedWithUnit`. | T |
 | RKG-05 | RKG-0 | A ruleset holds at most one rule per unit locator; two accepted proposals for one locator yield `RULE_UNIT_AMBIGUOUS`. | T |
 | RKG-06 | RKG-0 | `rule_carry_decision` is append-only, shared-scope, and inaccessible to tenant roles. | T |
@@ -314,7 +329,10 @@ New rows go into the umbrella register (Appendix A, new subsection "A.x Regulato
 
 ## 9. Recovery
 
-- **Before the first carried rule is published:** R15 plus the previous image digests is a full rollback.
+- **Before the first carried rule is published:** R15 plus the previous image digests rolls back the schema and the
+  code. It is not lossless: it drops the carry decision history (export `rule_carry_decision` first), leaves the
+  `catalog.carry_decision` audit events naming decisions that no longer exist, and, once a validation has recorded a
+  V15 finding code, leaves the V14 findings constraint `NOT VALID` (§11 m).
 - **After:** roll forward only. Carried rows share `proposal_id`, so the old UNIQUE cannot be restored. Published
   rulesets remain immutable and valid either way; rolled-back code would resume dropping rules on later publications.
 - Concurrent publications are serialized by the pointer compare-and-swap; a failed publication writes nothing.
@@ -348,3 +366,36 @@ h. **The harness scorer `no_forbidden_rules` checks only the final published rul
 i. **Carry decisions are allowed in `DRAFT_PARSED` and `DRAFT_AI_PROPOSED`.** The web panel shows Keep and Retire only
    to `CATALOG_REVIEWER` in those states.
 j. **Requirement IDs are `RKG-01`…`RKG-11`,** not `RKG-0.01`…: the traceability tool rejects dots.
+k. **Carry decisions are keyed on the base rule's originating proposal, not its row (owner decision, 2026-12-25).** A
+   decision applies when its `base_proposal_id` equals the base rule's `proposal_id` and its `base_hash` matches; the
+   insert guard compares `base_proposal_id` with the carried row's `proposal_id`. Reason: every publication copies all
+   carried rules into the new ruleset under new `rule_id`s, so a decision keyed on `base_rule_id` went stale whenever
+   any other source published, even one that touched none of the draft's units. A draft still in `DRAFT_*` then needed
+   its decisions re-recorded, and a `VALIDATED` or `HUMAN_APPROVED` draft, which takes no decisions, got 409 on every
+   publish until it was rejected and re-normalized. `proposal_id` is stable across carries (the guard requires a
+   carried row to copy it) and `base_hash` already covers the predicate and every body involved. `base_rule_id` stays
+   as the row the reviewer read, tied to `base_proposal_id` by a composite foreign key. The API is unchanged: the POST
+   still echoes `baseRuleId`, which must name the current base row (else 409 `CARRY_BASE_CHANGED`, read again); only
+   the stored decision's validity changed. §3, §4 rule 4 and RKG-03 are updated in place.
+l. **Known limitation: the look-back can revive a retired rule.** "Base rules of run X" falls back to the newest
+   ruleset that holds any rule of X. If a later publication retired every rule of X while X stayed a member (a
+   `SUPPORT_CHANGED` `RETIRE` whose changed support lives in another run, §4), the next publication would read the
+   retired rules as base rules again. Their own unit and support are unchanged between that old and new catalog, so
+   they would be carried as `CARRIED_IDENTICAL` with no decision, and the insert guard would accept them (it checks
+   only that a carried row copies an earlier rule). This is impossible today because cross-run supports cannot arise
+   through the validated workflow (deviation c), so no cross-run `RETIRE` exists. Sub-project 1 must add a guard (for
+   example, record retirements and respect them in the look-back, or limit the look-back to rulesets published before
+   V15) before it introduces cross-run retires. Owner decision 2026-12-25: documented, no code change in RKG-0.
+m. **R15 and the V15 finding codes.** R15 cannot remove `CARRY_DECISION_MISSING` or `RULE_UNIT_AMBIGUOUS` from
+   failed validations that recorded them (`review_decision` is append-only). It re-adds the V14 findings list
+   `NOT VALID`, so every new row is checked against it and the stored rows are not, and validates it, which restores a
+   schema identical to a fresh V14, only when no row holds a V15 code. This follows V14's own
+   `review_decision_reason_by_action`. R15 also drops `rule_carry_decision` (the decision history) and leaves the
+   `catalog.carry_decision` audit events in place. `MigrationRollbackIT` rehearses both paths.
+n. **Two guards folded into V15 before its first run.** The `ACCEPTED` branch of the `catalog_rule` insert guard also
+   requires `run_id` to be the publishing draft's run (base rules are found by `run_id`). A partial unique index on
+   `catalog_audit_event (target_version) WHERE action = 'catalog.carry_decision'` makes a second
+   `audit_carry_decision` call for one decision fail. The carried-row branch checks only that the row is a faithful
+   copy of an earlier rule in another ruleset (same proposal, locator, predicate, hash and supporting locators) and, for
+   `CARRIED_BY_DECISION`, that an effective `KEEP` exists; it does not check that the unit is unchanged or that `run_id`
+   is right. `CarryForwardPlan` in the publisher computes those.

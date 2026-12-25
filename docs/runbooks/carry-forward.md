@@ -47,7 +47,13 @@ finding code itself is shown only by validate). To resolve it:
    `AWAITING_NEW_PROPOSAL` or `OTHER`.
 3. Validate again. Decisions are allowed while the draft is `DRAFT_PARSED` or `DRAFT_AI_PROPOSED`.
 
-Decision errors: `409 CARRY_BASE_CHANGED` (the `baseHash` is stale: read again and decide on the new hash),
+A decision applies to the base rule's originating proposal and its `baseHash`, not to the `baseRuleId` row. Every
+publication copies carried rules into the new ruleset under new rule ids, so publishing another source changes the
+`baseRuleId` shown for a pending rule but leaves its decision effective as long as the `baseHash` is unchanged. A
+draft already `VALIDATED` or `HUMAN_APPROVED` therefore still publishes after another source was published (spec §11 k).
+
+Decision errors: `409 CARRY_BASE_CHANGED` (the `baseHash` is stale, or the `baseRuleId` sent is no longer the current
+base row because another publication happened since the read: read again and decide on what it shows),
 `422 CARRY_NOT_PENDING` (the locator is not pending), `409 ILLEGAL_TRANSITION` (wrong draft state) and `403` (not a
 reviewer). A newer decision for the same locator overrides an older one. Each decision writes a
 `catalog.carry_decision` audit event. `RULE_UNIT_AMBIGUOUS` is different: two accepted proposals for one locator on
@@ -132,11 +138,37 @@ order by old.unit_locator;
 
 Then publish one demo draft and confirm the `carryForward` counts in the response and the ruleset's rule count.
 
+## What the database guard checks
+
+The V15 `catalog_rule` insert guard checks that an `ACCEPTED` row comes from an accepted proposal of the publishing
+draft, for that unit, with the draft's own `run_id`. For a carried row it checks only that the row is a faithful copy of
+an earlier rule in another ruleset (same proposal, locator, predicate, predicate hash and supporting locators) and, for
+`CARRIED_BY_DECISION`, that the draft's effective decision for the locator is a `KEEP` for that proposal. It does not
+check that the unit is unchanged, that the copy is of the current base rule, or that a carried row's `run_id` is right:
+the publisher computes those with `CarryForwardPlan`, the same plan validation runs.
+
+## Known limitation: a retired rule could come back
+
+Base rules of a run are read from the newest ruleset that holds any rule of that run. If a later publication retired
+every rule of a run while the run stayed in the catalog, the next publication would read those retired rules again and,
+their own unit and support being unchanged, carry them as `CARRIED_IDENTICAL` with no decision; the guard above would
+accept them. That needs a `SUPPORT_CHANGED` retire whose changed support lives in another run. It cannot happen today:
+supporting locators must be in the rule's own run (spec §11 c), so no cross-run retire exists. Sub-project 1 must add a
+guard before it introduces cross-run retires (spec §11 l).
+
 ## Rollback limits
 
-- **Before the first carried rule is published:** R15 plus the previous image digests is a full rollback. R15 drops
-  `rule_carry_decision`, `audit_carry_decision`, the new columns and indexes, and restores the unique constraint on
-  `proposal_id`.
+- **R15 is not a lossless rollback at any point.** It drops `rule_carry_decision`, the whole carry decision history.
+  Export it first (for example `select * from comply.rule_carry_decision order by decided_at` to a file). The
+  `catalog.carry_decision` audit events stay, because `catalog_audit_event` is append-only, and afterwards name
+  decisions that no longer exist.
+- **Before the first carried rule is published:** R15 plus the previous image digests rolls back the schema and the
+  code. R15 drops `rule_carry_decision`, `audit_carry_decision`, the new columns, constraints and indexes (including the
+  one-audit-event-per-decision index), and restores the unique constraint on `proposal_id`.
+- **After a validation recorded `CARRY_DECISION_MISSING` or `RULE_UNIT_AMBIGUOUS`** (likely on the first changed-unit
+  draft): R15 still succeeds. Those `review_decision` rows are append-only and keep their codes, so R15 restores the
+  V14 findings constraint `NOT VALID`: new rows are checked against the V14 list, the stored ones are not. Without such
+  rows R15 validates it and the schema equals a fresh V14 (spec §11 m).
 - **After the first carried rule:** roll forward only. Carried rows share a `proposal_id`, so the old unique
   constraint cannot be restored. Published rulesets stay immutable and valid; rolled-back code would resume dropping
   rules on later publications.
