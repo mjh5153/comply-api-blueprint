@@ -32,7 +32,7 @@ import org.testcontainers.utility.MountableFile;
  * Runs infra/terraform/modules/comply-stack/db-bootstrap.sh inside a fresh postgres:16-alpine container, as the
  * comply-db-bootstrap Cloud Run job runs it: logins and passwords from the environment, never printed.
  */
-@Implements({"GCP-08", "GCP-10", "DEC-IDP", "RGW-OPS-01"})
+@Implements({"GCP-08", "GCP-10", "DEC-IDP", "RGW-OPS-01", "RKG-07"})
 // The login test runs first: it proves post-v1 refuses to run before Flyway V1 on the shared container.
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DatabaseBootstrapIT {
@@ -595,6 +595,56 @@ class DatabaseBootstrapIT {
         publishForTest(admin, draft);
         assertThat(run("demo-locators", section + "(a)", ALLOWED).getStdout().lines().filter(l -> !l.isBlank()))
                 .containsExactly("locator|" + section + "(a)|2|1|published|" + section + "(a)");
+    }
+
+    /** The read-only pre-V15 checks of docs/runbooks/carry-forward.md, as the job runs them before the deploy. */
+    @Test
+    @Order(8)
+    @Tag("RKG-07")
+    void RKG07_theCarryPrecheckStepReportsDuplicateLocatorsAcrossCurrentMembersReadOnly() throws Exception {
+        bootstrapped();
+        JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
+
+        Container.ExecResult before = run("carry-precheck", Map.of());
+        assertThat(before.getExitCode()).as(before.getStderr()).isZero();
+        assertThat(before.getStdout().lines().filter(l -> !l.isBlank()))
+                .as("nothing published yet").containsExactly("current|-|-", "summary|dup-rule|0|dropped|0|dup-locator|0");
+
+        String shared = "ecfr:45/164/C/164.312(z)";
+        UUID a = hipaaRun(admin, "precheck-a", "2026-12-25T00:00:00Z", List.<String[]>of(unit(shared, null, "REQUIREMENT")));
+        UUID b = hipaaRun(admin, "precheck-b", "2026-12-25T00:00:01Z", List.<String[]>of(unit(shared, null, "REQUIREMENT")));
+        UUID draft = UUID.randomUUID();
+        admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", a).update();
+        for (String state : List.of("VALIDATED", "HUMAN_APPROVED")) {
+            admin.sql("update comply.catalog_draft set state = :s, version = version + 1 where draft_id = :d")
+                    .param("s", state).param("d", draft).update();
+        }
+        admin.sql("""
+                insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, published_at)
+                values ('catalog_2026_12_25_1', :d, null, 'precheck-test', now())""").param("d", draft).update();
+        for (UUID member : List.of(a, b)) {
+            admin.sql("insert into comply.catalog_version_member (catalog_version_id, run_id) "
+                    + "values ('catalog_2026_12_25_1', :r)").param("r", member).update();
+        }
+        admin.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
+                + "values ('ruleset_2026_12_25_1', 'catalog_2026_12_25_1', 0)").update();
+        admin.sql("update comply.catalog_draft set state = 'PUBLISHED', version = version + 1 where draft_id = :d")
+                .param("d", draft).update();
+        admin.sql("update comply.current_published set catalog_version_id = 'catalog_2026_12_25_1', "
+                + "ruleset_version_id = 'ruleset_2026_12_25_1', version = version + 1").update();
+        long drafts = count(admin, "catalog_draft");
+        long rules = count(admin, "catalog_rule");
+
+        Container.ExecResult found = run("carry-precheck", Map.of());
+
+        assertThat(found.getExitCode()).as(found.getStderr()).isZero();
+        assertThat(found.getStdout().lines().filter(l -> !l.isBlank())).containsExactly(
+                "current|catalog_2026_12_25_1|ruleset_2026_12_25_1",
+                "dup-locator|" + shared + "|2",
+                "summary|dup-rule|0|dropped|0|dup-locator|1");
+        assertThat(count(admin, "catalog_draft")).as("read-only").isEqualTo(drafts);
+        assertThat(count(admin, "catalog_rule")).as("read-only").isEqualTo(rules);
     }
 
     /** Walks a draft to PUBLISHED as check_catalog_draft_transition requires; leaves comply.current_published alone. */

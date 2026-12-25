@@ -17,6 +17,9 @@
 #            ecfr:45/164) whose subtree holds 1 to 4 REQUIREMENT or APPLICABILITY units, with their demo status
 #   ai-usage <draft id>     as comply_migrator, read-only: the draft's agent runs, model calls, tokens, cost and
 #            proposal counts (RGW-5 cost table)
+#   carry-precheck          as comply_migrator, read-only: the three checks to run before the V15 deploy
+#            (docs/runbooks/carry-forward.md): duplicate rules per locator in a ruleset, rules earlier publications
+#            dropped for an identical unit, and duplicate locators across the current catalog's member runs
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
 # this script, its arguments or its output. Every step except sample-draft can be rerun.
 set -eu
@@ -347,8 +350,50 @@ SELECT 'proposals|' || p.status || '|' || count(*)
   FROM comply.rule_proposal p WHERE p.draft_id = :'draft'::uuid GROUP BY p.status ORDER BY p.status;
 SQL
     ;;
+  carry-precheck)
+    require COMPLY_MIGRATOR_PASSWORD
+    sql_as comply_migrator COMPLY_MIGRATOR_PASSWORD <<'SQL'
+SET default_transaction_read_only = on;
+WITH dup_rule AS (
+  select ruleset_version_id::text as ruleset, unit_locator, count(*) as n from comply.catalog_rule
+  group by ruleset_version_id, unit_locator having count(*) > 1
+), dropped AS (
+  select old.unit_locator, d.run_id::text as old_run, cur_member.run_id::text as current_run
+  from comply.catalog_rule old
+  join comply.rule_proposal p on p.proposal_id = old.proposal_id
+  join comply.catalog_draft d on d.draft_id = p.draft_id
+  join comply.normalization_run oldrun on oldrun.run_id = d.run_id
+  join comply.current_published cp on true
+  join comply.catalog_version_member cur_member on cur_member.catalog_version_id = cp.catalog_version_id
+  join comply.normalization_run currun on currun.run_id = cur_member.run_id
+       and currun.source_id = oldrun.source_id and currun.request_key = oldrun.request_key
+       and currun.run_id <> oldrun.run_id
+  join comply.normalized_unit nu_old on nu_old.run_id = d.run_id and nu_old.locator = old.unit_locator
+  join comply.normalized_unit nu_cur on nu_cur.run_id = currun.run_id and nu_cur.locator = old.unit_locator
+       and nu_cur.body = nu_old.body
+  where not exists (select 1 from comply.catalog_rule c
+                    where c.ruleset_version_id = cp.ruleset_version_id and c.unit_locator = old.unit_locator)
+  group by old.unit_locator, d.run_id, cur_member.run_id
+), dup_locator AS (
+  select nu.locator, count(distinct nu.run_id) as n from comply.current_published cp
+  join comply.catalog_version_member m on m.catalog_version_id = cp.catalog_version_id
+  join comply.normalized_unit nu on nu.run_id = m.run_id
+  group by nu.locator having count(distinct nu.run_id) > 1
+), lines AS (
+  select 0 as grp, '' as k, 'current|' || coalesce((select cp.catalog_version_id::text || '|' || cp.ruleset_version_id::text
+                                                    from comply.current_published cp), '-|-') as line
+  union all select 1, ruleset || unit_locator, 'dup-rule|' || ruleset || '|' || unit_locator || '|' || n from dup_rule
+  union all select 2, unit_locator || old_run, 'dropped|' || unit_locator || '|' || old_run || '|' || current_run
+              from dropped
+  union all select 3, locator, 'dup-locator|' || locator || '|' || n from dup_locator
+  union all select 4, '', 'summary|dup-rule|' || (select count(*) from dup_rule) || '|dropped|'
+                          || (select count(*) from dropped) || '|dup-locator|' || (select count(*) from dup_locator)
+)
+SELECT line FROM lines ORDER BY grp, k COLLATE "C";
+SQL
+    ;;
   *)
-    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft, demo-draft, demo-locators or ai-usage)" >&2
+    echo "db-bootstrap: unknown step (expected pre-v1, post-v1, tenants, drafts, counts, sample-draft, demo-draft, demo-locators, ai-usage or carry-precheck)" >&2
     exit 2
     ;;
 esac

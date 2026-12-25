@@ -68,6 +68,13 @@ draft returns `409 PUBLICATION_CONFLICT`.
 V15 adds a unique index on `(ruleset_version_id, unit_locator)`. Run these three against the dev database before
 merging to `platform`. Queries 1 and 3 should return no rows. Query 2 lists the dropped rules; rows are expected and are for the record.
 
+The dev database has only a private IP, so the three run inside the VPC through the bootstrap job's read-only
+`carry-precheck` step (as `comply_migrator`, `default_transaction_read_only = on`):
+`gcloud run jobs execute comply-db-bootstrap --region=<region> --project=<project> --args=carry-precheck --wait`.
+It prints `current|<catalog>|<ruleset>`, one `dup-rule|…`, `dropped|…` or `dup-locator|…` line per row of queries
+1–3, and `summary|dup-rule|<n>|dropped|<n>|dup-locator|<n>`. Deploy only when both `dup-rule` and `dup-locator` are 0.
+`DatabaseBootstrapIT.RKG07_…` runs the step against seeded data.
+
 1. One rule per locator. Applies only before V15 (afterwards the unique index prevents duplicates). Any row makes the V15
    migration fail:
 
