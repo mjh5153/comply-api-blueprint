@@ -171,3 +171,27 @@ different hashes. Identical duplicates are allowed, and the crawler unit is chos
 - Overlap between crawler sources, which the owner has ruled does not occur.
 - An agent or human picking between two differing texts: the crawler text is canonical.
 - Recording a copy run's source run in the schema.
+
+## 8. Amendments found while planning (2026-12-27)
+
+a. **`DraftValidator` is unchanged.** Its `DUPLICATE_CITATION` checks one draft's own run for a repeated locator, which
+   is a parse error. The cross-run refusal comes from `CarryForwardPlan.index`, and only that changes.
+b. **Only two readers need the crawler-first order.** They are `CarryForwardData.units` and
+   `JdbcPublishedRulesetReader.unitBodies`. `JdbcEvidenceReader.publishedBodies` reads the single member with the
+   run's own request key. `ReviewDataAccess.membersOf` returns runs, not units.
+c. **`STALE_COPY` is a carry-forward plan finding.** `MembershipCheck` runs inside `CarryForwardPlan.of`, so validation,
+   the carry-forward view and publication give one answer. Validation records the failed decision with `STALE_COPY`.
+   Publication refuses with 409 `PUBLICATION_CONFLICT` and records nothing, because its transaction rolls back, like
+   every other plan finding.
+d. **The old catalog is reduced the same way, without refusal.** A stale copy leaves the old catalog's canonical view.
+   A base rule compares the text of its own run's unit, so a rule written against a copy's text is never silently
+   matched against the crawler's.
+e. **Look-back filter.** `CarryForwardData.baseRules` no longer offers a rule from an older ruleset when the current
+   ruleset already has a rule at that locator. Without it, a rule accepted on a copy draft, or carried from a copy
+   onto the crawler run, would meet the run's older rule at the next publication, giving `RULE_UNIT_AMBIGUOUS`.
+   Limitation l of the RKG-0 spec (a retired rule can come back) is unchanged.
+f. **Identical duplicates between two crawler runs** are allowed too, as §2 states, and the first unit in run-id order
+   is kept. Under the scope decision they do not occur.
+g. **Test isolation.** ScenarioWorld copy runs use source id `copy-<world prefix>` with the real copy request key, so
+   worlds in the shared test database never share a copy member.
+h. **Requirements** are RKG-12 to RKG-15, in phase `RKG-0`, defined in the plan's "Requirements covered" table.
