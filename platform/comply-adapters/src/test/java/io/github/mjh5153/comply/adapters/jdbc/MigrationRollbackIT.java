@@ -116,6 +116,39 @@ class MigrationRollbackIT {
         assertThat(constraintValidated(su)).as("V15 findings list after forward again").isTrue();
     }
 
+    /** R15 treats STALE_COPY as a V15 code: a stored row holding only it keeps the V14 list NOT VALID. */
+    @Test
+    @Tag("AC-17")
+    void AC17_r15LeavesTheV14ListNotValidWhenOnlyStaleCopyWasRecorded() throws Exception {
+        Login login = scratchDatabase("rb_stale_copy");
+        migrate(login, LATEST);
+        JdbcClient su = JdbcClient.create(
+                new Login(login.url(), DB.superuser().username(), DB.superuser().password()).dataSource());
+        UUID run = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        su.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count,
+                    processed_at)
+                values (:run, 'nist-sp-800-53-r5', 'rb-stale-copy', :hash, 'oscal-catalog-json', 1, 'canonical/1',
+                    :hash, 'SUCCEEDED', null, 1, now())""")
+                .param("run", run).param("hash", "sha256:" + "2".repeat(64)).update();
+        su.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", run).update();
+        su.sql("""
+                insert into comply.review_decision (decision_id, draft_id, action, outcome, subject_ref, role,
+                    decided_at, findings)
+                values (gen_random_uuid(), :d, 'VALIDATE', 'FAILED', 'reviewer', 'CATALOG_REVIEWER', now(),
+                    array['STALE_COPY'])""")
+                .param("d", draft).update();
+
+        rollBack(login, LATEST);
+        assertThat(constraintValidated(su)).as("V14 findings list after R15").isFalse();
+
+        migrate(login, LATEST);
+        assertThat(constraintValidated(su)).as("V15 findings list after forward again").isTrue();
+    }
+
     static boolean constraintValidated(JdbcClient jdbc) {
         return jdbc.sql("""
                 select convalidated from pg_constraint

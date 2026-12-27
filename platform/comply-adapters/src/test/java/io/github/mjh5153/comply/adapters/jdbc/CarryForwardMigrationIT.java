@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-@Implements({"RKG-05", "RKG-06", "RKG-07"})
+@Implements({"RKG-05", "RKG-06", "RKG-07", "RKG-13"})
 class CarryForwardMigrationIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
 
@@ -59,11 +59,12 @@ class CarryForwardMigrationIT {
 
     @Test
     @Tag("RKG-06")
-    void RKG06_reviewDecisionAcceptsTheTwoNewFindingCodes() {
+    @Tag("RKG-13")
+    void RKG06_RKG13_reviewDecisionAcceptsTheNewFindingCodes() {
         String def = DB.admin().sql("""
                 select pg_get_constraintdef(oid) from pg_constraint
                 where conrelid = 'comply.review_decision'::regclass and conname = 'review_decision_findings_known'""")
                 .query(String.class).single();
-        assertThat(def).contains("CARRY_DECISION_MISSING").contains("RULE_UNIT_AMBIGUOUS");
+        assertThat(def).contains("CARRY_DECISION_MISSING").contains("RULE_UNIT_AMBIGUOUS").contains("STALE_COPY");
     }
 }

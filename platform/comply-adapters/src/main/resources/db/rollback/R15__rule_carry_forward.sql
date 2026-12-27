@@ -4,7 +4,7 @@
 -- and the whole script rolls back (spec §9: roll forward instead).
 -- It DROPS rule_carry_decision, the whole carry decision history; export the table first. The catalog.carry_decision
 -- audit events stay (catalog_audit_event is append-only) and then name decisions that no longer exist.
--- Validations recorded under V15 may hold CARRY_DECISION_MISSING or RULE_UNIT_AMBIGUOUS; see the end of the script.
+-- Validations recorded under V15 may hold CARRY_DECISION_MISSING, RULE_UNIT_AMBIGUOUS or STALE_COPY; see the end of the script.
 DROP FUNCTION comply.audit_carry_decision(uuid, uuid, text);
 DROP INDEX comply.catalog_audit_event_one_per_carry_decision;
 DROP TABLE comply.rule_carry_decision;
@@ -46,7 +46,7 @@ ALTER TABLE comply.review_decision ADD CONSTRAINT review_decision_findings_known
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM comply.review_decision
-                   WHERE findings && ARRAY['CARRY_DECISION_MISSING', 'RULE_UNIT_AMBIGUOUS']::text[]) THEN
+                   WHERE findings && ARRAY['CARRY_DECISION_MISSING', 'RULE_UNIT_AMBIGUOUS', 'STALE_COPY']::text[]) THEN
         ALTER TABLE comply.review_decision VALIDATE CONSTRAINT review_decision_findings_known;
     END IF;
 END

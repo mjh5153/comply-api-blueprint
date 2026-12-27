@@ -42,7 +42,8 @@ that phase). `ReadmeTruthLabelsTest` checks every label against those rows in ea
 | Rule Governance Workbench publication: draft validate, approve, reject and publish, confirmation, accessibility scan, real-API journey | Implemented | phase:RGW-4 | RGW-4-gate.md |
 | Rule Governance Workbench deployment: comply-web on Cloud Run, one web origin, dev AI run reviewed and published by two operators | Implemented | phase:RGW-5 | RGW-5-gate.md |
 | Rule Governance Workbench live-run lessons: gateway status log, explanation prompt v2, empty-run outcome, accept reasons, next step, no AI defaults | Implemented | phase:RGW-6 | RGW-6-gate.md |
-| Ruleset carry-forward: new rulesets inherit published rules, reviewer carry decisions for changed units, lineage | Implemented | phase:RKG-0 | RKG-0-gate.md |
+| Ruleset carry-forward: new rulesets inherit published rules, reviewer carry decisions for changed units, lineage | Implemented | RKG-01, RKG-02, RKG-03, RKG-04, RKG-05, RKG-06, RKG-07, RKG-08, RKG-09, RKG-10, RKG-11 | RKG-0-gate.md |
+| Ruleset carry-forward for copy runs: sample and demo drafts join the catalog as copies, stale-copy finding | Planned | RKG-12, RKG-13, RKG-14, RKG-15 | - |
 | General-purpose or caller-directed web crawling | Excluded | NG-01, NG-02 | - |
 | Crawling during a company scan; inferring facts from authority documents or the analyst | Excluded | NG-03, NG-10, NG-11 | - |
 | License-sensitive corpora (ISO, CIS, CSA) | Excluded | NG-04 | - |
