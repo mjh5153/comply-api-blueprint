@@ -15,12 +15,13 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05"})
+@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14"})
 class CarryForwardPlanTest {
     static final UUID OLD_A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     static final UUID NEW_A = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
     static final UUID RUN_B = UUID.fromString("00000000-0000-0000-0000-00000000000b");
     static final UUID DRAFT = UUID.fromString("00000000-0000-0000-0000-0000000000d0");
+    static final UUID COPY = UUID.fromString("00000000-0000-0000-0000-0000000000c0");
 
     static ContentHash h(String s) {
         return ContentHash.of(s.getBytes(StandardCharsets.UTF_8));
@@ -28,6 +29,10 @@ class CarryForwardPlanTest {
 
     static CatalogUnit unit(String locator, UUID run, String body) {
         return new CatalogUnit(locator, run, h(body));
+    }
+
+    static CatalogUnit copyUnit(String locator, UUID run, String body) {
+        return new CatalogUnit(locator, run, h(body), true);
     }
 
     static BaseRule rule(String locator, UUID run, String... supporting) {
@@ -240,12 +245,75 @@ class CarryForwardPlanTest {
 
     @Test
     @Tag("RKG-05")
-    void RKG05_aDuplicateLocatorAcrossRunsIsADuplicateCitation() {
-        List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1"), unit("a/1", RUN_B, "a1"));
+    void RKG05_aLocatorWithDifferentTextInTwoRunsIsADuplicateCitation() {
+        List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1"), unit("a/1", RUN_B, "a1-other"));
         CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(NEW_A, List.of(), fresh, List.of(),
                 List.of(), List.of()));
 
         assertThat(plan.findings()).containsExactly(FindingCode.DUPLICATE_CITATION);
+    }
+
+    @Test
+    @Tag("RKG-12")
+    void RKG12_anIdenticalCopyIsNoDuplicateAndRulesBindToTheCrawlerUnit() {
+        // The copy is listed first, as a run-id order could list it; the crawler unit still wins.
+        List<CatalogUnit> old = List.of(copyUnit("a/1", COPY, "a1"), unit("a/1", OLD_A, "a1"));
+        List<CatalogUnit> fresh = List.of(copyUnit("a/1", COPY, "a1"), unit("a/1", NEW_A, "a1"));
+        CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(NEW_A, old, fresh,
+                List.of(rule("a/1", COPY, "a/1")), List.of(), List.of()));
+
+        assertThat(plan.findings()).isEmpty();
+        assertThat(plan.droppedCopyRuns()).isEmpty();
+        assertThat(plan.rules()).singleElement().satisfies(r -> {
+            assertThat(r.origin()).isEqualTo(RuleOrigin.CARRIED_IDENTICAL);
+            assertThat(r.runId()).isEqualTo(NEW_A);
+        });
+    }
+
+    @Test
+    @Tag("RKG-13")
+    void RKG13_publishingAStaleCopyDraftIsAStaleCopyFinding() {
+        List<CatalogUnit> fresh = List.of(unit("a/1", OLD_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
+        CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(COPY, List.of(unit("a/1", OLD_A, "a1-new")),
+                fresh, List.of(), List.of(), List.of()));
+
+        assertThat(plan.findings()).containsExactly(FindingCode.STALE_COPY);
+    }
+
+    @Test
+    @Tag("RKG-14")
+    void RKG14_aStaleCopyIsDroppedAndItsRuleNeedsADecisionAgainstItsOwnText() {
+        // The copy's a/1 text "a1" no longer matches the crawler's: the copy leaves both catalogs' canonical view,
+        // and the copy's rule compares its own old text with the new crawler text, so a decision is required.
+        List<CatalogUnit> old = List.of(unit("a/1", OLD_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
+        List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
+        CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(NEW_A, old, fresh,
+                List.of(rule("a/1", COPY, "a/1")), List.of(), List.of()));
+
+        assertThat(plan.droppedCopyRuns()).containsExactly(COPY);
+        assertThat(plan.findings()).containsExactly(FindingCode.CARRY_DECISION_MISSING);
+        assertThat(plan.pending()).singleElement().satisfies(u -> {
+            assertThat(u.changeKind()).isEqualTo(ChangeKind.UNIT_CHANGED);
+            assertThat(u.newUnitRunId()).isEqualTo(NEW_A);
+        });
+    }
+
+    @Test
+    @Tag("RKG-14")
+    void RKG14_aKeptRuleOfADroppedCopyIsCarriedOntoTheCrawlerRun() {
+        List<CatalogUnit> old = List.of(unit("a/1", OLD_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
+        List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
+        BaseRule base = rule("a/1", COPY, "a/1");
+        CarryForwardInputs first = new CarryForwardInputs(NEW_A, old, fresh, List.of(base), List.of(), List.of());
+        CarryUnit pending = CarryForwardPlan.of(first).pending().get(0);
+        CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(NEW_A, old, fresh, List.of(base), List.of(),
+                List.of(decision(pending, CarryChoice.KEEP, Instant.parse("2026-12-27T00:00:00Z")))));
+
+        assertThat(plan.findings()).isEmpty();
+        assertThat(plan.rules()).singleElement().satisfies(r -> {
+            assertThat(r.origin()).isEqualTo(RuleOrigin.CARRIED_BY_DECISION);
+            assertThat(r.runId()).isEqualTo(NEW_A);
+        });
     }
 
     @Test

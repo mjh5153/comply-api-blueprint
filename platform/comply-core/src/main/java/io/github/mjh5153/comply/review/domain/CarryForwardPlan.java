@@ -11,21 +11,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * Spec §4: the next ruleset from the old and new catalog, the base rules, the draft's accepted proposals and the
  * reviewer's carry decisions. Pure and deterministic; validation, the carry-forward read and publication all call it,
- * so validation predicts publication exactly.
+ * so validation predicts publication exactly. RKG-0b: both catalogs pass MembershipCheck first; the crawler unit is
+ * canonical.
  */
-@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05"})
+@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14"})
 public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decisionUnits, CarryCounts counts,
-                               List<FindingCode> findings) {
+                               List<FindingCode> findings, List<UUID> droppedCopyRuns) {
     private static final String MISSING = "-";
 
     public CarryForwardPlan {
         rules = List.copyOf(rules);
         decisionUnits = List.copyOf(decisionUnits);
         findings = List.copyOf(findings);
+        droppedCopyRuns = List.copyOf(droppedCopyRuns);
     }
 
     public List<CarryUnit> pending() {
@@ -38,8 +41,15 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
 
     public static CarryForwardPlan of(CarryForwardInputs in) {
         EnumSet<FindingCode> findings = EnumSet.noneOf(FindingCode.class);
-        Map<String, CatalogUnit> oldCatalog = index(in.oldCatalog(), findings);
-        Map<String, CatalogUnit> newCatalog = index(in.newCatalog(), findings);
+        // RKG-0b: stale copies leave the old catalog's canonical view silently; a base rule still compares the text of
+        // its own run's unit (ownView). The draft's own stale copy refuses the plan; other stale copies are dropped.
+        Map<UUID, Map<String, CatalogUnit>> oldByRun = byRun(in.oldCatalog());
+        Map<String, CatalogUnit> oldCatalog = index(MembershipCheck.check(in.oldCatalog(), null).units(), findings);
+        MembershipCheck.Result membership = MembershipCheck.check(in.newCatalog(), in.newRunId());
+        if (membership.refused()) {
+            findings.add(FindingCode.STALE_COPY);
+        }
+        Map<String, CatalogUnit> newCatalog = index(membership.units(), findings);
 
         Map<String, List<AcceptedRule>> acceptedByLocator = new TreeMap<>();
         in.accepted().forEach(a -> acceptedByLocator.computeIfAbsent(a.unitLocator(), k -> new ArrayList<>()).add(a));
@@ -79,19 +89,20 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
                 removed++;
                 continue;
             }
+            Map<String, CatalogUnit> old = ownView(r, oldCatalog, oldByRun);
             List<String> changed = new ArrayList<>();
-            if (!same(locator, oldCatalog, newCatalog)) {
+            if (!same(locator, old, newCatalog)) {
                 changed.add(locator);
             }
             r.supportingLocators().stream().distinct().sorted()
-                    .filter(s -> !s.equals(locator) && !same(s, oldCatalog, newCatalog)).forEach(changed::add);
+                    .filter(s -> !s.equals(locator) && !same(s, old, newCatalog)).forEach(changed::add);
             if (changed.isEmpty()) {
                 rules.add(carried(r, target, RuleOrigin.CARRIED_IDENTICAL));
                 carriedIdentical++;
                 continue;
             }
             ChangeKind kind = changed.contains(locator) ? ChangeKind.UNIT_CHANGED : ChangeKind.SUPPORT_CHANGED;
-            ContentHash hash = baseHash(r, oldCatalog, newCatalog);
+            ContentHash hash = baseHash(r, old, newCatalog);
             CarryDecision d = effective.get(locator);
             // Keyed on the originating proposal, not the row: a carry copies the row under a new rule_id (spec §11 k).
             boolean valid = d != null && d.baseProposalId().equals(r.proposalId()) && d.baseHash().equals(hash);
@@ -112,7 +123,8 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
         }
         rules.sort(Comparator.comparing(PlannedRule::unitLocator));
         return new CarryForwardPlan(rules, units,
-                new CarryCounts(accepted, carriedIdentical, carriedByDecision, retired, removed), List.copyOf(findings));
+                new CarryCounts(accepted, carriedIdentical, carriedByDecision, retired, removed), List.copyOf(findings),
+                membership.droppedCopyRuns());
     }
 
     /**
@@ -147,13 +159,38 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
                 r.supportingLocators(), origin, r.ruleId());
     }
 
+    /** One unit per locator. Same text twice: the crawler unit is kept. Different text: DUPLICATE_CITATION. */
     private static Map<String, CatalogUnit> index(List<CatalogUnit> units, EnumSet<FindingCode> findings) {
         Map<String, CatalogUnit> byLocator = new LinkedHashMap<>();
         for (CatalogUnit u : units) {
-            if (byLocator.putIfAbsent(u.locator(), u) != null) {
+            CatalogUnit prior = byLocator.get(u.locator());
+            if (prior == null) {
+                byLocator.put(u.locator(), u);
+            } else if (!prior.bodyHash().equals(u.bodyHash())) {
                 findings.add(FindingCode.DUPLICATE_CITATION);
+            } else if (prior.copy() && !u.copy()) {
+                byLocator.put(u.locator(), u);
             }
         }
         return byLocator;
+    }
+
+    private static Map<UUID, Map<String, CatalogUnit>> byRun(List<CatalogUnit> units) {
+        Map<UUID, Map<String, CatalogUnit>> byRun = new HashMap<>();
+        units.forEach(u -> byRun.computeIfAbsent(u.runId(), k -> new HashMap<>()).putIfAbsent(u.locator(), u));
+        return byRun;
+    }
+
+    /** The canonical old catalog, with the rule's own unit taken from the rule's own run when its text differs. */
+    private static Map<String, CatalogUnit> ownView(BaseRule r, Map<String, CatalogUnit> canonical,
+                                                    Map<UUID, Map<String, CatalogUnit>> byRun) {
+        CatalogUnit own = byRun.getOrDefault(r.runId(), Map.of()).get(r.unitLocator());
+        CatalogUnit shown = canonical.get(r.unitLocator());
+        if (own == null || (shown != null && shown.bodyHash().equals(own.bodyHash()))) {
+            return canonical;
+        }
+        Map<String, CatalogUnit> view = new HashMap<>(canonical);
+        view.put(r.unitLocator(), own);
+        return view;
     }
 }
