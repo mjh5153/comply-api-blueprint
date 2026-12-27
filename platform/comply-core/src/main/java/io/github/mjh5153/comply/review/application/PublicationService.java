@@ -33,13 +33,16 @@ import java.util.UUID;
 /**
  * Spec §4: one transaction that re-verifies the draft, creates immutable catalog and ruleset versions, writes the
  * audit event, appends statuses and advances the current pointer, or changes nothing. Carry-forward (RKG-0): the
- * ruleset is {@code CarryForwardPlan}'s rules; any plan finding refuses the publication.
+ * ruleset is {@code CarryForwardPlan}'s rules; any plan finding refuses the publication. A stale copy member is dropped
+ * from the new version, with one catalog.copy_dropped audit event each (RKG-0b).
  */
 @Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "INV-03", "AC-06", "SCAN-23", "AGT-05",
-        "FR-07", "TF-12", "AGT-22", "AC-05", "RKG-01", "RKG-03"})
+        "FR-07", "TF-12", "AGT-22", "AC-05", "RKG-01", "RKG-03", "RKG-14"})
 public final class PublicationService {
     static final String AUDIT_ACTION = "catalog.publish";
     static final String AUDIT_TARGET = "catalog_version";
+    static final String COPY_DROPPED_ACTION = "catalog.copy_dropped";
+    static final String COPY_DROPPED_TARGET = "run";
 
     private final PublicationRepository repository;
     private final ReviewTelemetry telemetry;
@@ -84,9 +87,11 @@ public final class PublicationService {
         Instant now = clock.instant();
         RecordedInstant at = new RecordedInstant(now);
         LocalDate day = now.atOffset(ZoneOffset.UTC).toLocalDate();
+        // RKG-0b: a stale copy member (not this draft's run; that would be STALE_COPY above) leaves the new version.
+        List<UUID> members = CatalogMembership.next(current, run.run()).stream()
+                .filter(id -> !plan.droppedCopyRuns().contains(id)).toList();
         CatalogVersion catalog = new CatalogVersion(CatalogVersionId.on(day, tx.nextCatalogSequence(day)), draftId,
-                pointer.catalogVersionId(), CatalogMembership.next(current, run.run()), actor.subjectRef(), at,
-                Scope.sharedCatalog());
+                pointer.catalogVersionId(), members, actor.subjectRef(), at, Scope.sharedCatalog());
         RulesetVersion ruleset = RulesetVersion.forRules(catalog, plan.rules().size());
 
         tx.insertCatalogVersion(catalog);
@@ -95,6 +100,10 @@ public final class PublicationService {
         tx.insertRules(ruleset.id(), plan.rules(), at);
         tx.audit(new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), AUDIT_ACTION, AUDIT_TARGET,
                 catalog.id().value(), ruleset.id().value(), AuditOutcome.SUCCEEDED, now, null));
+        for (UUID dropped : plan.droppedCopyRuns()) {
+            tx.audit(new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), COPY_DROPPED_ACTION,
+                    COPY_DROPPED_TARGET, dropped.toString(), catalog.id().value(), AuditOutcome.SUCCEEDED, now, null));
+        }
         if (pointer.catalogVersionId() != null) {
             tx.appendStatus(pointer.catalogVersionId(), CatalogVersionStatus.SUPERSEDED, at);
         }

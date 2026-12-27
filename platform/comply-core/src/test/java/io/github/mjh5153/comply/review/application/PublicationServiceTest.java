@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "AC-05",
-        "RKG-03"})
+        "RKG-03", "RKG-14"})
 class PublicationServiceTest {
     final ReviewFakes.Store store = new ReviewFakes.Store();
     final ReviewService review = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
@@ -227,5 +227,32 @@ class PublicationServiceTest {
         assertThat(store.rules).isEmpty();
         assertThat(store.pointerVersion).isZero();
         assertThat(store.state(draft)).isEqualTo(DraftState.HUMAN_APPROVED);
+    }
+
+    @Test
+    @Tag("RKG-14")
+    void RKG14_publicationDropsAStaleCopyMemberAndAuditsIt() {
+        MemberRun copy = ReviewFakes.run("hipaa-45-cfr", "demo", 'c');
+        publication.publish(approved(copy), publisher);
+        MemberRun crawler = ReviewFakes.run("hipaa-45-cfr", "part-164", 'd');
+        store.carry = new CarryForwardInputs(crawler.runId(), List.of(),
+                List.of(new CatalogUnit("a/1", copy.runId(), ContentHash.of(new byte[] {1}), true),
+                        new CatalogUnit("a/1", crawler.runId(), ContentHash.of(new byte[] {2}))),
+                List.of(), List.of(), List.of());
+        UUID draft = approved(crawler);
+
+        ReviewResult result = publication.publish(draft, publisher);
+
+        assertThat(result.state()).isEqualTo(DraftState.PUBLISHED);
+        assertThat(store.catalogs.get(0).memberRunIds()).as("history keeps the copy").containsExactly(copy.runId());
+        assertThat(store.catalogs.get(1).memberRunIds()).containsExactly(crawler.runId());
+        assertThat(store.audits).filteredOn(a -> a.action().equals("catalog.copy_dropped")).singleElement()
+                .satisfies(a -> {
+                    assertThat(a.targetType()).isEqualTo("run");
+                    assertThat(a.targetRef()).isEqualTo(copy.runId().toString());
+                    assertThat(a.targetVersion()).isEqualTo(store.catalogs.get(1).id().value());
+                    assertThat(a.outcome()).isEqualTo(AuditOutcome.SUCCEEDED);
+                    assertThat(a.scope()).isEqualTo(Scope.sharedCatalog());
+                });
     }
 }
