@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.adapters.jdbc;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
 import io.github.mjh5153.comply.inference.domain.FailClosed;
+import io.github.mjh5153.comply.review.domain.CopyRun;
 import io.github.mjh5153.comply.rules.domain.FactDefinition;
 import io.github.mjh5153.comply.rules.domain.PublishedRule;
 import io.github.mjh5153.comply.scan.application.port.PublishedRulesetReader;
@@ -31,7 +32,7 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Reads the shared published catalog: the pointer, the ruleset, fact definitions and unit bodies (no tenant data). */
-@Implements({"SCAN-15", "DATA-12", "AGT-14", "FR-14"})
+@Implements({"SCAN-15", "DATA-12", "AGT-14", "FR-14", "RKG-12"})
 public final class JdbcPublishedRulesetReader implements PublishedRulesetReader {
     private static final int LOCATOR_CHUNK = 500;
 
@@ -99,13 +100,17 @@ public final class JdbcPublishedRulesetReader implements PublishedRulesetReader 
         List<String> wanted = new ArrayList<>(new TreeSet<>(locators));
         for (int from = 0; from < wanted.size(); from += LOCATOR_CHUNK) {
             List<String> chunk = wanted.subList(from, Math.min(wanted.size(), from + LOCATOR_CHUNK));
+            // The crawler unit first (RKG-0b): a catalog published before RKG-0b can hold a stale copy.
             jdbc.sql("""
                     select u.locator, u.body::text as body from comply.normalized_unit u
                     join comply.catalog_version_member m on m.run_id = u.run_id
-                    where m.catalog_version_id = :catalog and u.locator in (:locators) order by u.locator""")
+                    join comply.normalization_run r on r.run_id = u.run_id
+                    where m.catalog_version_id = :catalog and u.locator in (:locators)
+                    order by u.locator, r.request_key = any(:copyKeys), u.run_id""")
                     .param("catalog", catalog.value())
                     .param("locators", chunk)
-                    .query((RowCallbackHandler) rs -> bodies.put(rs.getString("locator"), rs.getString("body")));
+                    .param("copyKeys", CopyRun.REQUEST_KEYS.toArray(String[]::new))
+                    .query((RowCallbackHandler) rs -> bodies.putIfAbsent(rs.getString("locator"), rs.getString("body")));
         }
         return new LinkedHashMap<>(bodies);
     }

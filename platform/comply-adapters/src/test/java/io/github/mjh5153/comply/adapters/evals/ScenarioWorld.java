@@ -34,6 +34,7 @@ import io.github.mjh5153.comply.review.domain.CarryDecision;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CarryReason;
 import io.github.mjh5153.comply.review.domain.CarryUnit;
+import io.github.mjh5153.comply.review.domain.CopyRun;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
@@ -184,6 +185,51 @@ public final class ScenarioWorld {
         for (int i = 0; i < units.length; i++) {
             unit(run, loc(units[i].locator()), root, i + 1, units[i].kind(), units[i].bodyJson());
         }
+        admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                        + "values (:d, :r, 'DRAFT_PARSED', 0, now())")
+                .param("d", draft).param("r", run).update();
+        runs.put(draftName, run);
+        drafts.put(draftName, draft);
+    }
+
+    /**
+     * A copy run as db-bootstrap's sample-draft and demo-draft steps make one: the subtree at the scenario locator,
+     * copied verbatim from the draft's run (the root's parent cleared), into a run with a copy request key, and its
+     * DRAFT_PARSED draft. The source id is per world ({@code copy-<prefix>}), so worlds never share a copy member.
+     */
+    public void copyRun(String draftName, String copyKey, String fromDraft, String scenarioRoot) {
+        if (!CopyRun.isCopy(copyKey)) {
+            throw new IllegalArgumentException("not a copy request key: " + copyKey);
+        }
+        UUID run = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        UUID from = runId(fromDraft);
+        String root = loc(scenarioRoot);
+        String picked = """
+                with recursive picked as (
+                    select u.* from comply.normalized_unit u where u.run_id = :from and u.locator = :root
+                    union all
+                    select c.* from comply.normalized_unit c
+                    join picked p on c.run_id = p.run_id and c.parent_locator = p.locator)
+                """;
+        JdbcClient admin = db.admin();
+        int count = admin.sql(picked + "select count(*) from picked").param("from", from).param("root", root)
+                .query(Integer.class).single();
+        if (count == 0) {
+            throw new IllegalArgumentException("no unit " + scenarioRoot + " in " + fromDraft);
+        }
+        admin.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count, processed_at)
+                values (:run, :source, :request, :hash, 'oscal-catalog-json', 1, 'canonical/1', :registry,
+                    'SUCCEEDED', null, :count, now())""")
+                .param("run", run).param("source", "copy-" + prefix).param("request", copyKey)
+                .param("hash", randomHash()).param("registry", randomHash()).param("count", count).update();
+        admin.sql(picked + """
+                insert into comply.normalized_unit (run_id, locator, parent_locator, ordinal, kind, body)
+                select :run, locator, case when locator = :root then null else parent_locator end, ordinal, kind, body
+                from picked""")
+                .param("from", from).param("root", root).param("run", run).update();
         admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
                         + "values (:d, :r, 'DRAFT_PARSED', 0, now())")
                 .param("d", draft).param("r", run).update();
@@ -543,6 +589,8 @@ public final class ScenarioWorld {
                     s.path("units").forEach(u -> units.add(unit(u)));
                     run(draft, s.get("request").asText(), units.toArray(Unit[]::new));
                 }
+                case "copy" -> copyRun(draft, s.get("request").asText(), s.get("from").asText(),
+                        s.get("root").asText());
                 case "propose" -> {
                     Predicate p = predicates.get(s.get("predicate").asText());
                     if (p == null) {
@@ -739,7 +787,7 @@ public final class ScenarioWorld {
         return id;
     }
 
-    UUID runId(String draft) {
+    public UUID runId(String draft) {
         return runs.get(draft);
     }
 

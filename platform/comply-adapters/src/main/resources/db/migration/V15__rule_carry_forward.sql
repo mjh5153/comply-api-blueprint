@@ -54,6 +54,8 @@ CREATE TRIGGER rule_carry_decision_no_truncate BEFORE TRUNCATE ON comply.rule_ca
     FOR EACH STATEMENT EXECUTE FUNCTION comply.reject_mutation();
 GRANT SELECT, INSERT ON comply.rule_carry_decision TO api_rw;
 GRANT SELECT ON comply.rule_carry_decision TO publisher;
+-- RKG-12: the published-ruleset reader orders crawler units before copy units, by request key.
+GRANT SELECT (run_id, request_key) ON comply.normalization_run TO worker_rw;
 
 -- RKG-06/RKG-08: each carry decision has a catalog audit event in its own transaction. api_rw may not write
 -- catalog_audit_event (SEC-07), so this function writes exactly one decision's event, derived from the stored row:

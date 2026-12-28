@@ -5,6 +5,8 @@
 -- It DROPS rule_carry_decision, the whole carry decision history; export the table first. The catalog.carry_decision
 -- audit events stay (catalog_audit_event is append-only) and then name decisions that no longer exist.
 -- Validations recorded under V15 may hold CARRY_DECISION_MISSING, RULE_UNIT_AMBIGUOUS or STALE_COPY; see the end of the script.
+-- normalization_run survives the rollback, so its V15 column grant is revoked explicitly.
+REVOKE SELECT (run_id, request_key) ON comply.normalization_run FROM worker_rw;
 DROP FUNCTION comply.audit_carry_decision(uuid, uuid, text);
 DROP INDEX comply.catalog_audit_event_one_per_carry_decision;
 DROP TABLE comply.rule_carry_decision;

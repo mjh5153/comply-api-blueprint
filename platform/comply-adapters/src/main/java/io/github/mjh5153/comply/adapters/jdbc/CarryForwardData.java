@@ -8,6 +8,7 @@ import io.github.mjh5153.comply.review.domain.CarryDecision;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CarryReason;
 import io.github.mjh5153.comply.review.domain.CatalogUnit;
+import io.github.mjh5153.comply.review.domain.CopyRun;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.shared.domain.ContentHash;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
@@ -22,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * Loads CarryForwardInputs (spec §4) with the caller's connection and transaction: publication's SERIALIZABLE one,
  * or the review repository's read-only one. Body hashes are computed in SQL, so no unit text leaves the database.
  */
-@Implements({"RKG-01", "RKG-03"})
+@Implements({"RKG-01", "RKG-03", "RKG-12", "RKG-14"})
 final class CarryForwardData {
     private CarryForwardData() {
     }
@@ -46,16 +47,22 @@ final class CarryForwardData {
             return List.of();
         }
         return jdbc.sql("""
-                        select run_id, locator,
-                               'sha256:' || encode(sha256(convert_to(body::text, 'UTF8')), 'hex') as body_hash
-                        from comply.normalized_unit where run_id = any(:runs) order by locator, run_id""")
+                        select u.run_id, u.locator, r.request_key = any(:copyKeys) as copy,
+                               'sha256:' || encode(sha256(convert_to(u.body::text, 'UTF8')), 'hex') as body_hash
+                        from comply.normalized_unit u join comply.normalization_run r on r.run_id = u.run_id
+                        where u.run_id = any(:runs) order by u.locator, copy, u.run_id""")
                 .param("runs", runs.toArray(UUID[]::new))
+                .param("copyKeys", CopyRun.REQUEST_KEYS.toArray(String[]::new))
                 .query((rs, n) -> new CatalogUnit(rs.getString("locator"), rs.getObject("run_id", UUID.class),
-                        ContentHash.parse(rs.getString("body_hash"))))
+                        ContentHash.parse(rs.getString("body_hash")), rs.getBoolean("copy")))
                 .list();
     }
 
-    /** For each run, its rules in the newest ruleset that holds any: this also recovers rules dropped before V15. */
+    /**
+     * For each run, its rules in the newest ruleset that holds any. This also recovers rules dropped before V15. A rule
+     * from an older ruleset is not offered when the current ruleset already has a rule at its locator: RKG-0b, a copy's
+     * rule replaced the run's, or a copy's own rule moved to the crawler run.
+     */
     static List<BaseRule> baseRules(JdbcClient jdbc, List<UUID> runs) {
         if (runs.isEmpty()) {
             return List.of();
@@ -73,6 +80,11 @@ final class CarryForwardData {
                               where c2.run_id = c.run_id
                               order by cv.published_at desc, cv.catalog_version_id desc
                               limit 1)
+                          and (c.ruleset_version_id = (select ruleset_version_id from comply.current_published)
+                               or not exists (
+                                   select 1 from comply.catalog_rule cur
+                                   where cur.ruleset_version_id = (select ruleset_version_id from comply.current_published)
+                                     and cur.unit_locator = c.unit_locator))
                         order by c.unit_locator""")
                 .param("runs", runs.toArray(UUID[]::new))
                 .query((rs, n) -> new BaseRule(rs.getObject("rule_id", UUID.class), rs.getObject("run_id", UUID.class),
