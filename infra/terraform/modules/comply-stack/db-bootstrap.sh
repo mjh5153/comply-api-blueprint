@@ -19,7 +19,8 @@
 #            proposal counts (RGW-5 cost table)
 #   carry-precheck          as comply_migrator, read-only: the pre-V15 checks plus copy-run status (RKG-0b)
 #            (docs/runbooks/carry-forward.md): duplicate rules per locator in a ruleset, rules earlier publications
-#            dropped for an identical unit, and duplicate locators across the current catalog's member runs
+#            dropped for an identical unit, locators where the current catalog's crawler members disagree (more than
+#            one distinct text), and each copy-run unit as same as or stale against the crawler text
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
 # this script, its arguments or its output. Every step except sample-draft can be rerun.
 set -eu

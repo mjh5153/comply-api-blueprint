@@ -28,8 +28,8 @@ class CarryForwardRunbookQueriesIT {
         while (m.find()) {
             queries.add(m.group(1).trim().replaceAll(";\\s*$", ""));
         }
-        // three pre-deploy queries plus the reconciliation
-        assertThat(queries).hasSize(4);
+        // four pre-deploy queries plus the reconciliation
+        assertThat(queries).hasSize(5);
         for (String q : queries) {
             assertThat(DB.admin().sql(q).query().listOfRows()).as(q).isEmpty();
         }

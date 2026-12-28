@@ -118,7 +118,7 @@ public final class ScanSeeds {
      * it: one new SUCCEEDED normalization run holding one CONTROL unit per locator, and one catalog_version_member
      * row. Additive: {@link #publishedRuleset} is unchanged, and a test that never builds a bundle need not call this.
      * The run uses {@link ReviewSeeds#REQUEST_KEY}, so a later seeded publication replaces it rather than adding a
-     * second member with the same locators (RKG-0 refuses duplicate locators across member runs).
+     * second member with the same locators (RKG-0 refuses crawler member runs that disagree on a locator's text).
      */
     public static UUID withUnits(PostgresTestDatabase db, Published published, List<String> unitLocators) {
         UUID run = UUID.randomUUID();

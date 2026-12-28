@@ -60,22 +60,26 @@ reviewer). A newer decision for the same locator overrides an older one. Each de
 one draft; reject one of them. It is also raised when the base ruleset already holds two rules for one locator; there
 is no proposal to reject then, so run pre-deploy query 1 and report the ruleset to the owner.
 
-Validate reports `DUPLICATE_CITATION` when two current catalog members share a unit locator; publication of such a
-draft returns `409 PUBLICATION_CONFLICT`.
+Validate reports `DUPLICATE_CITATION` when two current catalog members hold different texts for one unit locator;
+publication of such a draft returns `409 PUBLICATION_CONFLICT`. Members with identical text for a locator coexist (a
+copy run identical to the crawler is fine). A copy draft whose text no longer matches the crawler is not a duplicate:
+validate reports `STALE_COPY` for it instead (see the copy-run notes below).
 
 ## Before the V15 deploy (read-only, dev, owner-approved)
 
-V15 adds a unique index on `(ruleset_version_id, unit_locator)`. Run these three against the dev database before
-merging to `platform`. Queries 1 and 3 should return no rows. Query 2 lists the dropped rules; rows are expected and are for the record.
+V15 adds a unique index on `(ruleset_version_id, unit_locator)`. Run these four against the dev database before
+merging to `platform`. Queries 1 and 3 should return no rows. Query 2 lists the dropped rules; rows are expected and
+are for the record. Query 4 lists copy-run units as same or stale; rows are information only.
 
-The dev database has only a private IP, so the three run inside the VPC through the bootstrap job's read-only
+The dev database has only a private IP, so the four run inside the VPC through the bootstrap job's read-only
 `carry-precheck` step (as `comply_migrator`, `default_transaction_read_only = on`):
 `gcloud run jobs execute comply-db-bootstrap --region=<region> --project=<project> --args=carry-precheck --wait`.
 It prints `current|<catalog>|<ruleset>`, then one line per finding:
 - `dup-rule|…` and `dropped|…` for queries 1–2;
-- `dup-locator|<locator>|<n>` when crawler members hold `<n>` different texts for one locator;
-- `same-copy|<run>|<locator>` for a copy unit (request key `rgw5-sample` or `demo`) identical to the crawler text;
-- `stale-copy|<run>|<locator>` for a copy unit missing from the crawler text or differing from it.
+- `dup-locator|<locator>|<n>` (query 3) when crawler members hold `<n>` different texts for one locator;
+- `same-copy|<run>|<locator>` (query 4) for a copy unit (request key `rgw5-sample` or `demo`) identical to the crawler
+  text;
+- `stale-copy|<run>|<locator>` (query 4) for a copy unit missing from the crawler text or differing from it.
 
 It ends with `summary|dup-rule|<n>|dropped|<n>|dup-locator|<n>|same-copy|<n>|stale-copy|<n>`.
 
@@ -119,14 +123,40 @@ group by old.unit_locator, d.run_id, cur_member.run_id
 order by old.unit_locator;
 ```
 
-3. Duplicate unit locators across the current catalog's member runs. Any row blocks every publication (validate
-   shows `DUPLICATE_CITATION`; publish returns `409 PUBLICATION_CONFLICT`):
+3. Crawler disagreement: a locator for which the current catalog's crawler member runs (request key other than
+   `rgw5-sample` and `demo`) hold more than one distinct text. Any row blocks every publication (validate shows
+   `DUPLICATE_CITATION`; publish returns `409 PUBLICATION_CONFLICT`). Copy runs are left out here; query 4 covers them:
 
 ```sql
-select nu.locator, count(distinct nu.run_id) from comply.current_published cp
-join comply.catalog_version_member m on m.catalog_version_id = cp.catalog_version_id
-join comply.normalized_unit nu on nu.run_id = m.run_id
-group by nu.locator having count(distinct nu.run_id) > 1;
+with members as (
+  select m.run_id, r.request_key in ('rgw5-sample', 'demo') as copy from comply.current_published cp
+  join comply.catalog_version_member m on m.catalog_version_id = cp.catalog_version_id
+  join comply.normalization_run r on r.run_id = m.run_id
+), crawler_unit as (
+  select nu.locator, nu.body from members mm join comply.normalized_unit nu on nu.run_id = mm.run_id
+  where not mm.copy
+)
+select locator, count(distinct body) from crawler_unit group by locator having count(distinct body) > 1;
+```
+
+4. Copy-run units in the current catalog, same or stale. `same = true` is a copy identical to the crawler text (it
+   stays a member); `same = false` is a stale copy (missing from the crawler text or differing from it), dropped at
+   the next publication of another draft. Information only:
+
+```sql
+with members as (
+  select m.run_id, r.request_key in ('rgw5-sample', 'demo') as copy from comply.current_published cp
+  join comply.catalog_version_member m on m.catalog_version_id = cp.catalog_version_id
+  join comply.normalization_run r on r.run_id = m.run_id
+), crawler_unit as (
+  select nu.locator, nu.body from members mm join comply.normalized_unit nu on nu.run_id = mm.run_id
+  where not mm.copy
+)
+select nu.run_id, nu.locator,
+       exists (select 1 from crawler_unit c where c.locator = nu.locator and c.body = nu.body) as same
+from members mm join comply.normalized_unit nu on nu.run_id = mm.run_id
+where mm.copy
+order by nu.run_id, nu.locator;
 ```
 
 Also take an on-demand Cloud SQL backup before the deploy. Merging to `platform` auto-deploys dev and runs V15.
