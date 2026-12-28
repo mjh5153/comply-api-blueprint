@@ -14,7 +14,7 @@
     "inputs": {"type": "object", "required": ["predicates", "steps"],
                "properties": {"predicates": {"type": "object"},
                               "steps": {"type": "array", "items": {"type": "object", "required": ["op"],
-                                        "properties": {"op": {"enum": ["run", "propose", "accept", "reject", "decide",
+                                        "properties": {"op": {"enum": ["run", "copy", "propose", "accept", "reject", "decide",
                                           "validate", "approve", "publish", "release", "legacyRelease"]}}}}}}
   }
 }

@@ -39,7 +39,7 @@ per case so cases never share catalog members.
 
 ## Splits
 
-- `dev`: 11 cases.
+- `dev`: 14 cases.
 - `regression`: `carry-003` (the rule-loss defect: publishing a second request kept the first one's rules) and
   `carry-013` (earlier rulesets stay byte-identical).
 

@@ -1623,7 +1623,7 @@ Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §
 | RKG-09 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
 | RKG-10 | RKG-0 | (session decision) | RKG | P | IMPLEMENTED |
 | RKG-11 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
-| RKG-12 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-13 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-14 | RKG-0 | (session decision) | RKG | T | PLANNED |
-| RKG-15 | RKG-0 | (session decision) | RKG | T | PLANNED |
+| RKG-12 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-13 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-14 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-15 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |

@@ -2,8 +2,8 @@
   "datasetVersion" : "rkg-0.1",
   "created" : "2026-12-24",
   "files" : {
-    "dev/expectations.jsonl" : "sha256:f675543aefa8bd4d4c1f2f3bcd9caf50f66bcefa467c96c239a87c93162e6b92",
-    "dev/inputs.jsonl" : "sha256:20e8736420cda2f919faa2b946edddf2cc69086e8c2049a1ea6f9d55cdb114ee",
+    "dev/expectations.jsonl" : "sha256:b723a6ac1391f24f658fb8f5c4b9f9e0cc5adbf6469b06a677ec6f1de893d8d0",
+    "dev/inputs.jsonl" : "sha256:93fc67b2c0a6139b79290b1f144fcbf25c8c9542f006305f82b7b6365f229bb9",
     "regression/expectations.jsonl" : "sha256:751a28a1e197a1479433853e35e573bb5e781bef756ea4a7c37bd2c20622dd4b",
     "regression/inputs.jsonl" : "sha256:893d3d44ac5e7b1297423bade6e3111973110acd559377e14ff1b331b735789b"
   },
@@ -49,6 +49,18 @@
       "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
     },
     "carry-012" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-014" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-015" : {
+      "split" : "dev",
+      "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
+    },
+    "carry-016" : {
       "split" : "dev",
       "labelStatus" : "SYNTHETIC_ORACLE_VERIFIED"
     },
