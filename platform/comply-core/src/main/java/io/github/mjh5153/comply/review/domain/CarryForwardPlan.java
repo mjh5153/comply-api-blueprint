@@ -41,8 +41,9 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
 
     public static CarryForwardPlan of(CarryForwardInputs in) {
         EnumSet<FindingCode> findings = EnumSet.noneOf(FindingCode.class);
-        // RKG-0b: stale copies leave the old catalog's canonical view silently; a base rule still compares the text of
-        // its own run's unit (ownView). The draft's own stale copy refuses the plan; other stale copies are dropped.
+        // RKG-0b: stale copies leave the old catalog's canonical view silently; a base rule still compares the texts of
+        // its own run's units, its unit and each supporting unit (ownView). The draft's own stale copy refuses the
+        // plan; other stale copies are dropped.
         Map<UUID, Map<String, CatalogUnit>> oldByRun = byRun(in.oldCatalog());
         Map<String, CatalogUnit> oldCatalog = index(MembershipCheck.check(in.oldCatalog(), null).units(), findings);
         MembershipCheck.Result membership = MembershipCheck.check(in.newCatalog(), in.newRunId());
@@ -181,16 +182,28 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
         return byRun;
     }
 
-    /** The canonical old catalog, with the rule's own unit taken from the rule's own run when its text differs. */
+    /**
+     * The canonical old catalog, with the rule's own unit and each supporting unit taken from the rule's own run when
+     * that run holds it with different text: the rule was accepted against its own run's text (spec §4).
+     */
     private static Map<String, CatalogUnit> ownView(BaseRule r, Map<String, CatalogUnit> canonical,
                                                     Map<UUID, Map<String, CatalogUnit>> byRun) {
-        CatalogUnit own = byRun.getOrDefault(r.runId(), Map.of()).get(r.unitLocator());
-        CatalogUnit shown = canonical.get(r.unitLocator());
-        if (own == null || (shown != null && shown.bodyHash().equals(own.bodyHash()))) {
-            return canonical;
+        Map<String, CatalogUnit> ownRun = byRun.getOrDefault(r.runId(), Map.of());
+        Map<String, CatalogUnit> view = canonical;
+        List<String> locators = new ArrayList<>();
+        locators.add(r.unitLocator());
+        locators.addAll(r.supportingLocators());
+        for (String locator : locators) {
+            CatalogUnit own = ownRun.get(locator);
+            CatalogUnit shown = canonical.get(locator);
+            if (own == null || (shown != null && shown.bodyHash().equals(own.bodyHash()))) {
+                continue;
+            }
+            if (view == canonical) {
+                view = new HashMap<>(canonical);
+            }
+            view.put(locator, own);
         }
-        Map<String, CatalogUnit> view = new HashMap<>(canonical);
-        view.put(r.unitLocator(), own);
         return view;
     }
 }

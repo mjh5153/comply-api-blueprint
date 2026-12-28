@@ -300,6 +300,28 @@ class CarryForwardPlanTest {
 
     @Test
     @Tag("RKG-14")
+    void RKG14_aStaleCopyRuleWhoseSupportingTextDiffersIsNotCarriedIdentical() {
+        // The copy's own unit a/1 matches the crawler, but its supporting unit a/1/s does not: the rule was accepted
+        // against "s-old", so it must not be silently bound to the crawler's "s-new".
+        List<CatalogUnit> old = List.of(unit("a/1", OLD_A, "a1"), unit("a/1/s", OLD_A, "s-new"),
+                copyUnit("a/1", COPY, "a1"), copyUnit("a/1/s", COPY, "s-old"));
+        List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1"), unit("a/1/s", NEW_A, "s-new"),
+                copyUnit("a/1", COPY, "a1"), copyUnit("a/1/s", COPY, "s-old"));
+        CarryForwardPlan plan = CarryForwardPlan.of(new CarryForwardInputs(NEW_A, old, fresh,
+                List.of(rule("a/1", COPY, "a/1/s")), List.of(), List.of()));
+
+        assertThat(plan.droppedCopyRuns()).containsExactly(COPY);
+        assertThat(plan.rules()).isEmpty();
+        assertThat(plan.findings()).containsExactly(FindingCode.CARRY_DECISION_MISSING);
+        assertThat(plan.pending()).singleElement().satisfies(u -> {
+            assertThat(u.changeKind()).isEqualTo(ChangeKind.SUPPORT_CHANGED);
+            assertThat(u.changedLocators()).containsExactly("a/1/s");
+            assertThat(u.newUnitRunId()).isEqualTo(NEW_A);
+        });
+    }
+
+    @Test
+    @Tag("RKG-14")
     void RKG14_aKeptRuleOfADroppedCopyIsCarriedOntoTheCrawlerRun() {
         List<CatalogUnit> old = List.of(unit("a/1", OLD_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
         List<CatalogUnit> fresh = List.of(unit("a/1", NEW_A, "a1-new"), copyUnit("a/1", COPY, "a1"));
