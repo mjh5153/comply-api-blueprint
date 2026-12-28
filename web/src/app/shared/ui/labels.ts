@@ -72,6 +72,7 @@ export const VALIDATION_FINDING_LABELS: Record<ValidationFinding, string> = {
   FACT_UNDEFINED: 'An accepted rule uses a fact the catalog does not define',
   CARRY_DECISION_MISSING: 'A changed rule needs a keep or retire decision',
   RULE_UNIT_AMBIGUOUS: 'More than one rule was accepted for the same unit',
+  STALE_COPY: 'This copy no longer matches the crawler text',
 };
 
 const ACTION_LABELS: Record<string, string> = {

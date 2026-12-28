@@ -13,6 +13,7 @@ describe('labels', () => {
     expect(draftStateLabel('HUMAN_APPROVED')).toBe('Approved');
     expect(proposalStatusLabel('AI_PROPOSED')).toBe('Awaiting review');
     expect(validationFindingLabel('PROPOSAL_UNDECIDED')).toBe('Some AI proposals are not decided yet');
+    expect(validationFindingLabel('STALE_COPY')).toBe('This copy no longer matches the crawler text');
     expect(actionLabel('PUBLISH')).toBe('Publish draft');
   });
 

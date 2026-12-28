@@ -11,12 +11,15 @@ import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.testing.ReviewSeeds;
+import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.runtime.api.security.TestTenantAuthenticator;
 import io.github.mjh5153.comply.runtime.api.web.AdminProblems;
 import io.github.mjh5153.comply.shared.domain.TenantId;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,7 +41,7 @@ import org.yaml.snakeyaml.Yaml;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Implements({"TEST-17", "RGW-API-03"})
+@Implements({"TEST-17", "RGW-API-03", "RKG-13"})
 class AdminCatalogContractIT {
     static final ObjectMapper JSON = new ObjectMapper();
     static final String SPEC = "/openapi/admin-catalog.yaml";
@@ -136,6 +139,16 @@ class AdminCatalogContractIT {
             assertThat(schema(document, "Problem").validate(JSON.valueToTree(AdminProblems.of(code).getBody())))
                     .as(code.name()).isEmpty();
         }
+        assertThat(documented).isEqualTo(expected);
+    }
+
+    @Test
+    @Tag("RKG-13")
+    void RKG13_everyFindingCodeIsInTheDocumentedFindingsEnum() throws IOException {
+        JsonNode items = document().at("/components/schemas/ReviewResponse/properties/findings/items/enum");
+        List<String> documented = new ArrayList<>();
+        items.forEach(c -> documented.add(c.asText()));
+        List<String> expected = Arrays.stream(FindingCode.values()).map(Enum::name).toList();
         assertThat(documented).isEqualTo(expected);
     }
 
