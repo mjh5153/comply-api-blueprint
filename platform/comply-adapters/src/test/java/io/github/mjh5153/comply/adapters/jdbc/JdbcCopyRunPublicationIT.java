@@ -64,6 +64,15 @@ class JdbcCopyRunPublicationIT {
 
         assertThat(w.ruleOrigins(b.rulesetVersionId().value())).containsExactly("nist:ac-1=CARRIED_IDENTICAL");
         assertThat(ruleRun(b, w.loc("nist:ac-1"))).isEqualTo(w.runId("a2"));
+
+        // No copy was stale in any of these publications, so none wrote a catalog.copy_dropped event.
+        Integer dropped = DB.admin().sql("""
+                        select count(*) from comply.catalog_audit_event
+                        where action = 'catalog.copy_dropped' and target_version in (:versions)""")
+                .param("versions", List.of(c.catalogVersionId().value(), a2.catalogVersionId().value(),
+                        b.catalogVersionId().value()))
+                .query(Integer.class).single();
+        assertThat(dropped).isZero();
     }
 
     @Test
