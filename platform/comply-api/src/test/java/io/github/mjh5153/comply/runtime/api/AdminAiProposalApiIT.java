@@ -67,6 +67,18 @@ class AdminAiProposalApiIT {
         AiTestConfiguration.assertProblem(response, status, code);
     }
 
+    /**
+     * The rules the draft's own publication accepted. Carry-forward (RKG-0) also copies earlier rulesets' rules on
+     * the shared nist source into the new ruleset, and which earlier rules exist depends on the order the test classes
+     * share the database in, so the ruleset's rule_count is not this draft's alone.
+     */
+    static long acceptedRulesPublishedFor(UUID draft) {
+        return DB.admin().sql("SELECT count(*) FROM comply.catalog_rule c "
+                        + "JOIN comply.ruleset_version r ON r.ruleset_version_id = c.ruleset_version_id "
+                        + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
+                        + "WHERE v.draft_id = :d AND c.origin = 'ACCEPTED'").param("d", draft).query(Long.class).single();
+    }
+
     @Test
     @Tag("FR-06")
     @Tag("DOM-04")
@@ -112,10 +124,7 @@ class AdminAiProposalApiIT {
         assertThat(exchange(HttpMethod.POST, draft + "/approve", SECOND_REVIEWER, null).getStatusCode().value())
                 .isEqualTo(200);
         assertThat(exchange(HttpMethod.POST, draft + "/publish", PUBLISHER, null).getStatusCode().value()).isEqualTo(200);
-        assertThat(SEEDS.count("catalog_rule")).isEqualTo(rulesBefore + 1);
-        assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
-                        + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
-                        + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isEqualTo(1);
+        assertThat(acceptedRulesPublishedFor(draft)).isEqualTo(1);
     }
 
     @Test
@@ -171,9 +180,7 @@ class AdminAiProposalApiIT {
                 .isEqualTo(200);
         assertThat(exchange(HttpMethod.POST, draft + "/publish", PUBLISHER, null).getStatusCode().value()).isEqualTo(200);
         assertThat(SEEDS.state(draft)).isEqualTo("PUBLISHED");
-        assertThat(DB.admin().sql("SELECT r.rule_count FROM comply.ruleset_version r "
-                        + "JOIN comply.catalog_version v ON v.catalog_version_id = r.catalog_version_id "
-                        + "WHERE v.draft_id = :d").param("d", draft).query(Integer.class).single()).isZero();
+        assertThat(acceptedRulesPublishedFor(draft)).isZero();
     }
 
     @Test
