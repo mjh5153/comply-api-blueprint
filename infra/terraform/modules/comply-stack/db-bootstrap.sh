@@ -17,7 +17,7 @@
 #            ecfr:45/164) whose subtree holds 1 to 4 REQUIREMENT or APPLICABILITY units, with their demo status
 #   ai-usage <draft id>     as comply_migrator, read-only: the draft's agent runs, model calls, tokens, cost and
 #            proposal counts (RGW-5 cost table)
-#   carry-precheck          as comply_migrator, read-only: the three checks to run before the V15 deploy
+#   carry-precheck          as comply_migrator, read-only: the pre-V15 checks plus copy-run status (RKG-0b)
 #            (docs/runbooks/carry-forward.md): duplicate rules per locator in a ruleset, rules earlier publications
 #            dropped for an identical unit, and duplicate locators across the current catalog's member runs
 # Passwords come only from Secret Manager env references. psql reads them with \getenv, so they never appear in
@@ -374,11 +374,19 @@ WITH dup_rule AS (
   where not exists (select 1 from comply.catalog_rule c
                     where c.ruleset_version_id = cp.ruleset_version_id and c.unit_locator = old.unit_locator)
   group by old.unit_locator, d.run_id, cur_member.run_id
-), dup_locator AS (
-  select nu.locator, count(distinct nu.run_id) as n from comply.current_published cp
+), members AS (
+  select m.run_id, r.request_key IN ('rgw5-sample', 'demo') as copy from comply.current_published cp
   join comply.catalog_version_member m on m.catalog_version_id = cp.catalog_version_id
-  join comply.normalized_unit nu on nu.run_id = m.run_id
-  group by nu.locator having count(distinct nu.run_id) > 1
+  join comply.normalization_run r on r.run_id = m.run_id
+), crawler_unit AS (
+  select nu.locator, nu.body from members mm join comply.normalized_unit nu on nu.run_id = mm.run_id
+  where not mm.copy
+), dup_locator AS (
+  select locator, count(distinct body) as n from crawler_unit group by locator having count(distinct body) > 1
+), copy_unit AS (
+  select nu.run_id::text as run, nu.locator,
+         exists (select 1 from crawler_unit c where c.locator = nu.locator and c.body = nu.body) as same
+  from members mm join comply.normalized_unit nu on nu.run_id = mm.run_id where mm.copy
 ), lines AS (
   select 0 as grp, '' as k, 'current|' || coalesce((select cp.catalog_version_id::text || '|' || cp.ruleset_version_id::text
                                                     from comply.current_published cp), '-|-') as line
@@ -386,8 +394,12 @@ WITH dup_rule AS (
   union all select 2, unit_locator || old_run, 'dropped|' || unit_locator || '|' || old_run || '|' || current_run
               from dropped
   union all select 3, locator, 'dup-locator|' || locator || '|' || n from dup_locator
-  union all select 4, '', 'summary|dup-rule|' || (select count(*) from dup_rule) || '|dropped|'
+  union all select 4, run || locator, 'same-copy|' || run || '|' || locator from copy_unit where same
+  union all select 5, run || locator, 'stale-copy|' || run || '|' || locator from copy_unit where not same
+  union all select 6, '', 'summary|dup-rule|' || (select count(*) from dup_rule) || '|dropped|'
                           || (select count(*) from dropped) || '|dup-locator|' || (select count(*) from dup_locator)
+                          || '|same-copy|' || (select count(*) from copy_unit where same)
+                          || '|stale-copy|' || (select count(*) from copy_unit where not same)
 )
 SELECT line FROM lines ORDER BY grp, k COLLATE "C";
 SQL

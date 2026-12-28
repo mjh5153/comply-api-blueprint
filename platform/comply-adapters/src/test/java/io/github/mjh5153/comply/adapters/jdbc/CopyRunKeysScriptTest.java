@@ -31,7 +31,7 @@ class CopyRunKeysScriptTest {
             lists.add(Arrays.stream(m.group(1).split(","))
                     .map(s -> s.trim().replaceAll("^'|'$", "")).toList());
         }
-        assertThat(lists).as("request_key IN lists in db-bootstrap.sh").hasSizeGreaterThanOrEqualTo(2)
+        assertThat(lists).as("request_key IN lists in db-bootstrap.sh").hasSizeGreaterThanOrEqualTo(3)
                 .allSatisfy(l -> assertThat(l).containsExactlyElementsOf(CopyRun.REQUEST_KEYS));
     }
 }

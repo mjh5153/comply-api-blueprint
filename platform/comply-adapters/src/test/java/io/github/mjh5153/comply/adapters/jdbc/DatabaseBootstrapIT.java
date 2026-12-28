@@ -32,7 +32,7 @@ import org.testcontainers.utility.MountableFile;
  * Runs infra/terraform/modules/comply-stack/db-bootstrap.sh inside a fresh postgres:16-alpine container, as the
  * comply-db-bootstrap Cloud Run job runs it: logins and passwords from the environment, never printed.
  */
-@Implements({"GCP-08", "GCP-10", "DEC-IDP", "RGW-OPS-01", "RKG-07"})
+@Implements({"GCP-08", "GCP-10", "DEC-IDP", "RGW-OPS-01", "RKG-07", "RKG-15"})
 // The login test runs first: it proves post-v1 refuses to run before Flyway V1 on the shared container.
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DatabaseBootstrapIT {
@@ -601,18 +601,29 @@ class DatabaseBootstrapIT {
     @Test
     @Order(8)
     @Tag("RKG-07")
-    void RKG07_theCarryPrecheckStepReportsDuplicateLocatorsAcrossCurrentMembersReadOnly() throws Exception {
+    @Tag("RKG-15")
+    void RKG07_RKG15_theCarryPrecheckStepReportsCrawlerConflictsAndCopiesReadOnly() throws Exception {
         bootstrapped();
         JdbcClient admin = as("postgres", SECRETS.get("COMPLY_DB_ADMIN_PASSWORD"));
 
         Container.ExecResult before = run("carry-precheck", Map.of());
         assertThat(before.getExitCode()).as(before.getStderr()).isZero();
-        assertThat(before.getStdout().lines().filter(l -> !l.isBlank()))
-                .as("nothing published yet").containsExactly("current|-|-", "summary|dup-rule|0|dropped|0|dup-locator|0");
+        assertThat(before.getStdout().lines().filter(l -> !l.isBlank())).as("nothing published yet").containsExactly(
+                "current|-|-", "summary|dup-rule|0|dropped|0|dup-locator|0|same-copy|0|stale-copy|0");
 
-        String shared = "ecfr:45/164/C/164.312(z)";
-        UUID a = hipaaRun(admin, "precheck-a", "2026-12-25T00:00:00Z", List.<String[]>of(unit(shared, null, "REQUIREMENT")));
-        UUID b = hipaaRun(admin, "precheck-b", "2026-12-25T00:00:01Z", List.<String[]>of(unit(shared, null, "REQUIREMENT")));
+        String same = "ecfr:45/164/C/164.312(z)";
+        String stale = "ecfr:45/164/C/164.312(y)";
+        String conflict = "ecfr:45/164/C/164.312(x)";
+        UUID a = hipaaRun(admin, "precheck-a", "2026-12-25T00:00:00Z", List.of(
+                unitWithBody(same, null, "REQUIREMENT", "{\"text\": \"z\"}"),
+                unitWithBody(stale, null, "REQUIREMENT", "{\"text\": \"y\"}"),
+                unitWithBody(conflict, null, "REQUIREMENT", "{\"text\": \"x\"}")));
+        UUID b = hipaaRun(admin, "precheck-b", "2026-12-25T00:00:01Z", List.<String[]>of(
+                unitWithBody(conflict, null, "REQUIREMENT", "{\"text\": \"x2\"}")));
+        UUID demo = hipaaRun(admin, "demo", "2026-12-25T00:00:02Z", List.<String[]>of(
+                unitWithBody(same, null, "REQUIREMENT", "{\"text\": \"z\"}")));
+        UUID sample = hipaaRun(admin, "rgw5-sample", "2026-12-25T00:00:03Z", List.<String[]>of(
+                unitWithBody(stale, null, "REQUIREMENT", "{\"text\": \"y-old\"}")));
         UUID draft = UUID.randomUUID();
         admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
                 + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", a).update();
@@ -623,7 +634,7 @@ class DatabaseBootstrapIT {
         admin.sql("""
                 insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, published_at)
                 values ('catalog_2026_12_25_1', :d, null, 'precheck-test', now())""").param("d", draft).update();
-        for (UUID member : List.of(a, b)) {
+        for (UUID member : List.of(a, b, demo, sample)) {
             admin.sql("insert into comply.catalog_version_member (catalog_version_id, run_id) "
                     + "values ('catalog_2026_12_25_1', :r)").param("r", member).update();
         }
@@ -641,8 +652,10 @@ class DatabaseBootstrapIT {
         assertThat(found.getExitCode()).as(found.getStderr()).isZero();
         assertThat(found.getStdout().lines().filter(l -> !l.isBlank())).containsExactly(
                 "current|catalog_2026_12_25_1|ruleset_2026_12_25_1",
-                "dup-locator|" + shared + "|2",
-                "summary|dup-rule|0|dropped|0|dup-locator|1");
+                "dup-locator|" + conflict + "|2",
+                "same-copy|" + demo + "|" + same,
+                "stale-copy|" + sample + "|" + stale,
+                "summary|dup-rule|0|dropped|0|dup-locator|1|same-copy|1|stale-copy|1");
         assertThat(count(admin, "catalog_draft")).as("read-only").isEqualTo(drafts);
         assertThat(count(admin, "catalog_rule")).as("read-only").isEqualTo(rules);
     }
