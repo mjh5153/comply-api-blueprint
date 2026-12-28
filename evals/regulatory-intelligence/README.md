@@ -25,7 +25,8 @@ expectations can be kept outside the repository.
 
 - `<split>/inputs.jsonl`: `caseId`, `revision`, `split`, `source` {`type`, `author`, `labelStatus`}, `tags`
   {`stage`, `risk`[]}, `inputs` {`predicates` (name → `{"fact", "equals"}`), `steps` (ordered script: `run`,
-  `propose`, `accept`, `reject`, `decide`, `validate`, `approve`, `publish`, `release`, `legacyRelease`)}.
+  `copy`, `propose`, `accept`, `reject`, `decide`, `validate`, `approve`, `publish`, `release`, `legacyRelease`)}. `copy` copies the unit `root` and its descendants from the run of draft `from` verbatim
+  into a new copy run whose request key `request` is `rgw5-sample` or `demo`, as db-bootstrap's sample and demo steps do.
 - `<split>/expectations.jsonl`: `caseId`, `revision`, `expectations` {`results` per reported step: `step`,
   `outcome`, `findings`, `error`, optional `rules` and `counts`; optional `forbiddenRules`}.
 - `schemas/`: JSON Schemas for inputs, expectations, outputs and result rows. `EvalDatasetFilesTest` validates

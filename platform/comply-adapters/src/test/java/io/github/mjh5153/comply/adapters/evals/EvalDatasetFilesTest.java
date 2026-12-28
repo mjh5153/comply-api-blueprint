@@ -44,7 +44,7 @@ class EvalDatasetFilesTest {
 
     @Test
     @Tag("RKG-11")
-    void RKG11_theRegressionSplitHoldsTheDefectAndHistoryCasesAndDevTheOtherFourteen() throws Exception {
+    void RKG11_theRegressionSplitHoldsTheDefectAndHistoryCasesAndDevTheOtherCases() throws Exception {
         assertThat(EvalDataset.load(ROOT, "regression")).extracting(EvalCase::caseId)
                 .containsExactly("carry-003", "carry-013");
         assertThat(EvalDataset.load(ROOT, "dev")).extracting(EvalCase::caseId).containsExactly("carry-001",
