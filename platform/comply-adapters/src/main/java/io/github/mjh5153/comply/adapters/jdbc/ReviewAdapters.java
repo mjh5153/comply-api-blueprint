@@ -10,11 +10,16 @@ import org.springframework.context.annotation.Configuration;
 
 /** Review and publication adapters; imported by comply-api only (decision 10). */
 @Configuration(proxyBeanMethods = false)
-@Implements({"ARCH-02", "AGT-29", "DATA-17", "RGW-API-06", "RKG-08"})
+@Implements({"ARCH-02", "AGT-29", "DATA-17", "RGW-API-06", "RKG-08", "RKG-22"})
 public class ReviewAdapters {
     @Bean
     JdbcReviewReadRepository jdbcReviewReadRepository(DataSource dataSource) {
         return new JdbcReviewReadRepository(dataSource);
+    }
+
+    @Bean
+    JdbcCatalogDiffReadRepository jdbcCatalogDiffReadRepository(DataSource dataSource) {
+        return new JdbcCatalogDiffReadRepository(dataSource);
     }
 
     @Bean

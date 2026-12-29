@@ -1,4 +1,4 @@
-# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05, RGW-API-01, RGW-API-02, RGW-API-03, RGW-API-04, RGW-API-07, RKG-08, RKG-09
+# implements: TEST-17, SCAN-07, FR-13, FR-06, NG-05, RGW-API-01, RGW-API-02, RGW-API-03, RGW-API-04, RGW-API-07, RKG-08, RKG-09, RKG-22
 openapi: 3.1.0
 info:
   title: Comply admin catalog review
@@ -88,6 +88,31 @@ paths:
         "409": {$ref: '#/components/responses/Problem'}
         "422": {$ref: '#/components/responses/Problem'}
         "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-drafts/{draftId}/diff:
+    get:
+      operationId: previewCatalogDiff
+      description: The diff publishing this draft now would store, computed read-only. Plan findings omit the rule diff.
+      parameters: [{$ref: '#/components/parameters/draftId'}]
+      responses:
+        "200": {description: Diff preview, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogDiff'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "409": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-versions/{catalogVersionId}/diff:
+    get:
+      operationId: getCatalogDiff
+      description: The diff stored with a published catalog version.
+      parameters: [{$ref: '#/components/parameters/catalogVersionId'}]
+      responses:
+        "200": {description: Stored diff, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogDiff'}}}}
+        "400": {$ref: '#/components/responses/Problem'}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "404": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
   /v1/admin/catalog-drafts/{draftId}/ai-proposals:
     post:
       operationId: startAiProposalRun
@@ -169,6 +194,7 @@ components:
     bearer: {type: http, scheme: bearer}
   parameters:
     draftId: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+    catalogVersionId: {name: catalogVersionId, in: path, required: true, schema: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}}
     proposalId: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     cursor: {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 4096, pattern: '^[A-Za-z0-9_-]+$'}}
     limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
@@ -210,6 +236,101 @@ components:
         rulesetVersionId: {type: string, pattern: '^ruleset_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
         acknowledgment: {const: PUBLISHED_COMMITTED}
         carryForward: {$ref: '#/components/schemas/CarryCounts'}
+    CatalogDiff:
+      type: object
+      additionalProperties: false
+      description: A catalog diff. No unit text is returned, only hashes and locators. significanceReviewed is always false.
+      required: [kind, normalizerVersion, contentHash, findings, rulesIncluded, counts, units, rules, candidates, runs]
+      properties:
+        kind: {enum: [DRAFT_PREVIEW, STORED]}
+        fromCatalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
+        toCatalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64}
+        normalizerVersion: {type: integer, minimum: 1}
+        contentHash: {type: string}
+        computedAt: {type: string, format: date-time}
+        source: {enum: [PUBLISH, BACKFILL]}
+        findings:
+          type: array
+          items: {enum: [RUN_NOT_SUCCEEDED, UNIT_SCHEMA_INVALID, LOCATOR_MISSING, DUPLICATE_CITATION, CURRENT_CONFLICT,
+                         STALE_DRAFT, PROPOSAL_UNDECIDED, PREDICATE_INVALID, FACT_UNDEFINED,
+                         CARRY_DECISION_MISSING, RULE_UNIT_AMBIGUOUS, STALE_COPY, RETIRED_RULE_RESURRECTION]}
+        rulesIncluded: {type: boolean}
+        counts:
+          type: object
+          additionalProperties: false
+          required: [unitAdded, unitRemoved, unitTextChanged, unitFormatOnly, unitMoved, ruleNew, ruleCarried,
+                     ruleChanged, ruleReaccepted, ruleRetired, ruleNotCarried, candidateCount]
+          properties:
+            unitAdded: {type: integer, minimum: 0}
+            unitRemoved: {type: integer, minimum: 0}
+            unitTextChanged: {type: integer, minimum: 0}
+            unitFormatOnly: {type: integer, minimum: 0}
+            unitMoved: {type: integer, minimum: 0}
+            ruleNew: {type: integer, minimum: 0}
+            ruleCarried: {type: integer, minimum: 0}
+            ruleChanged: {type: integer, minimum: 0}
+            ruleReaccepted: {type: integer, minimum: 0}
+            ruleRetired: {type: integer, minimum: 0}
+            ruleNotCarried: {type: integer, minimum: 0}
+            candidateCount: {type: integer, minimum: 0}
+        units:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [locator, changeKind, moved, reordered, significanceReviewed]
+            properties:
+              locator: {type: string}
+              changeKind: {enum: [ADDED, REMOVED, TEXT_CHANGED, FORMAT_ONLY, UNCHANGED_TEXT]}
+              moved: {type: boolean}
+              reordered: {type: boolean}
+              beforeRunId: {type: string, format: uuid}
+              afterRunId: {type: string, format: uuid}
+              beforeBodyHash: {type: string}
+              afterBodyHash: {type: string}
+              beforeParent: {type: string}
+              afterParent: {type: string}
+              beforeKind: {type: string}
+              afterKind: {type: string}
+              effectiveFlag: {enum: [FUTURE_EFFECTIVE, EFFECTIVE_UNKNOWN]}
+              significanceReviewed: {const: false}
+        rules:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [unitLocator, ruleChange]
+            properties:
+              unitLocator: {type: string}
+              ruleChange: {enum: [NEW, CARRIED_IDENTICAL, CARRIED_BY_DECISION, PREDICATE_CHANGED, REACCEPTED, RETIRED, NOT_CARRIED]}
+              beforeRuleId: {type: string, format: uuid}
+              afterRuleId: {type: string, format: uuid}
+              beforePredicateHash: {type: string}
+              afterPredicateHash: {type: string}
+        candidates:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, removedLocators, addedLocators, normalizedHash]
+            properties:
+              kind: {enum: [RENUMBER, SPLIT, MERGE]}
+              removedLocators: {type: array, items: {type: string}}
+              addedLocators: {type: array, items: {type: string}}
+              normalizedHash: {type: string}
+        runs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [side, runId, sourceId, requestKey]
+            properties:
+              side: {enum: [BEFORE, AFTER]}
+              runId: {type: string, format: uuid}
+              sourceId: {type: string}
+              requestKey: {type: string}
+              sourcePublished: {type: string, format: date-time}
+              sourceEffective: {type: string, format: date-time}
     Problem:
       type: object
       required: [type, title, status]
@@ -220,7 +341,7 @@ components:
         code:
           enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
                  ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE, PROPOSAL_NOT_FOUND,
-                 FEATURE_DISABLED, CARRY_NOT_PENDING, CARRY_BASE_CHANGED]
+                 FEATURE_DISABLED, CARRY_NOT_PENDING, CARRY_BASE_CHANGED, DIFF_NOT_FOUND]
     StartRunResponse:
       type: object
       additionalProperties: false

@@ -8,7 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 /** Maps workflow error codes to problem responses: fixed titles, never a cause or request content (OBS-03). */
-@Implements({"FR-13", "SCAN-07", "OBS-03", "RKG-08"})
+@Implements({"FR-13", "SCAN-07", "OBS-03", "RKG-08", "RKG-22"})
 public final class AdminProblems {
     private AdminProblems() {
     }
@@ -30,6 +30,7 @@ public final class AdminProblems {
             case DRAFT_NOT_FOUND:
             case PROPOSAL_NOT_FOUND:
             case FEATURE_DISABLED:
+            case DIFF_NOT_FOUND:
                 return 404;
             case ILLEGAL_TRANSITION:
             case CONCURRENT_UPDATE:
@@ -71,6 +72,8 @@ public final class AdminProblems {
                 return "That unit has no rule waiting for a carry-forward decision";
             case CARRY_BASE_CHANGED:
                 return "The rule or its text changed since it was read; read again";
+            case DIFF_NOT_FOUND:
+                return "No diff is stored for that catalog version";
             default:
                 throw new IllegalArgumentException("unmapped code");
         }

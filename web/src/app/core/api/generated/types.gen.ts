@@ -27,11 +27,78 @@ export type ReviewResponse = {
     carryForward?: CarryCounts;
 };
 
+/**
+ * A catalog diff. No unit text is returned, only hashes and locators. significanceReviewed is always false.
+ */
+export type CatalogDiff = {
+    kind: 'DRAFT_PREVIEW' | 'STORED';
+    fromCatalogVersionId?: string;
+    toCatalogVersionId?: string;
+    normalizerVersion: number;
+    contentHash: string;
+    computedAt?: string;
+    source?: 'PUBLISH' | 'BACKFILL';
+    findings: Array<'RUN_NOT_SUCCEEDED' | 'UNIT_SCHEMA_INVALID' | 'LOCATOR_MISSING' | 'DUPLICATE_CITATION' | 'CURRENT_CONFLICT' | 'STALE_DRAFT' | 'PROPOSAL_UNDECIDED' | 'PREDICATE_INVALID' | 'FACT_UNDEFINED' | 'CARRY_DECISION_MISSING' | 'RULE_UNIT_AMBIGUOUS' | 'STALE_COPY' | 'RETIRED_RULE_RESURRECTION'>;
+    rulesIncluded: boolean;
+    counts: {
+        unitAdded: number;
+        unitRemoved: number;
+        unitTextChanged: number;
+        unitFormatOnly: number;
+        unitMoved: number;
+        ruleNew: number;
+        ruleCarried: number;
+        ruleChanged: number;
+        ruleReaccepted: number;
+        ruleRetired: number;
+        ruleNotCarried: number;
+        candidateCount: number;
+    };
+    units: Array<{
+        locator: string;
+        changeKind: 'ADDED' | 'REMOVED' | 'TEXT_CHANGED' | 'FORMAT_ONLY' | 'UNCHANGED_TEXT';
+        moved: boolean;
+        reordered: boolean;
+        beforeRunId?: string;
+        afterRunId?: string;
+        beforeBodyHash?: string;
+        afterBodyHash?: string;
+        beforeParent?: string;
+        afterParent?: string;
+        beforeKind?: string;
+        afterKind?: string;
+        effectiveFlag?: 'FUTURE_EFFECTIVE' | 'EFFECTIVE_UNKNOWN';
+        significanceReviewed: false;
+    }>;
+    rules: Array<{
+        unitLocator: string;
+        ruleChange: 'NEW' | 'CARRIED_IDENTICAL' | 'CARRIED_BY_DECISION' | 'PREDICATE_CHANGED' | 'REACCEPTED' | 'RETIRED' | 'NOT_CARRIED';
+        beforeRuleId?: string;
+        afterRuleId?: string;
+        beforePredicateHash?: string;
+        afterPredicateHash?: string;
+    }>;
+    candidates: Array<{
+        kind: 'RENUMBER' | 'SPLIT' | 'MERGE';
+        removedLocators: Array<string>;
+        addedLocators: Array<string>;
+        normalizedHash: string;
+    }>;
+    runs: Array<{
+        side: 'BEFORE' | 'AFTER';
+        runId: string;
+        sourceId: string;
+        requestKey: string;
+        sourcePublished?: string;
+        sourceEffective?: string;
+    }>;
+};
+
 export type Problem = {
     type: string;
     title: string;
     status: number;
-    code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED' | 'CARRY_NOT_PENDING' | 'CARRY_BASE_CHANGED';
+    code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED' | 'CARRY_NOT_PENDING' | 'CARRY_BASE_CHANGED' | 'DIFF_NOT_FOUND';
 };
 
 export type StartRunResponse = {
@@ -218,6 +285,8 @@ export type CarryDecision = {
 };
 
 export type DraftId = string;
+
+export type CatalogVersionId = string;
 
 export type ProposalId = string;
 
@@ -590,6 +659,96 @@ export type DecideCarryResponses = {
 };
 
 export type DecideCarryResponse = DecideCarryResponses[keyof DecideCarryResponses];
+
+export type PreviewCatalogDiffData = {
+    body?: never;
+    path: {
+        draftId: string;
+    };
+    query?: never;
+    url: '/v1/admin/catalog-drafts/{draftId}/diff';
+};
+
+export type PreviewCatalogDiffErrors = {
+    /**
+     * RFC 9457 problem
+     */
+    400: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    401: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    403: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    404: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    409: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    503: Problem;
+};
+
+export type PreviewCatalogDiffError = PreviewCatalogDiffErrors[keyof PreviewCatalogDiffErrors];
+
+export type PreviewCatalogDiffResponses = {
+    /**
+     * Diff preview
+     */
+    200: CatalogDiff;
+};
+
+export type PreviewCatalogDiffResponse = PreviewCatalogDiffResponses[keyof PreviewCatalogDiffResponses];
+
+export type GetCatalogDiffData = {
+    body?: never;
+    path: {
+        catalogVersionId: string;
+    };
+    query?: never;
+    url: '/v1/admin/catalog-versions/{catalogVersionId}/diff';
+};
+
+export type GetCatalogDiffErrors = {
+    /**
+     * RFC 9457 problem
+     */
+    400: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    401: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    403: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    404: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    503: Problem;
+};
+
+export type GetCatalogDiffError = GetCatalogDiffErrors[keyof GetCatalogDiffErrors];
+
+export type GetCatalogDiffResponses = {
+    /**
+     * Stored diff
+     */
+    200: CatalogDiff;
+};
+
+export type GetCatalogDiffResponse = GetCatalogDiffResponses[keyof GetCatalogDiffResponses];
 
 export type ListAiProposalsData = {
     body?: never;
