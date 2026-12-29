@@ -10,12 +10,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14"})
+@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14", "RKG-24"})
 class CarryForwardPlanTest {
     static final UUID OLD_A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     static final UUID NEW_A = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
@@ -358,5 +359,40 @@ class CarryForwardPlanTest {
 
         assertThat(CarryForwardPlan.baseHash(r, old, fresh)).isEqualTo(CarryForwardPlan.baseHash(r, old, fresh));
         assertThat(CarryForwardPlan.baseHash(r, old, fresh)).isNotEqualTo(CarryForwardPlan.baseHash(r, old, fresher));
+    }
+
+    private static CarryForwardInputs withRetired(CarryForwardInputs in, Set<UUID> retired) {
+        return new CarryForwardInputs(in.newRunId(), in.oldCatalog(), in.newCatalog(), in.baseRules(), in.accepted(),
+                in.decisions(), retired);
+    }
+
+    /** RKG-24: a base rule whose proposal a reviewer retired in a published draft is not carried again. */
+    @Test
+    @Tag("RKG-24")
+    void RKG24_aRetiredRuleReadByLookBackRefusesThePlan() {
+        BaseRule retired = rule("a/1", OLD_A, "a/1");
+        CarryForwardPlan plan = CarryForwardPlan.of(withRetired(inputs(
+                List.of(unit("a/1", NEW_A, "a1"), unit("a/2", NEW_A, "a2")),
+                List.of(retired, rule("b/1", RUN_B, "b/1")), List.of(), List.of()), Set.of(retired.proposalId())));
+
+        assertThat(plan.findings()).containsExactly(FindingCode.RETIRED_RULE_RESURRECTION);
+        assertThat(plan.rules()).extracting(PlannedRule::unitLocator).containsExactly("b/1");
+    }
+
+    @Test
+    @Tag("RKG-24")
+    void RKG24_aRetiredRuleReplacedByAnAcceptedRuleOrWhoseUnitWasRemovedRaisesNothing() {
+        BaseRule retired = rule("a/1", OLD_A, "a/1");
+        Set<UUID> ids = Set.of(retired.proposalId());
+
+        CarryForwardPlan replaced = CarryForwardPlan.of(withRetired(inputs(
+                List.of(unit("a/1", NEW_A, "a1")), List.of(retired), List.of(accepted("a/1", "a/1")), List.of()), ids));
+        assertThat(replaced.findings()).isEmpty();
+        assertThat(replaced.rules()).singleElement().extracting(PlannedRule::origin).isEqualTo(RuleOrigin.ACCEPTED);
+
+        CarryForwardPlan removed = CarryForwardPlan.of(withRetired(inputs(
+                List.of(unit("a/2", NEW_A, "a2")), List.of(retired), List.of(), List.of()), ids));
+        assertThat(removed.findings()).isEmpty();
+        assertThat(removed.counts().removedWithUnit()).isEqualTo(1);
     }
 }

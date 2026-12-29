@@ -73,6 +73,7 @@ export const VALIDATION_FINDING_LABELS: Record<ValidationFinding, string> = {
   CARRY_DECISION_MISSING: 'A changed rule needs a keep or retire decision',
   RULE_UNIT_AMBIGUOUS: 'More than one rule was accepted for the same unit',
   STALE_COPY: 'This copy no longer matches the crawler text',
+  RETIRED_RULE_RESURRECTION: 'A retired rule would come back; accept a new rule for this unit',
 };
 
 const ACTION_LABELS: Record<string, string> = {

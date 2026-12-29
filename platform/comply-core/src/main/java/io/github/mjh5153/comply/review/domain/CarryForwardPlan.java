@@ -19,7 +19,7 @@ import java.util.UUID;
  * so validation predicts publication exactly. RKG-0b: both catalogs pass MembershipCheck first; the crawler unit is
  * canonical.
  */
-@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14"})
+@Implements({"RKG-01", "RKG-02", "RKG-03", "RKG-04", "RKG-05", "RKG-12", "RKG-13", "RKG-14", "RKG-24"})
 public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decisionUnits, CarryCounts counts,
                                List<FindingCode> findings, List<UUID> droppedCopyRuns) {
     private static final String MISSING = "-";
@@ -88,6 +88,10 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
             CatalogUnit target = newCatalog.get(locator);
             if (target == null) {
                 removed++;
+                continue;
+            }
+            if (in.retiredProposals().contains(r.proposalId())) {
+                findings.add(FindingCode.RETIRED_RULE_RESURRECTION); // RKG-24: never carry a retired rule again
                 continue;
             }
             Map<String, CatalogUnit> old = ownView(r, oldCatalog, oldByRun);

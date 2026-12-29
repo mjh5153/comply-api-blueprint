@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -23,7 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * Loads CarryForwardInputs (spec §4) with the caller's connection and transaction: publication's SERIALIZABLE one,
  * or the review repository's read-only one. Body hashes are computed in SQL, so no unit text leaves the database.
  */
-@Implements({"RKG-01", "RKG-03", "RKG-12", "RKG-14"})
+@Implements({"RKG-01", "RKG-03", "RKG-12", "RKG-14", "RKG-24"})
 final class CarryForwardData {
     private CarryForwardData() {
     }
@@ -38,8 +39,25 @@ final class CarryForwardData {
             }
         }
         newRuns.add(newRun.runId());
-        return new CarryForwardInputs(newRun.runId(), units(jdbc, oldRuns), units(jdbc, newRuns),
-                baseRules(jdbc, oldRuns), accepted(jdbc, draftId), decisions(jdbc, draftId));
+        List<BaseRule> base = baseRules(jdbc, oldRuns);
+        return new CarryForwardInputs(newRun.runId(), units(jdbc, oldRuns), units(jdbc, newRuns), base,
+                accepted(jdbc, draftId), decisions(jdbc, draftId), retired(jdbc, base));
+    }
+
+    /** Proposals with an effective RETIRE decision in a draft that was published (RKG-24). */
+    static Set<UUID> retired(JdbcClient jdbc, List<BaseRule> base) {
+        if (base.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.sql("""
+                        select d.base_proposal_id from comply.rule_carry_decision d
+                        join comply.catalog_version v on v.draft_id = d.draft_id
+                        where d.base_proposal_id = any(:p)
+                          and d.decision = 'RETIRE'
+                          and d.decided_at = (select max(d2.decided_at) from comply.rule_carry_decision d2
+                                              where d2.draft_id = d.draft_id and d2.unit_locator = d.unit_locator)""")
+                .param("p", base.stream().map(BaseRule::proposalId).distinct().toArray(UUID[]::new))
+                .query(UUID.class).list());
     }
 
     static List<CatalogUnit> units(JdbcClient jdbc, List<UUID> runs) {

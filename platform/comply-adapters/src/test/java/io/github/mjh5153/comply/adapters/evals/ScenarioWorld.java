@@ -791,7 +791,7 @@ public final class ScenarioWorld {
         return runs.get(draft);
     }
 
-    UUID proposalId(String draft, String locator) {
+    public UUID proposalId(String draft, String locator) {
         return proposalId(draft, locator, FIRST_AGENT_RUN);
     }
 
