@@ -98,6 +98,10 @@ export type Problem = {
     type: string;
     title: string;
     status: number;
+    /**
+     * Present on the 409 for a draft that is already published: the version it produced.
+     */
+    catalogVersionId?: string;
     code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED' | 'CARRY_NOT_PENDING' | 'CARRY_BASE_CHANGED' | 'DIFF_NOT_FOUND';
 };
 

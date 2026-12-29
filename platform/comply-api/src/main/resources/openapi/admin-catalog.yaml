@@ -338,6 +338,7 @@ components:
         type: {type: string, pattern: '^urn:comply:problem:[a-z-]+$'}
         title: {type: string}
         status: {type: integer}
+        catalogVersionId: {type: string, pattern: '^catalog_\d{4}_\d{2}_\d{2}_[1-9]\d*$', maxLength: 64, description: "Present on the 409 for a draft that is already published: the version it produced."}
         code:
           enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
                  ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE, PROPOSAL_NOT_FOUND,

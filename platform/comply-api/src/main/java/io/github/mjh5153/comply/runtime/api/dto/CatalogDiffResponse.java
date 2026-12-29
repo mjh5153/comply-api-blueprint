@@ -3,6 +3,7 @@ package io.github.mjh5153.comply.runtime.api.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.review.application.DiffPreview;
+import io.github.mjh5153.comply.review.domain.CatalogDiff;
 import io.github.mjh5153.comply.review.domain.DiffCandidate;
 import io.github.mjh5153.comply.review.domain.DiffCounts;
 import io.github.mjh5153.comply.review.domain.DiffResult;
@@ -53,7 +54,7 @@ public record CatalogDiffResponse(String kind, String fromCatalogVersionId, Stri
 
     public static CatalogDiffResponse preview(DiffPreview p) {
         DiffResult r = p.result();
-        return new CatalogDiffResponse("DRAFT_PREVIEW", id(p.against()), null, 1, hash(r.contentHash()), null, null,
+        return new CatalogDiffResponse("DRAFT_PREVIEW", id(p.against()), null, CatalogDiff.NORMALIZER_VERSION, hash(r.contentHash()), null, null,
                 p.findings().stream().map(FindingCode::name).toList(), p.rulesIncluded(), counts(r.counts()),
                 units(r), rules(r), candidates(r), runs(r));
     }

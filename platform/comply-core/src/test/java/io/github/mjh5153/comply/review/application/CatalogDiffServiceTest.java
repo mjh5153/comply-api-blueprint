@@ -17,7 +17,6 @@ import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.ReviewErrorCode;
 import io.github.mjh5153.comply.review.domain.ReviewException;
-import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.review.domain.StoredDiff;
 import io.github.mjh5153.comply.review.domain.UnitChange;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
@@ -115,12 +114,35 @@ class CatalogDiffServiceTest {
         UUID draft = draft(b, "b", "body-b");
         store.setState(draft, DraftState.PUBLISHED);
 
+        diffs.published = CURRENT;
         assertThatThrownBy(() -> service.preview(ReviewFakes.reviewer("rev"), draft))
-                .isInstanceOfSatisfying(ReviewException.class,
-                        e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.ILLEGAL_TRANSITION));
+                .isInstanceOfSatisfying(ReviewException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ReviewErrorCode.ILLEGAL_TRANSITION);
+                    assertThat(e.catalogVersionId()).isEqualTo(CURRENT);
+                });
+        store.setState(draft, DraftState.WITHDRAWN);
+        assertThatThrownBy(() -> service.preview(ReviewFakes.reviewer("rev"), draft))
+                .isInstanceOfSatisfying(ReviewException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ReviewErrorCode.ILLEGAL_TRANSITION);
+                    assertThat(e.catalogVersionId()).isNull();
+                });
         assertThatThrownBy(() -> service.preview(ReviewFakes.reviewer("rev"), UUID.randomUUID()))
                 .isInstanceOfSatisfying(ReviewException.class,
                         e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.DRAFT_NOT_FOUND));
+    }
+
+    @Test
+    @Tag("RKG-22")
+    void RKG22_aPublicationLandingMidPreviewIsAConcurrentUpdate() {
+        MemberRun a = ReviewFakes.run("nist-sp-800-53-r5", "req-a", 'a');
+        MemberRun b = ReviewFakes.run("nist-sp-800-53-r5", "req-b", 'b');
+        current(a, "a", "body-a");
+        UUID draft = draft(b, "b", "body-b");
+        diffs.pointerAfterFirstRead = CatalogVersionId.of("catalog_2026_12_02_1");
+
+        assertThatThrownBy(() -> service.preview(ReviewFakes.reviewer("rev"), draft))
+                .isInstanceOfSatisfying(ReviewException.class,
+                        e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.CONCURRENT_UPDATE));
     }
 
     @Test
@@ -141,16 +163,24 @@ class CatalogDiffServiceTest {
                 e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.MISSING_ROLE));
         assertThatThrownBy(() -> service.stored(nobody, CURRENT)).isInstanceOfSatisfying(ReviewException.class,
                 e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.MISSING_ROLE));
-        assertThat(ReviewRole.values()).contains(ReviewRole.CATALOG_REVIEWER, ReviewRole.CATALOG_PUBLISHER);
     }
 
     private static final class FakeDiffs implements CatalogDiffReadRepository {
         CatalogVersionId current;
+        CatalogVersionId published;
+        /** When set, the pointer reads this after its first read: a publication landing mid-preview. */
+        CatalogVersionId pointerAfterFirstRead;
+        private boolean read;
         final Map<UUID, List<DiffUnit>> units = new HashMap<>();
 
         @Override
         public Optional<CatalogVersionId> currentCatalog() {
-            return Optional.ofNullable(current);
+            CatalogVersionId now = current;
+            if (pointerAfterFirstRead != null && read) {
+                now = pointerAfterFirstRead;
+            }
+            read = true;
+            return Optional.ofNullable(now);
         }
 
         @Override
@@ -176,7 +206,7 @@ class CatalogDiffServiceTest {
 
         @Override
         public Optional<CatalogVersionId> publishedVersionOf(UUID draftId) {
-            return Optional.empty();
+            return Optional.ofNullable(published);
         }
     }
 }

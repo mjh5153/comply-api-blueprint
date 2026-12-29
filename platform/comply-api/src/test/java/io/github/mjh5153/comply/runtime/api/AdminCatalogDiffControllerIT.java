@@ -141,11 +141,11 @@ class AdminCatalogDiffControllerIT {
         world.run("a1", "part-a", control("nist:ac-1", "Access policy"));
         world.propose("a1", "nist:ac-1", baseline("LOW"), "nist:ac-1");
         world.accept("a1", "nist:ac-1");
-        world.released("a1");
+        String version = world.released("a1").catalogVersionId().value();
 
-        AdminCarryForwardControllerIT.assertProblem(
-                get("/v1/admin/catalog-drafts/" + world.draftId("a1") + "/diff", REVIEWER), 409,
-                "ILLEGAL_TRANSITION");
+        ResponseEntity<String> published = get("/v1/admin/catalog-drafts/" + world.draftId("a1") + "/diff", REVIEWER);
+        AdminCarryForwardControllerIT.assertProblem(published, 409, "ILLEGAL_TRANSITION");
+        assertThat(JSON.readTree(published.getBody()).path("catalogVersionId").asText()).isEqualTo(version);
         AdminCarryForwardControllerIT.assertProblem(get("/v1/admin/catalog-drafts/" + UUID.randomUUID() + "/diff",
                 REVIEWER), 404, "DRAFT_NOT_FOUND");
         AdminCarryForwardControllerIT.assertProblem(get("/v1/admin/catalog-versions/catalog_1999_01_01_1/diff",

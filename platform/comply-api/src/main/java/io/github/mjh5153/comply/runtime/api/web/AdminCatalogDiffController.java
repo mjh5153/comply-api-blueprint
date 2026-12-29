@@ -11,9 +11,11 @@ import io.github.mjh5153.comply.runtime.api.dto.CatalogDiffResponse;
 import io.github.mjh5153.comply.runtime.api.security.OperatorAccess;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.tenancy.application.TenantContext;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,7 +62,13 @@ public class AdminCatalogDiffController {
 
     @ExceptionHandler(ReviewException.class)
     ResponseEntity<Map<String, Object>> reviewFailed(ReviewException e) {
-        return ReadParams.noStore(AdminProblems.of(e.code()));
+        ResponseEntity<Map<String, Object>> problem = AdminProblems.of(e.code());
+        if (e.catalogVersionId() == null) {
+            return ReadParams.noStore(problem);
+        }
+        Map<String, Object> body = new LinkedHashMap<>(problem.getBody());
+        body.put("catalogVersionId", e.catalogVersionId().value());
+        return ReadParams.noStore(ResponseEntity.status(problem.getStatusCode()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body));
     }
 
     @ExceptionHandler(AdminCatalogDraftController.InvalidRequest.class)
