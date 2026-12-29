@@ -191,7 +191,7 @@ final class DiffData {
         List<DiffUnitRow> units = jdbc.sql("""
                         select locator, change_kind, moved, reordered, before_run_id, after_run_id, before_body_hash,
                                after_body_hash, before_parent, after_parent, before_kind, after_kind, effective_flag
-                        from comply.catalog_diff_unit where diff_id = :d order by locator""")
+                        from comply.catalog_diff_unit where diff_id = :d""")
                 .param("d", id)
                 .query((rs, n) -> {
                     String flag = rs.getString("effective_flag");
@@ -206,7 +206,7 @@ final class DiffData {
         List<DiffRuleRow> rules = jdbc.sql("""
                         select unit_locator, rule_change, before_rule_id, after_rule_id, before_predicate_hash,
                                after_predicate_hash
-                        from comply.catalog_diff_rule where diff_id = :d order by unit_locator""")
+                        from comply.catalog_diff_rule where diff_id = :d""")
                 .param("d", id)
                 .query((rs, n) -> new DiffRuleRow(rs.getString("unit_locator"),
                         RuleChange.valueOf(rs.getString("rule_change")), rs.getObject("before_rule_id", UUID.class),
@@ -215,9 +215,7 @@ final class DiffData {
                 .list();
         List<DiffCandidate> candidates = jdbc.sql("""
                         select candidate_kind, removed_locators, added_locators, normalized_hash
-                        from comply.catalog_diff_candidate where diff_id = :d
-                        order by array_position(array['RENUMBER','SPLIT','MERGE'], candidate_kind),
-                                 removed_locators, added_locators""")
+                        from comply.catalog_diff_candidate where diff_id = :d""")
                 .param("d", id)
                 .query((rs, n) -> new DiffCandidate(CandidateKind.valueOf(rs.getString("candidate_kind")),
                         strings(rs.getArray("removed_locators")), strings(rs.getArray("added_locators")),
@@ -225,8 +223,7 @@ final class DiffData {
                 .list();
         List<DiffRunRow> runs = jdbc.sql("""
                         select side, run_id, source_id, request_key, source_published, source_effective
-                        from comply.catalog_diff_run where diff_id = :d
-                        order by array_position(array['BEFORE','AFTER'], side), run_id::text""")
+                        from comply.catalog_diff_run where diff_id = :d""")
                 .param("d", id)
                 .query((rs, n) -> new DiffRunRow(rs.getString("side"), rs.getObject("run_id", UUID.class),
                         rs.getString("source_id"), rs.getString("request_key"),
@@ -234,7 +231,8 @@ final class DiffData {
                         instant(rs.getObject("source_effective", OffsetDateTime.class))))
                 .list();
         Head h = head.get();
-        // The database collation is not Java's String order, which CatalogDiff uses: re-sort exactly as it does.
+        // Rows are read unordered: the database collation is not Java's String order, which CatalogDiff uses, so sort
+        // exactly as it does.
         units = units.stream().sorted(Comparator.comparing(DiffUnitRow::locator)).toList();
         rules = rules.stream().sorted(Comparator.comparing(DiffRuleRow::unitLocator)).toList();
         candidates = candidates.stream().sorted(Comparator.comparing(DiffCandidate::kind)
