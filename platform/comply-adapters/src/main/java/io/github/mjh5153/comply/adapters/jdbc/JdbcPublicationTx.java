@@ -5,6 +5,7 @@ import io.github.mjh5153.comply.audit.domain.AuditEvent;
 import io.github.mjh5153.comply.review.application.CurrentPointer;
 import io.github.mjh5153.comply.review.application.LockedDraft;
 import io.github.mjh5153.comply.review.application.RunRecord;
+import io.github.mjh5153.comply.review.application.VersionToBackfill;
 import io.github.mjh5153.comply.review.application.port.PublicationTx;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
@@ -198,5 +199,23 @@ final class JdbcPublicationTx implements PublicationTx {
     @Override
     public void insertDiff(DiffHeader header, DiffResult result) {
         DiffData.insert(jdbc, header, result);
+    }
+
+    @Override
+    public List<VersionToBackfill> versionsWithoutDiff() {
+        return jdbc.sql("""
+                select v.catalog_version_id, v.previous_id,
+                       v.published_at < comply.v15_installed_on() as legacy
+                from comply.catalog_version v
+                where not exists (select 1 from comply.catalog_diff d where d.to_catalog_version_id = v.catalog_version_id)
+                order by v.published_at, v.catalog_version_id
+                """).query((rs, n) -> new VersionToBackfill(new CatalogVersionId(rs.getString(1)),
+                        rs.getString(2) == null ? null : new CatalogVersionId(rs.getString(2)), rs.getBoolean(3))).list();
+    }
+
+    @Override
+    public List<UUID> memberRunIds(CatalogVersionId id) {
+        return jdbc.sql("select run_id from comply.catalog_version_member where catalog_version_id = :id order by run_id")
+                .param("id", id.value()).query(UUID.class).list();
     }
 }

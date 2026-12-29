@@ -126,6 +126,17 @@ final class ReviewFakes {
         }
 
         final List<DiffHeader> diffs = new ArrayList<>();
+        final List<VersionToBackfill> toBackfill = new ArrayList<>();
+
+        @Override
+        public List<VersionToBackfill> versionsWithoutDiff() {
+            return List.copyOf(toBackfill);
+        }
+
+        @Override
+        public List<UUID> memberRunIds(CatalogVersionId id) {
+            return List.of();
+        }
         boolean failDiffInsert;
 
         @Override

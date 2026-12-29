@@ -28,7 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /** GET draft diff preview and stored version diff over HTTP, seeded through ScenarioWorld (RKG-22). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Implements({"RKG-22"})
+@Implements({"RKG-22", "RKG-23"})
 class AdminCatalogDiffControllerIT {
     static final ObjectMapper JSON = new ObjectMapper();
     static final PostgresTestDatabase DB = ApiTestDatabase.DB;
@@ -166,5 +166,25 @@ class AdminCatalogDiffControllerIT {
                 NO_ROLE), 403, "MISSING_ROLE");
         assertThat(get("/v1/admin/catalog-drafts/" + world.draftId("b1") + "/diff", PUBLISHER).getStatusCode().value())
                 .isEqualTo(200);
+    }
+
+    ResponseEntity<String> post(String path, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return http.exchange(path, HttpMethod.POST, new HttpEntity<>(null, headers), String.class);
+    }
+
+    @Test
+    @Tag("RKG-23")
+    void RKG23_backfillNeedsThePublisherRoleAndReturnsTheCount() throws Exception {
+        AdminCarryForwardControllerIT.assertProblem(post("/v1/admin/catalog-diffs/backfill", REVIEWER), 403,
+                "MISSING_ROLE");
+
+        ResponseEntity<String> ok = post("/v1/admin/catalog-diffs/backfill", PUBLISHER);
+
+        assertThat(ok.getStatusCode().value()).as(ok.getBody()).isEqualTo(200);
+        JsonNode body = JSON.readTree(ok.getBody());
+        AdminCarryForwardControllerIT.assertConforms("BackfillResponse", body);
+        assertThat(body.get("written").isInt()).isTrue();
     }
 }

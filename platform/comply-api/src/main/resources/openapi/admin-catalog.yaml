@@ -113,6 +113,15 @@ paths:
         "403": {$ref: '#/components/responses/Problem'}
         "404": {$ref: '#/components/responses/Problem'}
         "503": {$ref: '#/components/responses/Problem'}
+  /v1/admin/catalog-diffs/backfill:
+    post:
+      operationId: backfillCatalogDiffs
+      description: Writes the missing diffs of versions published before diffs were stored. Idempotent; needs the publisher role.
+      responses:
+        "200": {description: Number of diffs written, content: {application/json: {schema: {$ref: '#/components/schemas/BackfillResponse'}}}}
+        "401": {$ref: '#/components/responses/Problem'}
+        "403": {$ref: '#/components/responses/Problem'}
+        "503": {$ref: '#/components/responses/Problem'}
   /v1/admin/catalog-drafts/{draftId}/ai-proposals:
     post:
       operationId: startAiProposalRun
@@ -343,6 +352,12 @@ components:
           enum: [INVALID_REQUEST, NOT_OPERATOR, MISSING_ROLE, SEPARATION_OF_DUTIES, DRAFT_NOT_FOUND,
                  ILLEGAL_TRANSITION, CONCURRENT_UPDATE, PUBLICATION_CONFLICT, UNAVAILABLE, PROPOSAL_NOT_FOUND,
                  FEATURE_DISABLED, CARRY_NOT_PENDING, CARRY_BASE_CHANGED, DIFF_NOT_FOUND]
+    BackfillResponse:
+      type: object
+      additionalProperties: false
+      required: [written]
+      properties:
+        written: {type: integer, minimum: 0, description: Diffs written by this call; 0 on a re-run.}
     StartRunResponse:
       type: object
       additionalProperties: false

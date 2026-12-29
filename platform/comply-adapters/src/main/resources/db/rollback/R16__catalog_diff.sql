@@ -30,4 +30,5 @@ BEGIN
     END IF;
 END
 $$;
+DROP FUNCTION comply.v15_installed_on();
 DELETE FROM comply.flyway_schema_history WHERE version = '16';

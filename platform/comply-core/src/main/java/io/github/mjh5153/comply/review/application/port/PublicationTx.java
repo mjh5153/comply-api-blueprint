@@ -5,6 +5,7 @@ import io.github.mjh5153.comply.audit.domain.AuditEvent;
 import io.github.mjh5153.comply.review.application.CurrentPointer;
 import io.github.mjh5153.comply.review.application.LockedDraft;
 import io.github.mjh5153.comply.review.application.RunRecord;
+import io.github.mjh5153.comply.review.application.VersionToBackfill;
 import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
@@ -27,7 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** The publication steps, in order (spec §4). Reads lock what they read. */
-@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05", "RKG-01", "RKG-16"})
+@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05", "RKG-01", "RKG-16", "RKG-23"})
 public interface PublicationTx {
     Optional<LockedDraft> lockDraft(UUID draftId);
 
@@ -82,4 +83,10 @@ public interface PublicationTx {
 
     /** Stores the publication's diff in this transaction; a failure fails the publication (RKG-16). */
     void insertDiff(DiffHeader header, DiffResult result);
+
+    /** Catalog versions with no stored diff, oldest first (RKG-23). */
+    List<VersionToBackfill> versionsWithoutDiff();
+
+    /** The run ids a catalog version holds, ordered (RKG-23). */
+    List<UUID> memberRunIds(CatalogVersionId id);
 }

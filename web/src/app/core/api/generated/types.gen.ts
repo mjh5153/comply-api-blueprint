@@ -105,6 +105,13 @@ export type Problem = {
     code?: 'INVALID_REQUEST' | 'NOT_OPERATOR' | 'MISSING_ROLE' | 'SEPARATION_OF_DUTIES' | 'DRAFT_NOT_FOUND' | 'ILLEGAL_TRANSITION' | 'CONCURRENT_UPDATE' | 'PUBLICATION_CONFLICT' | 'UNAVAILABLE' | 'PROPOSAL_NOT_FOUND' | 'FEATURE_DISABLED' | 'CARRY_NOT_PENDING' | 'CARRY_BASE_CHANGED' | 'DIFF_NOT_FOUND';
 };
 
+export type BackfillResponse = {
+    /**
+     * Diffs written by this call; 0 on a re-run.
+     */
+    written: number;
+};
+
 export type StartRunResponse = {
     runId: string;
     state: 'STAGED' | 'FAILED_CLOSED';
@@ -753,6 +760,39 @@ export type GetCatalogDiffResponses = {
 };
 
 export type GetCatalogDiffResponse = GetCatalogDiffResponses[keyof GetCatalogDiffResponses];
+
+export type BackfillCatalogDiffsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/catalog-diffs/backfill';
+};
+
+export type BackfillCatalogDiffsErrors = {
+    /**
+     * RFC 9457 problem
+     */
+    401: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    403: Problem;
+    /**
+     * RFC 9457 problem
+     */
+    503: Problem;
+};
+
+export type BackfillCatalogDiffsError = BackfillCatalogDiffsErrors[keyof BackfillCatalogDiffsErrors];
+
+export type BackfillCatalogDiffsResponses = {
+    /**
+     * Number of diffs written
+     */
+    200: BackfillResponse;
+};
+
+export type BackfillCatalogDiffsResponse = BackfillCatalogDiffsResponses[keyof BackfillCatalogDiffsResponses];
 
 export type ListAiProposalsData = {
     body?: never;

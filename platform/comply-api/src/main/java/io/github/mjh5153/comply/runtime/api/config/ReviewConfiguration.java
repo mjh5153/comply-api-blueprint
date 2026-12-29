@@ -59,8 +59,9 @@ public class ReviewConfiguration {
     }
 
     @Bean
-    CatalogDiffService catalogDiffService(JdbcReviewRepository drafts, JdbcCatalogDiffReadRepository diffs) {
-        return new CatalogDiffService(drafts, diffs, SystemClock.utc());
+    CatalogDiffService catalogDiffService(JdbcReviewRepository drafts, JdbcCatalogDiffReadRepository diffs,
+                                      PublicationRepository publication) {
+        return new CatalogDiffService(drafts, diffs, publication, SystemClock.utc());
     }
 
     @Bean

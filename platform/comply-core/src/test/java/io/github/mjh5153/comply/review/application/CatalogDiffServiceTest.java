@@ -12,6 +12,7 @@ import io.github.mjh5153.comply.review.domain.DiffRule;
 import io.github.mjh5153.comply.review.domain.DiffRun;
 import io.github.mjh5153.comply.review.domain.DiffSide;
 import io.github.mjh5153.comply.review.domain.DiffUnit;
+import io.github.mjh5153.comply.review.domain.DiffOrigin;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.MemberRun;
@@ -33,13 +34,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Implements({"RKG-22"})
+@Implements({"RKG-22", "RKG-23"})
 class CatalogDiffServiceTest {
     private static final CatalogVersionId CURRENT = CatalogVersionId.of("catalog_2026_12_01_1");
 
     private final ReviewFakes.Store store = new ReviewFakes.Store();
     private final FakeDiffs diffs = new FakeDiffs();
-    private final CatalogDiffService service = new CatalogDiffService(store, diffs, ReviewFakes.CLOCK);
+    private final CatalogDiffService service = new CatalogDiffService(store, diffs, store, ReviewFakes.CLOCK);
 
     private static ContentHash h(String s) {
         return ContentHash.of(s.getBytes(StandardCharsets.UTF_8));
@@ -62,6 +63,48 @@ class CatalogDiffServiceTest {
         UUID id = store.add(DraftState.DRAFT_PARSED, run, true);
         diffs.units.put(run.runId(), List.of(unit(locator, run.runId(), body)));
         return id;
+    }
+
+    @Test
+    @Tag("RKG-23")
+    void RKG23_backfillWritesAMissingDiffPerVersionOldestFirstAndAuditsOnce() {
+        CatalogVersionId first = CatalogVersionId.of("catalog_2026_01_01_1");
+        CatalogVersionId second = CatalogVersionId.of("catalog_2026_01_02_1");
+        store.toBackfill.add(new VersionToBackfill(first, null, true));
+        store.toBackfill.add(new VersionToBackfill(second, first, true));
+
+        int written = service.backfill(ReviewFakes.publisher("pub"));
+
+        assertThat(written).isEqualTo(2);
+        assertThat(store.diffs).extracting(h -> h.to()).containsExactly(first, second);
+        assertThat(store.diffs).extracting(h -> h.from()).containsExactly(null, first);
+        assertThat(store.diffs).allSatisfy(h -> assertThat(h.origin()).isEqualTo(DiffOrigin.BACKFILL));
+        assertThat(store.audits).singleElement().satisfies(a -> {
+            assertThat(a.action()).isEqualTo("catalog.diff_backfill");
+            assertThat(a.targetType()).isEqualTo("catalog_diff");
+            assertThat(a.targetRef()).isEqualTo(second.value());
+            assertThat(a.targetVersion()).isEqualTo("2");
+        });
+    }
+
+    @Test
+    @Tag("RKG-23")
+    void RKG23_aBackfillWithNothingMissingWritesNoneAndAuditsNone() {
+        assertThat(service.backfill(ReviewFakes.publisher("pub"))).isZero();
+        assertThat(store.diffs).isEmpty();
+        assertThat(store.audits).singleElement().satisfies(a -> {
+            assertThat(a.targetRef()).isEqualTo("none");
+            assertThat(a.targetVersion()).isEqualTo("0");
+        });
+    }
+
+    @Test
+    @Tag("RKG-23")
+    void RKG23_backfillNeedsThePublisherRole() {
+        store.toBackfill.add(new VersionToBackfill(CatalogVersionId.of("catalog_2026_01_01_1"), null, true));
+        assertThatThrownBy(() -> service.backfill(ReviewFakes.reviewer("rev"))).isInstanceOf(ReviewException.class);
+        assertThat(store.diffs).isEmpty();
+        assertThat(store.audits).isEmpty();
     }
 
     @Test

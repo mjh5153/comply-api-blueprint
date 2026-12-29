@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Spec §8: the diff a draft would publish and the diff stored with a published version (RKG-22). */
@@ -54,6 +55,11 @@ public class AdminCatalogDiffController {
             throw new AdminCatalogDraftController.InvalidRequest();
         }
         return ReadParams.ok(CatalogDiffResponse.stored(diffs.stored(actor, id)));
+    }
+
+    @PostMapping("/v1/admin/catalog-diffs/backfill")
+    public ResponseEntity<Map<String, Object>> backfill() {
+        return ReadParams.noStore(ResponseEntity.ok(Map.of("written", diffs.backfill(actor()))));
     }
 
     private ReviewActor actor() {
