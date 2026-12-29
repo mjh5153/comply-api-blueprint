@@ -89,7 +89,7 @@ class CatalogDiffServiceTest {
 
     @Test
     @Tag("RKG-23")
-    void RKG23_aBackfillWithNothingMissingWritesNoneAndAuditsNone() {
+    void RKG23_aBackfillWithNothingMissingWritesNoneAndStillAuditsOnce() {
         assertThat(service.backfill(ReviewFakes.publisher("pub"))).isZero();
         assertThat(store.diffs).isEmpty();
         assertThat(store.audits).singleElement().satisfies(a -> {
@@ -102,7 +102,9 @@ class CatalogDiffServiceTest {
     @Tag("RKG-23")
     void RKG23_backfillNeedsThePublisherRole() {
         store.toBackfill.add(new VersionToBackfill(CatalogVersionId.of("catalog_2026_01_01_1"), null, true));
-        assertThatThrownBy(() -> service.backfill(ReviewFakes.reviewer("rev"))).isInstanceOf(ReviewException.class);
+        assertThatThrownBy(() -> service.backfill(ReviewFakes.reviewer("rev")))
+                .isInstanceOfSatisfying(ReviewException.class,
+                        e -> assertThat(e.code()).isEqualTo(ReviewErrorCode.MISSING_ROLE));
         assertThat(store.diffs).isEmpty();
         assertThat(store.audits).isEmpty();
     }

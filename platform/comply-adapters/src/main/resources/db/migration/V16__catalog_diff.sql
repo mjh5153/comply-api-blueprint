@@ -135,8 +135,19 @@ GRANT SELECT ON comply.catalog_diff, comply.catalog_diff_unit, comply.catalog_di
 -- RKG-23: the backfill labels a version legacy when it predates V15's install. The publisher gets that one fact through
 -- a definer function, not a grant on Flyway's history table (a grant would leave a residue R16 cannot revoke cleanly).
 CREATE FUNCTION comply.v15_installed_on() RETURNS timestamptz
-    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, comply
-AS $$ SELECT installed_on FROM comply.flyway_schema_history WHERE version = '15' $$;
+    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, comply, pg_temp
+AS $$
+DECLARE
+    at timestamptz;
+BEGIN
+    SELECT installed_on INTO at FROM comply.flyway_schema_history WHERE version = '15';
+    IF at IS NULL THEN
+        -- Failing open would label pre-V15 history RETIRED instead of NOT_CARRIED (RKG-20).
+        RAISE EXCEPTION 'flyway_schema_history has no V15 row' USING ERRCODE = 'data_exception';
+    END IF;
+    RETURN at;
+END
+$$;
 REVOKE EXECUTE ON FUNCTION comply.v15_installed_on() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION comply.v15_installed_on() TO publisher;
 

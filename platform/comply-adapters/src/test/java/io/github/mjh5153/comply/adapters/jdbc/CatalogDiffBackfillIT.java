@@ -12,6 +12,7 @@ import io.github.mjh5153.comply.review.application.ReviewActor;
 import io.github.mjh5153.comply.review.application.ReviewResult;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
@@ -23,8 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * RKG-23 / RKG-20: the backfill over real tables. A version with no diff only exists here because the test makes one:
  * it publishes two versions through the real service, then, as the superuser with triggers off for that one
- * transaction (session_replication_role = replica), removes those versions' diffs, removes one rule from the second
- * ruleset, and dates both versions before V15's install.
+ * transaction (session_replication_role = replica), removes those versions' diffs and dates both versions before V15's install.
  */
 @Implements({"RKG-20", "RKG-23"})
 class CatalogDiffBackfillIT {
@@ -36,11 +36,41 @@ class CatalogDiffBackfillIT {
             new JdbcCatalogDiffReadRepository(DB.loginAs("api_rw").dataSource()),
             new JdbcPublicationRepository(ReviewSeeds.publisherPool(DB.loginAs("publisher"))), Clock.systemUTC());
 
-    record Legacy(ScenarioWorld w, ReviewResult first, ReviewResult second, String missingLocator) {
+    record Legacy(ScenarioWorld w, ReviewResult first, ReviewResult second, String missingLocator,
+            java.time.OffsetDateTime firstDate, java.time.OffsetDateTime secondDate) {
     }
 
-    /** Draft 1 holds rules on ac-1 and ac-2; draft 2 (same request) carries both. Then ac-2's rule is removed from v2. */
-    static Legacy legacyPair() {
+    /**
+     * Carry-forward's look-back orders a run's rulesets by published_at, so versions left backdated would reshuffle
+     * later publications in other classes (RULE_UNIT_AMBIGUOUS). The dates are put back after every test, pass or fail.
+     */
+    Legacy pair;
+
+    Legacy legacyPair() {
+        pair = LegacyFixture.create();
+        return pair;
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreDates() {
+        if (pair == null) {
+            return;
+        }
+        DataSource su = DB.superuser().dataSource();
+        new TransactionTemplate(new DataSourceTransactionManager(su)).executeWithoutResult(tx -> {
+            JdbcClient jdbc = JdbcClient.create(su);
+            jdbc.sql("set local session_replication_role = replica").update();
+            for (var e : List.of(Map.entry(pair.first(), pair.firstDate()), Map.entry(pair.second(), pair.secondDate()))) {
+                jdbc.sql("update comply.catalog_version set published_at = :t where catalog_version_id = :v")
+                        .param("t", e.getValue()).param("v", e.getKey().catalogVersionId().value()).update();
+            }
+        });
+    }
+
+    static final class LegacyFixture {
+
+    /** Draft 1 holds rules on ac-1 and ac-2; draft 2 (same request) drops the ac-2 unit. */
+    static Legacy create() {
         ScenarioWorld w = new ScenarioWorld(DB);
         w.run("a1", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"),
                 ScenarioWorld.control("nist:ac-2", "Account management"));
@@ -49,10 +79,12 @@ class CatalogDiffBackfillIT {
         w.propose("a1", "nist:ac-2", ScenarioWorld.baseline("LOW"), "nist:ac-2");
         w.accept("a1", "nist:ac-2");
         ReviewResult first = w.released("a1");
-        w.run("a2", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"),
-                ScenarioWorld.control("nist:ac-2", "Account management"));
+        // Draft 2 drops the ac-2 unit, so its ruleset legitimately lacks ac-2's rule (no row is tampered with).
+        w.run("a2", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"));
         ReviewResult second = w.released("a2");
         String missing = w.loc("nist:ac-2");
+        java.time.OffsetDateTime d1 = publishedAt(first);
+        java.time.OffsetDateTime d2 = publishedAt(second);
 
         DataSource su = DB.superuser().dataSource();
         new TransactionTemplate(new DataSourceTransactionManager(su)).executeWithoutResult(tx -> {
@@ -67,10 +99,6 @@ class CatalogDiffBackfillIT {
                 }
                 jdbc.sql("delete from comply.catalog_diff where to_catalog_version_id = :v").param("v", v).update();
             }
-            jdbc.sql("delete from comply.catalog_rule where ruleset_version_id = :r and unit_locator = :l")
-                    .param("r", second.rulesetVersionId().value()).param("l", missing).update();
-            jdbc.sql("update comply.ruleset_version set rule_count = rule_count - 1 where ruleset_version_id = :r")
-                    .param("r", second.rulesetVersionId().value()).update();
             // Before V15's install: the first an hour before it, the second a minute later, so the order is fixed.
             jdbc.sql("""
                     update comply.catalog_version set published_at =
@@ -81,7 +109,13 @@ class CatalogDiffBackfillIT {
                     .param("first", first.catalogVersionId().value()).param("second", second.catalogVersionId().value())
                     .update();
         });
-        return new Legacy(w, first, second, missing);
+        return new Legacy(w, first, second, missing, d1, d2);
+    }
+
+    static java.time.OffsetDateTime publishedAt(ReviewResult r) {
+        return DB.admin().sql("select published_at from comply.catalog_version where catalog_version_id = :v")
+                .param("v", r.catalogVersionId().value()).query(java.time.OffsetDateTime.class).single();
+    }
     }
 
     static int backfillDiffs(ReviewResult r) {
@@ -130,25 +164,32 @@ class CatalogDiffBackfillIT {
     @Tag("RKG-23")
     void RKG23_eachCallWritesOneAuditEvent() {
         legacyPair();
-        long before = audits();
+        ReviewActor actor = new ReviewActor("backfill-audit-" + java.util.UUID.randomUUID(),
+                Set.of(io.github.mjh5153.comply.review.domain.ReviewRole.CATALOG_PUBLISHER));
+        assertThat(auditsBy(actor)).isEmpty();
 
-        int written = SERVICE.backfill(PUBLISHER);
-        assertThat(audits()).isEqualTo(before + 1);
-        assertThat(DB.admin().sql("""
-                select target_version from comply.catalog_audit_event where action = 'catalog.diff_backfill'
-                order by occurred_at desc, audit_id desc limit 1""").query(String.class).single())
-                .isEqualTo(String.valueOf(written));
+        int written = SERVICE.backfill(actor);
+        assertThat(auditsBy(actor)).hasSize(1);
+        Map<String, Object> first = auditsBy(actor).get(0);
+        assertThat(first.get("target_version")).isEqualTo(String.valueOf(written));
+        assertThat(first.get("target_type")).isEqualTo("catalog_diff");
+        assertThat(first.get("outcome")).isEqualTo("SUCCEEDED");
+        assertThat(written).isGreaterThanOrEqualTo(2);
+        assertThat(first.get("target_ref")).asString().startsWith("catalog_");
 
-        int again = SERVICE.backfill(PUBLISHER);
-        assertThat(audits()).isEqualTo(before + 2);
-        assertThat(DB.admin().sql("""
-                select target_version from comply.catalog_audit_event where action = 'catalog.diff_backfill'
-                order by occurred_at desc, audit_id desc limit 1""").query(String.class).single())
-                .isEqualTo(String.valueOf(again));
+        int again = SERVICE.backfill(actor);
+        assertThat(auditsBy(actor)).hasSize(2);
+        Map<String, Object> second = auditsBy(actor).get(1);
+        assertThat(second.get("target_version")).isEqualTo(String.valueOf(again));
+        assertThat(second.get("target_type")).isEqualTo("catalog_diff");
+        if (again == 0) {
+            assertThat(second.get("target_ref")).isEqualTo("none");
+        }
     }
 
-    static long audits() {
-        return DB.admin().sql("select count(*) from comply.catalog_audit_event where action = 'catalog.diff_backfill'")
-                .query(Long.class).single();
+    static List<Map<String, Object>> auditsBy(ReviewActor actor) {
+        return DB.admin().sql("select * from comply.catalog_audit_event where action = 'catalog.diff_backfill' "
+                + "and actor_ref = :a order by occurred_at, audit_id").param("a", actor.subjectRef()).query()
+                .listOfRows();
     }
 }

@@ -145,6 +145,12 @@ class JdbcCopyRunPublicationIT {
                 insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, published_at)
                 values (:c, :d, null, 'reader-test', timestamptz '2001-01-01 00:00:00+00')""")
                 .param("c", catalog).param("d", draft).update();
+        // V16: every superuser fixture version gets a matching empty ruleset and an all-zero diff, as the others do.
+        String ruleset = io.github.mjh5153.comply.shared.domain.RulesetVersionId
+                .boundTo(CatalogVersionId.of(catalog)).value();
+        su.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
+                + "values (:r, :c, 0)").param("r", ruleset).param("c", catalog).update();
+        PublisherRuleGuardsIT.insertEmptyDiff(su, catalog, ruleset, null, null);
         // The copy is seeded and joined last, so a reader that keeps the last row per locator returns the copy.
         for (UUID member : List.of(crawler, copy)) {
             su.sql("insert into comply.catalog_version_member (catalog_version_id, run_id) values (:c, :r)")
