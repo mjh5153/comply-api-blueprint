@@ -193,4 +193,32 @@ class DiffDataIT {
                 assertThat(row.afterRuleId()).isEqualTo(real.stream()
                         .filter(r -> r.unitLocator().equals(row.unitLocator())).findFirst().orElseThrow().ruleId()));
     }
+
+    @Test
+    @Tag("RKG-16")
+    void RKG16_rowsReadBackInJavaStringOrderEvenWhereTheDatabaseCollationDiffers() {
+        World w = seed();
+        JdbcClient su = DB.admin();
+        String key = "diff-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID before = run(su, key + "-b", PUBLISHED, null);
+        UUID after = run(su, key + "-a", PUBLISHED, EFFECTIVE);
+        // Code-point order puts x-1/a before x-10 ('/' < '0'); en_US ignores punctuation and puts x-10 first.
+        unit(su, before, "nist:ac-1/x-1/a", null, 1, "REQUIREMENT", "{\"designator\":\"(a)\",\"text\":\"Alpha one.\"}");
+        unit(su, before, "nist:ac-1/x-10", null, 2, "REQUIREMENT", "{\"designator\":\"(b)\",\"text\":\"Beta two.\"}");
+        unit(su, after, "nist:ac-1/y-1/a", null, 1, "REQUIREMENT", "{\"designator\":\"(a)\",\"text\":\"Alpha one.\"}");
+        unit(su, after, "nist:ac-1/y-10", null, 2, "REQUIREMENT", "{\"designator\":\"(b)\",\"text\":\"Beta two.\"}");
+        DiffResult computed = CatalogDiff.compute(new DiffInputs(DiffData.side(su, List.of(before)),
+                DiffData.side(su, List.of(after)), List.of(), List.of(), false,
+                Instant.now().truncatedTo(ChronoUnit.MICROS)));
+        assertThat(computed.units()).extracting(u -> u.locator()).containsExactly("nist:ac-1/x-1/a",
+                "nist:ac-1/x-10", "nist:ac-1/y-1/a", "nist:ac-1/y-10");
+        assertThat(computed.candidates()).hasSize(2);
+
+        DiffHeader header = new DiffHeader(UUID.randomUUID(), CatalogVersionId.of(w.to().catalog()),
+                CatalogVersionId.of(w.from().catalog()), RulesetVersionId.of(w.to().ruleset()),
+                RulesetVersionId.of(w.from().ruleset()), DiffOrigin.PUBLISH,
+                Instant.now().truncatedTo(ChronoUnit.MICROS));
+        DiffData.insert(su, header, computed);
+        assertThat(DiffData.stored(su, header.to()).orElseThrow().result()).isEqualTo(computed);
+    }
 }

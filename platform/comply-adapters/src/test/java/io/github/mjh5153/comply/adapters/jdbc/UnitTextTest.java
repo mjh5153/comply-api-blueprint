@@ -51,4 +51,13 @@ class UnitTextTest {
         assertThat(UnitText.normalize("ﬁle  ①")).isEqualTo("file 1");
         assertThat(UnitText.normalize("—.—")).isEmpty();
     }
+
+    @Test
+    @Tag("RKG-17")
+    void RKG17_aTextKeyNestedUnderAKnownNonTextKeyIsStillText() {
+        UnitText.Normalized n = UnitText.of("PARAMETER", "{\"props\":{\"text\":\"Hidden Words\",\"n\":1.5},\"id\":\"p\"}");
+        assertThat(n.text()).isEqualTo("hidden words");
+        assertThat(n.formatHash()).isEqualTo(ContentHash.of(
+                "PARAMETER\nhidden words\n{\"id\":\"p\",\"props\":{\"n\":1.5}}".getBytes(StandardCharsets.UTF_8)));
+    }
 }

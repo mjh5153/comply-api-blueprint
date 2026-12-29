@@ -29,6 +29,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -233,6 +234,14 @@ final class DiffData {
                         instant(rs.getObject("source_effective", OffsetDateTime.class))))
                 .list();
         Head h = head.get();
+        // The database collation is not Java's String order, which CatalogDiff uses: re-sort exactly as it does.
+        units = units.stream().sorted(Comparator.comparing(DiffUnitRow::locator)).toList();
+        rules = rules.stream().sorted(Comparator.comparing(DiffRuleRow::unitLocator)).toList();
+        candidates = candidates.stream().sorted(Comparator.comparing(DiffCandidate::kind)
+                .thenComparing(c -> String.join("\u0000", c.removedLocators()))
+                .thenComparing(c -> String.join("\u0000", c.addedLocators()))).toList();
+        runs = runs.stream().sorted(Comparator.comparing((DiffRunRow r) -> r.side().equals("BEFORE") ? 0 : 1)
+                .thenComparing(r -> r.runId().toString())).toList();
         return Optional.of(new StoredDiff(h.header(), h.normalizerVersion(),
                 new DiffResult(units, rules, candidates, runs, h.counts(), h.contentHash())));
     }

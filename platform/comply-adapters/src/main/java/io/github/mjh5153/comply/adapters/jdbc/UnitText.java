@@ -60,7 +60,7 @@ final class UnitText {
                 .collect(Collectors.joining(" "));
         String restJson;
         try {
-            restJson = JSON.writeValueAsString(JSON.convertValue(rest, Object.class));
+            restJson = JSON.writeValueAsString(rest);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
