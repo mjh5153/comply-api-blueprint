@@ -1608,7 +1608,8 @@ Rows with spec § `PERF` are from `docs/superpowers/specs/2026-12-17-crawler-per
 
 ### A.25 Regulatory Knowledge Graph (RKG)
 
-Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §7.
+Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §7 and
+`docs/superpowers/specs/2026-12-29-catalog-diff-design.md`.
 
 | ID | Phase | Source quote | Spec § | Verification | Status |
 |---|---|---|---|---|---|
@@ -1627,3 +1628,13 @@ Rows from `docs/superpowers/specs/2026-12-24-ruleset-carry-forward-design.md` §
 | RKG-13 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
 | RKG-14 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
 | RKG-15 | RKG-0 | (session decision) | RKG | T | IMPLEMENTED |
+| RKG-16 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-17 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-18 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-19 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-20 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-21 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-22 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-23 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-24 | RKG-1 | (session decision) | RKG | T | PLANNED |
+| RKG-25 | RKG-1 | (session decision) | RKG | T | PLANNED |

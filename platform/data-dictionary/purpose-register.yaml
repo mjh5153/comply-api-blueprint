@@ -753,6 +753,126 @@ classes:
       role: {purpose: role the decision was made under, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       decided_at: {purpose: ordering of decisions, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
 
+  - name: catalog_diff
+    table: comply.catalog_diff
+    consumers: [operator review of what a publication changed (RKG-22), publication diff guard (RKG-16)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: computed_at is the system-recorded time the diff was computed
+    lineage: inserted by the publisher in the publication transaction, or by the operator backfill; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      diff_id: {purpose: diff identity, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      to_catalog_version_id: {purpose: the catalog version this diff describes; one diff per version, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      from_catalog_version_id: {purpose: the catalog version it replaced, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      to_ruleset_version_id: {purpose: the ruleset version published with it, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      from_ruleset_version_id: {purpose: the ruleset version it replaced, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      normalizer_version: {purpose: version of the text normalizer the comparison used, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      content_hash: {purpose: hash of the diff content for idempotent backfill, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_added: {purpose: count of added units, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_removed: {purpose: count of removed units, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_text_changed: {purpose: count of units whose text changed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_format_only: {purpose: count of units that changed format only, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_moved: {purpose: count of moved units, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_new: {purpose: count of new rules, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_carried: {purpose: count of carried rules, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_changed: {purpose: count of rules whose predicate changed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_reaccepted: {purpose: count of re-accepted rules, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_retired: {purpose: count of retired rules, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_not_carried: {purpose: count of rules not carried (pre-lineage history), missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      candidate_count: {purpose: count of renumber split and merge candidates, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      computed_at: {purpose: when the diff was computed, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source: {purpose: PUBLISH or BACKFILL, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_diff_unit
+    table: comply.catalog_diff_unit
+    consumers: [operator review of what a publication changed (RKG-22)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: rows belong to one diff and carry its computation time
+    lineage: inserted by the publisher in the publication transaction, or by the operator backfill; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      diff_id: {purpose: which diff the row belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      locator: {purpose: the unit locator, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      change_kind: {purpose: ADDED REMOVED TEXT_CHANGED FORMAT_ONLY or UNCHANGED_TEXT, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      moved: {purpose: whether the unit changed parent, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      reordered: {purpose: whether the unit changed rank among its siblings, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      before_run_id: {purpose: the run the earlier text came from, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_run_id: {purpose: the run the later text came from, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      before_body_hash: {purpose: hash of the earlier unit body, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_body_hash: {purpose: hash of the later unit body, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      before_parent: {purpose: the earlier parent locator, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_parent: {purpose: the later parent locator, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      before_kind: {purpose: the earlier unit kind, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_kind: {purpose: the later unit kind, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      effective_flag: {purpose: FUTURE_EFFECTIVE or EFFECTIVE_UNKNOWN when the source dates say so, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      significance_reviewed: {purpose: always false because a human tags significance in review and never the diff, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_diff_rule
+    table: comply.catalog_diff_rule
+    consumers: [operator review of what a publication changed (RKG-22), retired-rule guard (RKG-24)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: rows belong to one diff and carry its computation time
+    lineage: inserted by the publisher in the publication transaction, or by the operator backfill; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      diff_id: {purpose: which diff the row belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      unit_locator: {purpose: the unit the rule is bound to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      rule_change: {purpose: NEW CARRIED_IDENTICAL CARRIED_BY_DECISION PREDICATE_CHANGED REACCEPTED RETIRED or NOT_CARRIED, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      before_rule_id: {purpose: the earlier rule row, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_rule_id: {purpose: the later rule row, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      before_predicate_hash: {purpose: hash of the earlier predicate, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      after_predicate_hash: {purpose: hash of the later predicate, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
+  - name: catalog_diff_candidate
+    table: comply.catalog_diff_candidate
+    consumers: [operator review of what a publication changed (RKG-22)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: rows belong to one diff and carry its computation time
+    lineage: inserted by the publisher in the publication transaction, or by the operator backfill; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      diff_id: {purpose: which diff the row belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      candidate_kind: {purpose: RENUMBER SPLIT or MERGE, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      removed_locators: {purpose: the removed unit locators with identical normalized text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      added_locators: {purpose: the added unit locators with identical normalized text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      normalized_hash: {purpose: hash of the shared normalized text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+
+  - name: catalog_diff_run
+    table: comply.catalog_diff_run
+    consumers: [operator review of what a publication changed (RKG-22), source dates (RKG-19)]
+    owner: platform-team
+    systemOfRecord: true
+    classification: operational
+    scope: SHARED_CATALOG
+    sensitivity: internal
+    timeSemantics: rows belong to one diff and carry its computation time
+    lineage: inserted by the publisher in the publication transaction, or by the operator backfill; never updated or deleted
+    dispositionPolicyId: POL-REG-EVIDENCE
+    columns:
+      diff_id: {purpose: which diff the row belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      side: {purpose: BEFORE or AFTER, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      run_id: {purpose: a normalization run the diff compared, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_id: {purpose: the run's source, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      request_key: {purpose: the run's request key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      source_published: {purpose: the source's published date, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+      source_effective: {purpose: the source's effective date, missing: store SQL NULL, unknown: store SQL NULL, notApplicable: store SQL NULL, stale: not applicable}
+
   - name: operating_context_version
     table: comply.operating_context_version
     consumers: [tenant operating context versions pinned by scans (CTX-03; DATA-13), cross-tenant isolation (AC-15)]

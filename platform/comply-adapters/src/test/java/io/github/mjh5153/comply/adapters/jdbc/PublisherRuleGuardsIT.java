@@ -49,6 +49,21 @@ class PublisherRuleGuardsIT {
                 + "values (:c, :d, null, 'publisher-it', now())").param("c", ids.catalog()).param("d", draft).update();
         jdbc.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
                 + "values (:r, :c, :n)").param("r", ids.ruleset()).param("c", ids.catalog()).param("n", ruleCount).update();
+        insertEmptyDiff(jdbc, ids.catalog(), ids.ruleset(), null, null);
+    }
+
+    /** V16 (RKG-16): a publisher commit that adds a catalog version must add its diff; this one is all zeros. */
+    static void insertEmptyDiff(JdbcClient jdbc, String catalogId, String rulesetId, String fromCatalog,
+            String fromRuleset) {
+        jdbc.sql("""
+                insert into comply.catalog_diff (diff_id, to_catalog_version_id, from_catalog_version_id,
+                    to_ruleset_version_id, from_ruleset_version_id, normalizer_version, content_hash, unit_added,
+                    unit_removed, unit_text_changed, unit_format_only, unit_moved, rule_new, rule_carried,
+                    rule_changed, rule_reaccepted, rule_retired, rule_not_carried, candidate_count, computed_at,
+                    source)
+                values (:id, :c, :fc, :r, :fr, 1, :h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, now(), 'PUBLISH')""")
+                .param("id", UUID.randomUUID()).param("c", catalogId).param("fc", fromCatalog)
+                .param("r", rulesetId).param("fr", fromRuleset).param("h", "sha256:" + "0".repeat(64)).update();
     }
 
     static void insertRule(JdbcClient jdbc, Ids ids, UUID proposal, String locator) {

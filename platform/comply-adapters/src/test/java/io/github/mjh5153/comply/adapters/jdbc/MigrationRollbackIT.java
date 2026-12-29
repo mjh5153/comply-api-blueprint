@@ -24,14 +24,16 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * AC-17 rollback rehearsal (decision 12): from V15, each rollback script in turn must leave the schema identical to a
- * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V15.
+ * AC-17 rollback rehearsal (decision 12): from V16, each rollback script in turn must leave the schema identical to a
+ * database migrated fresh to the previous version, down to V5; migrating forward again must equal a fresh V16.
  */
 @Implements({"AC-17"})
 class MigrationRollbackIT {
     static final PostgresTestDatabase DB = PostgresTestDatabase.get();
     static final int FIRST_ROLLED_BACK = 6;
-    static final int LATEST = 15;
+    static final int LATEST = 16;
+    /** The version the two R15 tests start from: they exercise R15 itself, not the latest rollback. */
+    static final int V15 = 15;
 
     @Test
     @Tag("AC-17")
@@ -66,7 +68,7 @@ class MigrationRollbackIT {
     @Tag("AC-17")
     void AC17_r15SucceedsAfterValidationsRecordedTheV15FindingCodes() throws Exception {
         Login login = scratchDatabase("rb_findings");
-        migrate(login, LATEST);
+        migrate(login, V15);
         JdbcClient su = JdbcClient.create(
                 new Login(login.url(), DB.superuser().username(), DB.superuser().password()).dataSource());
         UUID run = UUID.randomUUID();
@@ -94,7 +96,7 @@ class MigrationRollbackIT {
                 values (:id, 'reviewer', 'catalog.carry_decision', 'rule_carry_decision', :d, :v, 'SUCCEEDED', now())""")
                 .param("id", audit).param("d", draft.toString()).param("v", UUID.randomUUID().toString()).update();
 
-        rollBack(login, LATEST);
+        rollBack(login, V15);
 
         assertThat(constraintValidated(su)).as("V14 findings list after R15").isFalse();
         assertThat(su.sql("select count(*) from comply.review_decision where decision_id = :id").param("id", failed)
@@ -110,9 +112,9 @@ class MigrationRollbackIT {
         assertThat(su.sql("select count(*) from comply.catalog_audit_event where audit_id = :id").param("id", audit)
                 .query(Integer.class).single()).as("carry-decision audit events stay").isEqualTo(1);
         assertThat(su.sql("select max(version::int) from comply.flyway_schema_history where success")
-                .query(Integer.class).single()).isEqualTo(LATEST - 1);
+                .query(Integer.class).single()).isEqualTo(V15 - 1);
 
-        migrate(login, LATEST);
+        migrate(login, V15);
         assertThat(constraintValidated(su)).as("V15 findings list after forward again").isTrue();
     }
 
@@ -121,7 +123,7 @@ class MigrationRollbackIT {
     @Tag("AC-17")
     void AC17_r15LeavesTheV14ListNotValidWhenOnlyStaleCopyWasRecorded() throws Exception {
         Login login = scratchDatabase("rb_stale_copy");
-        migrate(login, LATEST);
+        migrate(login, V15);
         JdbcClient su = JdbcClient.create(
                 new Login(login.url(), DB.superuser().username(), DB.superuser().password()).dataSource());
         UUID run = UUID.randomUUID();
@@ -142,11 +144,65 @@ class MigrationRollbackIT {
                     array['STALE_COPY'])""")
                 .param("d", draft).update();
 
-        rollBack(login, LATEST);
+        rollBack(login, V15);
         assertThat(constraintValidated(su)).as("V14 findings list after R15").isFalse();
 
-        migrate(login, LATEST);
+        migrate(login, V15);
         assertThat(constraintValidated(su)).as("V15 findings list after forward again").isTrue();
+    }
+
+    /** R16 refuses once a publication stored a diff (spec §8); a backfilled diff does not block it. */
+    @Test
+    @Tag("RKG-21")
+    void RKG21_r16RefusesAfterAPublicationDiffAndSucceedsWithOnlyBackfilledDiffs() throws Exception {
+        Login login = scratchDatabase("rb_diff");
+        migrate(login, LATEST);
+        seed(login);
+        JdbcClient su = JdbcClient.create(
+                new Login(login.url(), DB.superuser().username(), DB.superuser().password()).dataSource());
+        insertDiff(su, "BACKFILL", "1");
+
+        rollBack(login, LATEST);
+        assertThat(su.sql("select to_regclass('comply.catalog_diff') is null").query(Boolean.class).single())
+                .as("R16 drops a backfilled diff").isTrue();
+
+        migrate(login, LATEST);
+        insertDiff(su, "PUBLISH", "2");
+        assertThatThrownBy(() -> rollBack(login, LATEST)).hasMessageContaining("R16 refused");
+        assertThat(su.sql("select to_regclass('comply.catalog_diff') is not null").query(Boolean.class).single())
+                .as("the refused script changed nothing").isTrue();
+        assertThat(su.sql("select count(*) from comply.catalog_diff where source = 'PUBLISH'")
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    /** A catalog version, its ruleset version and one diff row, inserted as the superuser (exempt from the guard). */
+    static void insertDiff(JdbcClient su, String source, String tag) {
+        UUID run = UUID.randomUUID();
+        UUID draft = UUID.randomUUID();
+        String catalog = "catalog_2020_01_01_" + tag;
+        String ruleset = "ruleset_2020_01_01_" + tag;
+        su.sql("""
+                insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count,
+                    processed_at)
+                values (:run, 'nist-sp-800-53-r5', :k, :hash, 'oscal-catalog-json', 1, 'canonical/1',
+                    :hash, 'SUCCEEDED', null, 1, now())""")
+                .param("run", run).param("k", "rb-diff-" + tag).param("hash", "sha256:" + tag.repeat(64)).update();
+        su.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
+                + "values (:d, :r, 'DRAFT_PARSED', 0, now())").param("d", draft).param("r", run).update();
+        su.sql("insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, published_at) "
+                + "values (:c, :d, null, 'rollback-it', now())").param("c", catalog).param("d", draft).update();
+        su.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
+                + "values (:r, :c, 0)").param("r", ruleset).param("c", catalog).update();
+        su.sql("""
+                insert into comply.catalog_diff (diff_id, to_catalog_version_id, from_catalog_version_id,
+                    to_ruleset_version_id, from_ruleset_version_id, normalizer_version, content_hash, unit_added,
+                    unit_removed, unit_text_changed, unit_format_only, unit_moved, rule_new, rule_carried,
+                    rule_changed, rule_reaccepted, rule_retired, rule_not_carried, candidate_count, computed_at,
+                    source)
+                values (gen_random_uuid(), :c, null, :r, null, 1, :h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, now(), :s)""")
+                .param("c", catalog).param("r", ruleset).param("h", "sha256:" + "0".repeat(64)).param("s", source)
+                .update();
     }
 
     static boolean constraintValidated(JdbcClient jdbc) {

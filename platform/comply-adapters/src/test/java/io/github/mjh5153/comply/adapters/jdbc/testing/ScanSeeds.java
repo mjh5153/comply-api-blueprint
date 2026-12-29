@@ -74,7 +74,7 @@ public final class ScanSeeds {
             // The publish path locks the pointer, chains the new version to the current one and moves it by
             // compare-and-set (JdbcPublicationTx); this does the same so a later scan pins the newest ruleset.
             Map<String, Object> pointer = jdbc.sql(
-                    "select catalog_version_id, version from comply.current_published for update").query().singleRow();
+                    "select catalog_version_id, ruleset_version_id, version from comply.current_published for update").query().singleRow();
             String previous = (String) pointer.get("catalog_version_id");
             long pointerVersion = (Long) pointer.get("version");
             jdbc.sql("insert into comply.catalog_version (catalog_version_id, draft_id, previous_id, published_by, "
@@ -83,6 +83,17 @@ public final class ScanSeeds {
             jdbc.sql("insert into comply.ruleset_version (ruleset_version_id, catalog_version_id, rule_count) "
                     + "values (:r, :c, :n)").param("r", ruleset).param("c", catalog)
                     .param("n", unitLocators.size()).update();
+            // V16 (RKG-16): a publisher commit that adds a catalog version must add its diff (all zeros here).
+            jdbc.sql("""
+                    insert into comply.catalog_diff (diff_id, to_catalog_version_id, from_catalog_version_id,
+                        to_ruleset_version_id, from_ruleset_version_id, normalizer_version, content_hash, unit_added,
+                        unit_removed, unit_text_changed, unit_format_only, unit_moved, rule_new, rule_carried,
+                        rule_changed, rule_reaccepted, rule_retired, rule_not_carried, candidate_count, computed_at,
+                        source)
+                    values (:id, :c, :fc, :r, :fr, 1, :h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, now(), 'PUBLISH')""")
+                    .param("id", UUID.randomUUID()).param("c", catalog).param("fc", previous).param("r", ruleset)
+                    .param("fr", previous == null ? null : pointer.get("ruleset_version_id"))
+                    .param("h", "sha256:" + "0".repeat(64)).update();
             for (int i = 0; i < unitLocators.size(); i++) {
                 UUID ruleId = UUID.randomUUID();
                 jdbc.sql("""
