@@ -9,6 +9,10 @@ import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
+import io.github.mjh5153.comply.review.domain.DiffHeader;
+import io.github.mjh5153.comply.review.domain.DiffResult;
+import io.github.mjh5153.comply.review.domain.DiffRule;
+import io.github.mjh5153.comply.review.domain.DiffSide;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.PlannedRule;
@@ -23,7 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** The publication steps, in order (spec §4). Reads lock what they read. */
-@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05", "RKG-01"})
+@Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AC-05", "RKG-01", "RKG-16"})
 public interface PublicationTx {
     Optional<LockedDraft> lockDraft(UUID draftId);
 
@@ -69,4 +73,13 @@ public interface PublicationTx {
 
     /** Inserts the planned rules, with their lineage, into catalog_rule under the ruleset (RKG-0). */
     void insertRules(RulesetVersionId ruleset, List<PlannedRule> rules, RecordedInstant at);
+
+    /** The unit side of a diff for the given member runs; diff inputs read in this transaction (RKG-16). */
+    DiffSide diffSide(List<UUID> runIds);
+
+    /** The rules of a ruleset as diff rows; diff inputs read in this transaction (RKG-16). */
+    List<DiffRule> diffRules(RulesetVersionId ruleset);
+
+    /** Stores the publication's diff in this transaction; a failure fails the publication (RKG-16). */
+    void insertDiff(DiffHeader header, DiffResult result);
 }

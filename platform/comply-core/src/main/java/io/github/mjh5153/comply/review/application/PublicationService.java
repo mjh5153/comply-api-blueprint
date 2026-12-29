@@ -10,6 +10,13 @@ import io.github.mjh5153.comply.review.domain.CarryForwardPlan;
 import io.github.mjh5153.comply.review.domain.CatalogMembership;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
+import io.github.mjh5153.comply.review.domain.CatalogDiff;
+import io.github.mjh5153.comply.review.domain.DiffHeader;
+import io.github.mjh5153.comply.review.domain.DiffInputs;
+import io.github.mjh5153.comply.review.domain.DiffOrigin;
+import io.github.mjh5153.comply.review.domain.DiffResult;
+import io.github.mjh5153.comply.review.domain.DiffRule;
+import io.github.mjh5153.comply.review.domain.DiffSide;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.DraftTransition;
 import io.github.mjh5153.comply.review.domain.MemberRun;
@@ -22,11 +29,13 @@ import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.review.domain.RulesetVersion;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
 import io.github.mjh5153.comply.shared.domain.RecordedInstant;
+import io.github.mjh5153.comply.shared.domain.RulesetVersionId;
 import io.github.mjh5153.comply.shared.domain.Scope;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,10 +43,11 @@ import java.util.UUID;
  * Spec §4: one transaction that re-verifies the draft, creates immutable catalog and ruleset versions, writes the
  * audit event, appends statuses and advances the current pointer, or changes nothing. Carry-forward (RKG-0): the
  * ruleset is {@code CarryForwardPlan}'s rules; any plan finding refuses the publication. A stale copy member is dropped
- * from the new version, with one catalog.copy_dropped audit event each (RKG-0b).
+ * from the new version, with one catalog.copy_dropped audit event each (RKG-0b). The diff against the replaced version
+ * is computed and stored in the same transaction (RKG-16).
  */
 @Implements({"NORM-15", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "INV-03", "AC-06", "SCAN-23", "AGT-05",
-        "FR-07", "TF-12", "AGT-22", "AC-05", "RKG-01", "RKG-03", "RKG-14"})
+        "FR-07", "TF-12", "AGT-22", "AC-05", "RKG-01", "RKG-03", "RKG-14", "RKG-16"})
 public final class PublicationService {
     static final String AUDIT_ACTION = "catalog.publish";
     static final String AUDIT_TARGET = "catalog_version";
@@ -84,7 +94,8 @@ public final class PublicationService {
             throw new ReviewException(ReviewErrorCode.PUBLICATION_CONFLICT);
         }
 
-        Instant now = clock.instant();
+        // Microseconds: the stored diff header carries this instant, and PostgreSQL keeps no finer precision (RKG-16).
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         RecordedInstant at = new RecordedInstant(now);
         LocalDate day = now.atOffset(ZoneOffset.UTC).toLocalDate();
         // RKG-0b: a stale copy member (not this draft's run; that would be STALE_COPY above) leaves the new version.
@@ -98,6 +109,16 @@ public final class PublicationService {
         tx.insertMembers(catalog);
         tx.insertRulesetVersion(ruleset);
         tx.insertRules(ruleset.id(), plan.rules(), at);
+        // RKG-16: the diff against the version this publication replaces, in the same transaction.
+        DiffSide before = pointer.catalogVersionId() == null ? DiffSide.EMPTY
+                : tx.diffSide(current.stream().map(MemberRun::runId).toList());
+        List<DiffRule> beforeRules = pointer.catalogVersionId() == null ? List.of()
+                : tx.diffRules(RulesetVersionId.boundTo(pointer.catalogVersionId()));
+        DiffResult diff = CatalogDiff.compute(new DiffInputs(before, tx.diffSide(members), beforeRules,
+                plan.rules().stream().map(DiffRule::planned).toList(), false, now));
+        tx.insertDiff(new DiffHeader(UUID.randomUUID(), catalog.id(), pointer.catalogVersionId(), ruleset.id(),
+                pointer.catalogVersionId() == null ? null : RulesetVersionId.boundTo(pointer.catalogVersionId()),
+                DiffOrigin.PUBLISH, now), diff);
         tx.audit(new AuditEvent(UUID.randomUUID(), Scope.sharedCatalog(), actor.subjectRef(), AUDIT_ACTION, AUDIT_TARGET,
                 catalog.id().value(), ruleset.id().value(), AuditOutcome.SUCCEEDED, now, null));
         for (UUID dropped : plan.droppedCopyRuns()) {

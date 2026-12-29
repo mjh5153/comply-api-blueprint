@@ -11,6 +11,10 @@ import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CatalogUnit;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
+import io.github.mjh5153.comply.review.domain.DiffHeader;
+import io.github.mjh5153.comply.review.domain.DiffResult;
+import io.github.mjh5153.comply.review.domain.DiffRule;
+import io.github.mjh5153.comply.review.domain.DiffSide;
 import io.github.mjh5153.comply.review.domain.DraftSnapshot;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
@@ -119,6 +123,27 @@ final class ReviewFakes {
                     .map(l -> new CatalogUnit(l, newRun.runId(), ContentHash.of(l.getBytes(StandardCharsets.UTF_8))))
                     .toList();
             return new CarryForwardInputs(newRun.runId(), List.of(), units, List.of(), accepted, List.of());
+        }
+
+        final List<DiffHeader> diffs = new ArrayList<>();
+        boolean failDiffInsert;
+
+        @Override
+        public DiffSide diffSide(List<UUID> runIds) {
+            return DiffSide.EMPTY;
+        }
+
+        @Override
+        public List<DiffRule> diffRules(RulesetVersionId ruleset) {
+            return List.of();
+        }
+
+        @Override
+        public void insertDiff(DiffHeader header, DiffResult result) {
+            if (failDiffInsert) {
+                throw new IllegalStateException("diff write failed");
+            }
+            diffs.add(header);
         }
 
         @Override

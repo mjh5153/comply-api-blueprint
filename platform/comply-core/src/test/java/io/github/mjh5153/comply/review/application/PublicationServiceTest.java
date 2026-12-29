@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Implements({"AGT-05", "FR-07", "SCAN-23", "NORM-16", "NORM-17", "NORM-18", "NORM-19", "ING-19", "AC-05",
-        "RKG-03", "RKG-14"})
+        "RKG-03", "RKG-14", "RKG-16"})
 class PublicationServiceTest {
     final ReviewFakes.Store store = new ReviewFakes.Store();
     final ReviewService review = new ReviewService(store, store, ReviewFakes.DIRECT, ReviewFakes.CLOCK);
@@ -254,5 +254,31 @@ class PublicationServiceTest {
                     assertThat(a.outcome()).isEqualTo(AuditOutcome.SUCCEEDED);
                     assertThat(a.scope()).isEqualTo(Scope.sharedCatalog());
                 });
+    }
+
+    @Test
+    @Tag("RKG-16")
+    void RKG16_aDiffWriteFailureFailsThePublication() {
+        UUID draft = approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a'));
+        store.failDiffInsert = true;
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publication.publish(draft, publisher))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(store.pointer).isNull();
+        assertThat(store.pointerVersion).isZero();
+        assertThat(store.diffs).isEmpty();
+    }
+
+    @Test
+    @Tag("RKG-16")
+    void RKG16_eachPublicationStoresItsDiffHeaderChainedToThePreviousVersion() {
+        publication.publish(approved(ReviewFakes.run("nist-sp-800-53-r5", "catalog", 'a')), publisher);
+        publication.publish(approved(ReviewFakes.run("hipaa-45-cfr", "part-164", 'b')), publisher);
+
+        assertThat(store.diffs).hasSize(2);
+        assertThat(store.diffs.get(0).from()).isNull();
+        assertThat(store.diffs.get(1).from()).isEqualTo(store.catalogs.get(0).id());
+        assertThat(store.diffs.get(1).to()).isEqualTo(store.catalogs.get(1).id());
     }
 }

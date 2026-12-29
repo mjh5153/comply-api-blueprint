@@ -10,6 +10,10 @@ import io.github.mjh5153.comply.review.domain.AcceptedRule;
 import io.github.mjh5153.comply.review.domain.CarryForwardInputs;
 import io.github.mjh5153.comply.review.domain.CatalogVersion;
 import io.github.mjh5153.comply.review.domain.CatalogVersionStatus;
+import io.github.mjh5153.comply.review.domain.DiffHeader;
+import io.github.mjh5153.comply.review.domain.DiffResult;
+import io.github.mjh5153.comply.review.domain.DiffRule;
+import io.github.mjh5153.comply.review.domain.DiffSide;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.MemberRun;
 import io.github.mjh5153.comply.review.domain.PlannedRule;
@@ -27,7 +31,7 @@ import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** One publication's statements, all inside the caller's SERIALIZABLE transaction on the publisher pool. */
-@Implements({"NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AGT-29", "AC-05", "RKG-01"})
+@Implements({"NORM-16", "NORM-17", "NORM-18", "NORM-19", "TF-12", "AGT-29", "AC-05", "RKG-01", "RKG-16"})
 final class JdbcPublicationTx implements PublicationTx {
     private final JdbcClient jdbc;
     private final JdbcAuditLog auditLog;
@@ -179,5 +183,20 @@ final class JdbcPublicationTx implements PublicationTx {
     @Override
     public void insertDecision(ReviewDecision decision) {
         ReviewDataAccess.insertDecision(jdbc, decision);
+    }
+
+    @Override
+    public DiffSide diffSide(List<UUID> runIds) {
+        return DiffData.side(jdbc, runIds);
+    }
+
+    @Override
+    public List<DiffRule> diffRules(RulesetVersionId ruleset) {
+        return DiffData.rules(jdbc, ruleset);
+    }
+
+    @Override
+    public void insertDiff(DiffHeader header, DiffResult result) {
+        DiffData.insert(jdbc, header, result);
     }
 }
