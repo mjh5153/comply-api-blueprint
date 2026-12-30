@@ -110,8 +110,6 @@ class JdbcCatalogDiffPublicationIT {
 
     @Test
     @Tag("RKG-16")
-    @Tag("RKG-17")
-    @Tag("RKG-20")
     void RKG16_theStoredDiffEqualsARecomputation() {
         Published p = twoPublications();
 

@@ -196,14 +196,24 @@ an earlier rule in another ruleset (same proposal, locator, predicate, predicate
 check that the unit is unchanged, that the copy is of the current base rule, or that a carried row's `run_id` is right:
 the publisher computes those with `CarryForwardPlan`, the same plan validation runs.
 
-## Known limitation: a retired rule could come back
+## Retired rules are not carried again (RKG-24)
 
-Base rules of a run are read from the newest ruleset that holds any rule of that run. If a later publication retired
-every rule of a run while the run stayed in the catalog, the next publication would read those retired rules again and,
-their own unit and support being unchanged, carry them as `CARRIED_IDENTICAL` with no decision; the guard above would
-accept them. That needs a `SUPPORT_CHANGED` retire whose changed support lives in another run. It cannot happen today:
-supporting locators must be in the rule's own run (spec §11 c), so no cross-run retire exists. Sub-project 1 must add a
-guard before it introduces cross-run retires (spec §11 l).
+A rule that a reviewer retired must not come back by a later carry. Publication and validation now refuse to carry a
+base rule when its originating proposal has an effective `RETIRE` decision (the latest decision on that unit in the
+draft) in a draft that was published, and the unit is still in the catalog. The finding is `RETIRED_RULE_RESURRECTION`, shown by validation and returned by a
+refused publication, and the unit is named in the draft's findings.
+
+What the reviewer does:
+
+- **To bring the rule back deliberately:** accept a new rule for the unit on the draft. A new accepted rule is not a
+  carry, so the guard does not apply to it.
+- **To leave it retired:** have no rule for the unit. The finding does not clear by itself: it remains, and blocks
+  the publication, until the unit leaves the catalog (a later run without the unit), because the old rule is still
+  the base rule and is still retired. Plainly: there is no "confirm it stays retired" decision; a retired unit that
+  stays in the catalog with no new rule keeps the finding.
+
+The guard reads decisions of published drafts only, so a `RETIRE` that was never published does not trigger it. A unit
+that has left the catalog is `REMOVED_WITH_UNIT` as before and raises no finding.
 
 ## Rollback limits
 

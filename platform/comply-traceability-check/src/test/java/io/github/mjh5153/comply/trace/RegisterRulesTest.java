@@ -163,7 +163,8 @@ class RegisterRulesTest {
         assertThat(Phase.rank("PERF-1")).isLessThan(Phase.rank("RKG-0"));
         assertThat(Phase.isDue("RKG-0", "PERF-1")).isFalse();
         assertThat(Phase.isDue("PERF-1", "RKG-0")).isTrue();
-        for (String bad : List.of("RKG", "RKG-1", "rkg-0")) {
+        assertThat(Phase.rank("RKG-0")).isLessThan(Phase.rank("RKG-1")); // RKG-1: the catalog diff slice
+        for (String bad : List.of("RKG", "RKG-2", "rkg-0")) {
             assertThatThrownBy(() -> Phase.rank(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
         }
         // An RKG row with a broken ID is reported as malformed, not silently skipped.

@@ -10,11 +10,13 @@
                "properties": {"type": {"enum": ["SYNTHETIC", "HUMAN"]}, "author": {"type": "string"},
                               "labelStatus": {"enum": ["SYNTHETIC_ORACLE_VERIFIED", "UNVERIFIED", "EXPERT_ADJUDICATED", "DISPUTED"]}}},
     "tags": {"type": "object", "required": ["stage", "risk"],
-             "properties": {"stage": {"type": "string"}, "risk": {"type": "array", "items": {"type": "string"}}}},
+             "properties": {"stage": {"type": "string"}, "risk": {"type": "array", "items": {"type": "string"}},
+                              "significance": {"enum": ["none", "editorial", "substantive"]}}},
     "inputs": {"type": "object", "required": ["predicates", "steps"],
                "properties": {"predicates": {"type": "object"},
                               "steps": {"type": "array", "items": {"type": "object", "required": ["op"],
                                         "properties": {"op": {"enum": ["run", "copy", "propose", "accept", "reject", "decide",
-                                          "validate", "approve", "publish", "release", "legacyRelease"]}}}}}}
+                                          "validate", "approve", "publish", "release", "legacyRelease", "diff"]},
+                                        "effective": {"type": "string", "format": "date-time"}}}}}}
   }
 }

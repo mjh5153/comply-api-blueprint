@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.inference.JacksonStageCodec;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcCarryDecisionRepository;
+import io.github.mjh5153.comply.adapters.jdbc.JdbcCatalogDiffReadRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcProposalDecisionRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcPublicationRepository;
 import io.github.mjh5153.comply.adapters.jdbc.JdbcReviewRepository;
@@ -36,11 +37,13 @@ import io.github.mjh5153.comply.review.domain.CarryReason;
 import io.github.mjh5153.comply.review.domain.CarryUnit;
 import io.github.mjh5153.comply.review.domain.CopyRun;
 import io.github.mjh5153.comply.review.domain.MemberRun;
+import io.github.mjh5153.comply.review.domain.DiffResult;
 import io.github.mjh5153.comply.review.domain.DraftState;
 import io.github.mjh5153.comply.review.domain.FindingCode;
 import io.github.mjh5153.comply.review.domain.RejectReason;
 import io.github.mjh5153.comply.review.domain.ReviewException;
 import io.github.mjh5153.comply.review.domain.ReviewOutcome;
+import io.github.mjh5153.comply.review.domain.StoredDiff;
 import io.github.mjh5153.comply.review.domain.ReviewRole;
 import io.github.mjh5153.comply.rules.domain.Predicate;
 import io.github.mjh5153.comply.shared.domain.CatalogVersionId;
@@ -63,6 +66,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -78,7 +82,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * publication services. Request keys and unit locators are prefixed per world, so worlds never share catalog members
  * or locators; callers and results use the scenario's own locators (for example {@code nist:ac-1}).
  */
-@Implements({"RKG-11"})
+@Implements({"RKG-11", "RKG-25"})
 public final class ScenarioWorld {
     static final ReviewActor REVIEWER = new ReviewActor("eval-reviewer", Set.of(ReviewRole.CATALOG_REVIEWER));
     static final ReviewActor APPROVER = new ReviewActor("eval-approver", Set.of(ReviewRole.CATALOG_REVIEWER));
@@ -120,6 +124,7 @@ public final class ScenarioWorld {
     private final ReviewService review;
     private final ProposalReviewService proposalReview;
     private final PublicationService publication;
+    private final JdbcCatalogDiffReadRepository diffReads;
     /** The carry-forward view and decisions on the API pool, as the API wires them. */
     public final CarryForwardService carry;
 
@@ -132,6 +137,7 @@ public final class ScenarioWorld {
         this.publication = new PublicationService(
                 new JdbcPublicationRepository(ReviewSeeds.publisherPool(db.loginAs("publisher"))), DIRECT,
                 Clock.systemUTC());
+        this.diffReads = new JdbcCatalogDiffReadRepository(api);
         this.carry = new CarryForwardService(reviewRepo, new JdbcCarryDecisionRepository(api), Clock.systemUTC());
     }
 
@@ -170,20 +176,33 @@ public final class ScenarioWorld {
 
     /** A SUCCEEDED run for the request with a root PART unit and the given units under it, and its DRAFT_PARSED draft. */
     public void run(String draftName, String requestKey, Unit... units) {
+        run(draftName, requestKey, null, Map.of(), units);
+    }
+
+    /**
+     * As {@link #run(String, String, Unit...)}, with the run's {@code source_effective} and, per scenario locator, the
+     * scenario locator of the unit's parent (default: the run's root). A unit's ordinal is its position in the step.
+     */
+    public void run(String draftName, String requestKey, Instant effective, Map<String, String> parents,
+                    Unit... units) {
         UUID run = UUID.randomUUID();
         UUID draft = UUID.randomUUID();
         JdbcClient admin = db.admin();
         admin.sql("""
                 insert into comply.normalization_run (run_id, source_id, request_key, content_hash, parser_id,
-                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count, processed_at)
+                    parser_version, canonical_schema_version, registry_hash, status, failure_reason, unit_count, processed_at,
+                    source_effective)
                 values (:run, 'nist-sp-800-53-r5', :request, :hash, 'oscal-catalog-json', 1, 'canonical/1', :registry,
-                    'SUCCEEDED', null, :count, now())""")
+                    'SUCCEEDED', null, :count, now(), cast(:effective as timestamptz))""")
                 .param("run", run).param("request", request(requestKey)).param("hash", randomHash())
-                .param("registry", randomHash()).param("count", units.length + 1).update();
+                .param("registry", randomHash()).param("count", units.length + 1)
+                .param("effective", effective == null ? null : effective.toString()).update();
         String root = loc("nist:catalog-" + requestKey);
         unit(run, root, null, 1, "PART", ROOT_BODY);
         for (int i = 0; i < units.length; i++) {
-            unit(run, loc(units[i].locator()), root, i + 1, units[i].kind(), units[i].bodyJson());
+            String parent = parents.get(units[i].locator());
+            unit(run, loc(units[i].locator()), parent == null ? root : loc(parent), i + 1, units[i].kind(),
+                    units[i].bodyJson());
         }
         admin.sql("insert into comply.catalog_draft (draft_id, run_id, state, version, created_at) "
                         + "values (:d, :r, 'DRAFT_PARSED', 0, now())")
@@ -586,8 +605,15 @@ public final class ScenarioWorld {
             switch (op) {
                 case "run" -> {
                     List<Unit> units = new ArrayList<>();
-                    s.path("units").forEach(u -> units.add(unit(u)));
-                    run(draft, s.get("request").asText(), units.toArray(Unit[]::new));
+                    Map<String, String> parents = new HashMap<>();
+                    s.path("units").forEach(u -> {
+                        units.add(unit(u));
+                        if (u.hasNonNull("parent")) {
+                            parents.put(u.get("locator").asText(), u.get("parent").asText());
+                        }
+                    });
+                    Instant effective = s.hasNonNull("effective") ? Instant.parse(s.get("effective").asText()) : null;
+                    run(draft, s.get("request").asText(), effective, parents, units.toArray(Unit[]::new));
                 }
                 case "copy" -> copyRun(draft, s.get("request").asText(), s.get("from").asText(),
                         s.get("root").asText());
@@ -603,7 +629,7 @@ public final class ScenarioWorld {
                 case "accept" -> accept(draft, agentRun, s.get("locator").asText());
                 case "reject" -> reject(draft, agentRun, s.get("locator").asText());
                 case "approve" -> approve(draft);
-                case "validate", "publish", "release", "legacyRelease", "decide" ->
+                case "validate", "publish", "release", "legacyRelease", "decide", "diff" ->
                         results.add(reported(step, op, s, names));
                 default -> throw new IllegalArgumentException("unknown op " + op);
             }
@@ -640,6 +666,7 @@ public final class ScenarioWorld {
                     r.putNull("error");
                 }
                 case "validate" -> outcome(r, validate(draft));
+                case "diff" -> diff(r, draft);
                 default -> {
                     ReviewResult result = switch (op) {
                         case "publish" -> publish(draft);
@@ -659,6 +686,55 @@ public final class ScenarioWorld {
             r.put("error", e.code().name());
         }
         return r;
+    }
+
+    /**
+     * The stored diff of the catalog version the draft published, this world's rows only, as the scorer compares them.
+     * A draft with no published version is ERROR DIFF_NOT_FOUND. Read through the repository the operator endpoints
+     * use, which reads {@code DiffData.stored} (package-private to the jdbc package) on the API pool.
+     */
+    private void diff(ObjectNode r, String draft) {
+        Optional<CatalogVersionId> version = diffReads.publishedVersionOf(draftId(draft));
+        Optional<StoredDiff> stored = version.flatMap(diffReads::stored);
+        if (stored.isEmpty()) {
+            r.put("outcome", "ERROR");
+            r.putArray("findings");
+            r.put("error", "DIFF_NOT_FOUND");
+            return;
+        }
+        DiffResult d = stored.get().result();
+        r.put("outcome", ReviewOutcome.SUCCEEDED.name());
+        r.putArray("findings");
+        r.putNull("error");
+        ObjectNode diff = r.putObject("diff");
+        ArrayNode units = diff.putArray("units");
+        d.units().stream().filter(u -> ours(u.locator())).forEach(u -> {
+            ObjectNode o = units.addObject();
+            o.put("locator", unloc(u.locator())).put("change", u.change().name()).put("moved", u.moved())
+                    .put("reordered", u.reordered());
+            if (u.effectiveFlag() == null) {
+                o.putNull("effectiveFlag");
+            } else {
+                o.put("effectiveFlag", u.effectiveFlag().name());
+            }
+        });
+        ArrayNode rules = diff.putArray("rules");
+        d.rules().stream().filter(x -> ours(x.unitLocator()))
+                .forEach(x -> rules.addObject().put("unitLocator", unloc(x.unitLocator()))
+                        .put("change", x.change().name()));
+        ArrayNode candidates = diff.putArray("candidates");
+        d.candidates().stream()
+                .filter(c -> Stream.concat(c.removedLocators().stream(), c.addedLocators().stream())
+                        .anyMatch(this::ours))
+                .forEach(c -> {
+                    ObjectNode o = candidates.addObject();
+                    o.put("kind", c.kind().name());
+                    ArrayNode removed = o.putArray("removed");
+                    c.removedLocators().stream().map(this::unloc).sorted().forEach(removed::add);
+                    ArrayNode added = o.putArray("added");
+                    c.addedLocators().stream().map(this::unloc).sorted().forEach(added::add);
+                });
+        // Rows are reported only when they are this world's; the stored diff itself is never altered here.
     }
 
     private static void outcome(ObjectNode r, ReviewResult result) {

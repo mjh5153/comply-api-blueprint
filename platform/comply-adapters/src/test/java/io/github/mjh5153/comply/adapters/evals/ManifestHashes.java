@@ -21,7 +21,7 @@ import java.util.stream.Stream;
  */
 @Implements({"RKG-11"})
 public final class ManifestHashes {
-    static final String DATASET_VERSION = "rkg-0.1";
+    static final String DATASET_VERSION = "rkg-1.0";
     static final String CREATED = "2026-12-24";
 
     private ManifestHashes() {

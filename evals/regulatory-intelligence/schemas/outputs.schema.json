@@ -135,6 +135,124 @@
                 "type": "null"
               }
             ]
+          },
+          "diff": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "units",
+              "rules",
+              "candidates"
+            ],
+            "properties": {
+              "units": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "locator",
+                    "change",
+                    "moved",
+                    "reordered",
+                    "effectiveFlag"
+                  ],
+                  "properties": {
+                    "locator": {
+                      "type": "string"
+                    },
+                    "change": {
+                      "enum": [
+                        "ADDED",
+                        "REMOVED",
+                        "TEXT_CHANGED",
+                        "FORMAT_ONLY",
+                        "UNCHANGED_TEXT"
+                      ]
+                    },
+                    "moved": {
+                      "type": "boolean"
+                    },
+                    "reordered": {
+                      "type": "boolean"
+                    },
+                    "effectiveFlag": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "FUTURE_EFFECTIVE",
+                            "EFFECTIVE_UNKNOWN"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "unitLocator",
+                    "change"
+                  ],
+                  "properties": {
+                    "unitLocator": {
+                      "type": "string"
+                    },
+                    "change": {
+                      "enum": [
+                        "NEW",
+                        "CARRIED_IDENTICAL",
+                        "CARRIED_BY_DECISION",
+                        "PREDICATE_CHANGED",
+                        "REACCEPTED",
+                        "RETIRED",
+                        "NOT_CARRIED"
+                      ]
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "removed",
+                    "added"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "RENUMBER",
+                        "SPLIT",
+                        "MERGE"
+                      ]
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "added": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

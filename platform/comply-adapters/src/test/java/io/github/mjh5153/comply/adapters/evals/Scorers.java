@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 
 /** RKG-0 scorers (spec §6). Expected results are matched to outputs by step. */
-@Implements({"RKG-11"})
+@Implements({"RKG-11", "RKG-25"})
 public final class Scorers {
     private Scorers() {
     }
@@ -24,6 +24,9 @@ public final class Scorers {
                 scorer("rule_count_consistent", null, (e, o) -> !o.has("rules") || o.get("rules").isNull()
                         || (o.has("ruleCount") && o.get("ruleCount").asInt() == o.get("rules").size())),
                 countsScorer(),
+                scorer("diff_match", "diff", (e, o) -> sameSet(e.path("diff").get("units"), o.path("diff").get("units"))
+                        && sameSet(e.path("diff").get("rules"), o.path("diff").get("rules"))
+                        && sameSet(e.path("diff").get("candidates"), o.path("diff").get("candidates"))),
                 forbidden(),
                 history());
     }

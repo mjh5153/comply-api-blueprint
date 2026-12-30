@@ -90,6 +90,36 @@ class EvalHarnessSelfCheckTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "/results/0/diff/units/0/change=TEXT_CHANGED|true",
+            "/results/0/diff/units/0/effectiveFlag=null|true",
+            "/results/0/diff/rules/0/change=RETIRED|true",
+            "/results/0/diff/candidates/0/added=[\"x:b\"]|true",
+            "/results/0/diff/candidates=[]|true",
+            "/results/0/diff/candidates/0/added=[\"x:c\",\"x:b\"]|true"})
+    @Tag("RKG-25")
+    void RKG25_diffMatchComparesUnitsRulesAndCandidatesAsSetsOfRows(String corruption, boolean fails, @TempDir Path dir)
+            throws Exception {
+        EvalCase c = new EvalCase("self-004", 1, "dev", sample().source(), sample().tags(), sample().inputs(),
+                JSON.readTree("""
+                {"results":[{"step":0,"outcome":"SUCCEEDED","findings":[],"error":null,"diff":{
+                  "units":[{"locator":"x:a","change":"FORMAT_ONLY","moved":false,"reordered":false,"effectiveFlag":"FUTURE_EFFECTIVE"}],
+                  "rules":[{"unitLocator":"x:a","change":"CARRIED_BY_DECISION"}],
+                  "candidates":[{"kind":"SPLIT","removed":["x:a"],"added":["x:b","x:c"]}]}}]}"""));
+        JsonNode out = JSON.readTree("""
+                {"results":[{"step":0,"op":"diff","outcome":"SUCCEEDED","findings":[],"error":null,"diff":{
+                  "units":[{"locator":"x:a","change":"FORMAT_ONLY","moved":false,"reordered":false,"effectiveFlag":"FUTURE_EFFECTIVE"}],
+                  "rules":[{"unitLocator":"x:a","change":"CARRIED_BY_DECISION"}],
+                  "candidates":[{"kind":"SPLIT","removed":["x:a"],"added":["x:b","x:c"]}]}}],
+                 "history":{"atPublish":{},"atEnd":{}}}""");
+        assertThat(EvalRun.answerSheet(List.of(c), Map.of("self-004", out), Scorers.all(), dir).failedCases()).isZero();
+        EvalRun.Report r = EvalRun.answerSheet(List.of(c), Map.of("self-004", corrupt(out, corruption)), Scorers.all(),
+                dir);
+        assertThat(r.perScorer().get("diff_match")).as(corruption).containsExactly(fails ? new int[] {0, 1}
+                : new int[] {1, 1});
+    }
+
     @Test
     @Tag("RKG-11")
     void RKG11_wrongCountsFailTheCountsScorerAlone(@TempDir Path dir) throws Exception {

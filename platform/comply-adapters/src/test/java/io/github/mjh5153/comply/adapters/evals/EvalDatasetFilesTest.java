@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** The committed seed dataset: every row matches its schema, every case is synthetic, and the splits are as planned. */
-@Implements({"RKG-11"})
+@Implements({"RKG-11", "RKG-25"})
 class EvalDatasetFilesTest {
     static final Path ROOT = EvalSchemas.root();
 
@@ -43,12 +43,25 @@ class EvalDatasetFilesTest {
     }
 
     @Test
+    @Tag("RKG-25")
+    void RKG25_everyDiffCaseCarriesAHumanSignificanceTag() throws Exception {
+        List<EvalCase> diffs = EvalDataset.load(ROOT, "dev").stream().filter(c -> c.caseId().startsWith("diff-"))
+                .toList();
+        assertThat(diffs).hasSize(7);
+        for (EvalCase c : diffs) {
+            assertThat(c.tags().path("significance").asText()).as(c.caseId()).isIn("none", "editorial", "substantive");
+            assertThat(c.source().get("author").asText()).as(c.caseId()).isEqualTo("rkg-1 plan");
+        }
+    }
+
+    @Test
     @Tag("RKG-11")
     void RKG11_theRegressionSplitHoldsTheDefectAndHistoryCasesAndDevTheOtherCases() throws Exception {
         assertThat(EvalDataset.load(ROOT, "regression")).extracting(EvalCase::caseId)
                 .containsExactly("carry-003", "carry-013");
         assertThat(EvalDataset.load(ROOT, "dev")).extracting(EvalCase::caseId).containsExactly("carry-001",
                 "carry-002", "carry-004", "carry-005", "carry-006", "carry-007", "carry-008", "carry-009", "carry-010",
-                "carry-011", "carry-012", "carry-014", "carry-015", "carry-016");
+                "carry-011", "carry-012", "carry-014", "carry-015", "carry-016", "diff-001", "diff-002", "diff-003",
+                "diff-004", "diff-005", "diff-006", "diff-007");
     }
 }
