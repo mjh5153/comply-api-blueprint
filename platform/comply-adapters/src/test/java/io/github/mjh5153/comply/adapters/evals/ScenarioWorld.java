@@ -730,9 +730,9 @@ public final class ScenarioWorld {
                     ObjectNode o = candidates.addObject();
                     o.put("kind", c.kind().name());
                     ArrayNode removed = o.putArray("removed");
-                    c.removedLocators().stream().map(this::unloc).sorted().forEach(removed::add);
+                    c.removedLocators().stream().map(this::unloc).forEach(removed::add); // stored order is meaningful for SPLIT/MERGE
                     ArrayNode added = o.putArray("added");
-                    c.addedLocators().stream().map(this::unloc).sorted().forEach(added::add);
+                    c.addedLocators().stream().map(this::unloc).forEach(added::add);
                 });
         // Rows are reported only when they are this world's; the stored diff itself is never altered here.
     }

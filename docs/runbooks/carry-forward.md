@@ -201,8 +201,9 @@ the publisher computes those with `CarryForwardPlan`, the same plan validation r
 A rule that a reviewer retired must not come back by a later carry. Publication and validation leave out a base rule
 when its originating proposal has an effective `RETIRE` decision (the latest decision on that unit in the draft, ties
 broken by decision id) in a draft that was published. The rule is dropped quietly: there is no finding, the
-publication is not refused, and the rule needs no keep or retire decision. The stored diff of that publication shows
-the rule as removed.
+publication is not refused, and the rule needs no keep or retire decision. In the stored diff, when the
+before ruleset does not hold the rule (the look-back case) there is no row for it; when the before ruleset does hold it,
+the row is `RETIRED`.
 
 What the reviewer does:
 

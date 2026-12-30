@@ -12,8 +12,7 @@
 knock-on) came from the RKG-24 guard refusing every later publication once a reviewer retired a rule whose unit stayed
 in the catalog. Owner decision 2026-12-30: exclude quietly instead of refusing. A base rule whose proposal has an
 effective `RETIRE` in a published draft is now left out of carry-forward with no finding and no refusal, and
-`RETIRED_RULE_RESURRECTION` no longer exists. One known limit: in `-Dfailsafe.runOrder=reversealphabetical` the two
-classes in section 6 still fail (a shared-database order dependence unrelated to the guard).
+`RETIRED_RULE_RESURRECTION` no longer exists. `-Dfailsafe.runOrder=reversealphabetical` is also green (section 6).
 
 ## 2. Commits
 
@@ -61,9 +60,13 @@ Fixed in this task so the check could run: `Phase`/`SpecRegister` did not know p
 
 ## 6. Order check: `-Dfailsafe.runOrder=reversealphabetical`
 
-`./mvnw -q -pl comply-adapters -am verify -Dfailsafe.runOrder=reversealphabetical -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`: exit 1; 202 integration tests in comply-adapters, 10 failures: `JdbcCarryDecisionRepositoryIT` 8 of 9 and `JdbcCarryForwardPublicationIT` 2 of 3, the same counts as before the fix. The failure is now `release of a1 did not publish: FAILED [RULE_UNIT_AMBIGUOUS]`, not the retired-rule finding: in this order other classes' runs stay in the shared database with the same locators, so a1's request meets more than one base rule per unit. Not caused by the guard; not chased. Default order is green.
+Command (2026-12-30): `cd platform && ./mvnw -q -pl comply-adapters -am verify -Dfailsafe.runOrder=reversealphabetical -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`.
+
+- **Baseline, branch base `3e8e678`** (a separate worktree, `./mvnw -q -DskipTests install` first): exit 0, no failures. So the reverse-order failures were introduced on this branch.
+- **This branch before the fix:** exit 1, 10 of 202 integration tests failed (`JdbcCarryDecisionRepositoryIT` 8/9, `JdbcCarryForwardPublicationIT` 2/3), all `RULE_UNIT_AMBIGUOUS`.
+- **Cause:** the RKG-24 test in `JdbcCarryForwardPublicationIT` published a legacy ruleset (`legacyRelease`), which leaves the current ruleset without the other worlds' rules. `JdbcCopyRunPublicationIT#RKG12_anIdenticalCopy...` (run earlier in this order) leaves a copy run and a crawler run both holding a rule at one locator; with no current twin to exclude the older one, the next world read two base rules at that locator. In default order the copy world runs after the legacy publication and is never exposed. Bisected to those two classes plus `JdbcCarryDecisionRepositoryIT`.
+- **Fix:** the RKG-24 test no longer does a legacy publication (it needs none: b1's publication carries a1's rule unless the retire excludes it). This branch after the fix: exit 0, 202 integration tests, 0 failures.
 
 ## 7. Open items
 
-1. Reverse-alphabetical order still fails 10 integration tests (section 6): test isolation in the shared database, not product behaviour.
-2. Dev rollout order is in the runbook (backup, push, backfill once, read one diff). Not run.
+1. Dev rollout order is in the runbook (backup, push, backfill once, read one diff). Not run.

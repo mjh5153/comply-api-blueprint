@@ -97,7 +97,9 @@ class EvalHarnessSelfCheckTest {
             "/results/0/diff/rules/0/change=RETIRED|true",
             "/results/0/diff/candidates/0/added=[\"x:b\"]|true",
             "/results/0/diff/candidates=[]|true",
-            "/results/0/diff/candidates/0/added=[\"x:c\",\"x:b\"]|true"})
+            "/results/0/diff/candidates/0/added=[\"x:c\",\"x:b\"]|true",
+            "/results/0/diff/units/0/change=FORMAT_ONLY|false",
+            "/results/0/diff/candidates/0/added=[\"x:b\",\"x:c\"]|false"})
     @Tag("RKG-25")
     void RKG25_diffMatchComparesUnitsRulesAndCandidatesAsSetsOfRows(String corruption, boolean fails, @TempDir Path dir)
             throws Exception {
