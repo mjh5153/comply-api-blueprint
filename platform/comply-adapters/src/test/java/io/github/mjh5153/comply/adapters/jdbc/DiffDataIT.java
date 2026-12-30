@@ -6,7 +6,9 @@ import io.github.mjh5153.comply.Implements;
 import io.github.mjh5153.comply.adapters.jdbc.PublisherRuleGuardsIT.Ids;
 import io.github.mjh5153.comply.adapters.jdbc.testing.AgentSeeds;
 import io.github.mjh5153.comply.adapters.jdbc.testing.PostgresTestDatabase;
+import io.github.mjh5153.comply.review.domain.CandidateKind;
 import io.github.mjh5153.comply.review.domain.CatalogDiff;
+import io.github.mjh5153.comply.review.domain.DiffCandidate;
 import io.github.mjh5153.comply.review.domain.DiffHeader;
 import io.github.mjh5153.comply.review.domain.DiffInputs;
 import io.github.mjh5153.comply.review.domain.DiffOrigin;
@@ -234,5 +236,39 @@ class DiffDataIT {
         assertThat(stored.units()).isEqualTo(computed.units());
         assertThat(stored.candidates()).isEqualTo(computed.candidates());
         assertThat(stored).isEqualTo(computed);
+    }
+
+    @Test
+    @Tag("RKG-18")
+    void RKG18_aLargeAmbiguousRenumberCandidateStoresAndReadsBackWhole() {
+        World w = seed();
+        JdbcClient su = DB.admin();
+        DiffResult base = CatalogDiff.compute(new DiffInputs(DiffData.side(su, List.of(w.before())),
+                DiffData.side(su, List.of(w.after())), List.of(), List.of(), false,
+                Instant.now().truncatedTo(ChronoUnit.MICROS)));
+        // 300 locators a side of about 60 characters each: the arrays total far more than a btree entry can hold.
+        List<String> removed = new java.util.ArrayList<>();
+        List<String> added = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            removed.add("nist:reserved-removed-" + "r".repeat(30) + String.format("-%04d", i));
+            added.add("nist:reserved-added-" + "a".repeat(32) + String.format("-%04d", i));
+        }
+        DiffCandidate big = new DiffCandidate(CandidateKind.RENUMBER, removed, added,
+                ContentHash.of("Reserved.".getBytes(StandardCharsets.UTF_8)));
+        DiffCandidate small = new DiffCandidate(CandidateKind.SPLIT, List.of("nist:z-1"), List.of("nist:z-2", "nist:z-3"),
+                ContentHash.of("Other.".getBytes(StandardCharsets.UTF_8)));
+        DiffResult computed = new DiffResult(base.units(), base.rules(), List.of(big, small), base.runs(),
+                base.counts(), base.contentHash());
+
+        DiffHeader header = new DiffHeader(UUID.randomUUID(), CatalogVersionId.of(w.to().catalog()),
+                CatalogVersionId.of(w.from().catalog()), RulesetVersionId.of(w.to().ruleset()),
+                RulesetVersionId.of(w.from().ruleset()), DiffOrigin.PUBLISH,
+                Instant.now().truncatedTo(ChronoUnit.MICROS));
+        DiffData.insert(su, header, computed);
+
+        DiffResult stored = DiffData.stored(su, header.to()).orElseThrow().result();
+        assertThat(stored.candidates()).containsExactly(big, small);
+        assertThat(stored.candidates().get(0).removedLocators()).hasSize(300);
+        assertThat(stored.candidates().get(0).addedLocators()).hasSize(300);
     }
 }

@@ -122,9 +122,11 @@ the diff and stored as `computed_at`. The diff also stores, per member run on ea
 `comply.catalog_diff_rule` — PK `(diff_id, unit_locator)`: `rule_change` (§6 values plus `NOT_CARRIED`, §10),
 `before_rule_id`, `after_rule_id`, `before_predicate_hash`, `after_predicate_hash`.
 
-`comply.catalog_diff_candidate` — PK `(diff_id, candidate_kind, removed_locators, added_locators)`:
-`candidate_kind` in (`RENUMBER`, `SPLIT`, `MERGE`), `removed_locators text[]`, `added_locators text[]` (ordered),
+`comply.catalog_diff_candidate` — PK `(diff_id, candidate_ordinal)`:
+`candidate_ordinal` (integer >= 0, the index in the deterministic candidate order), `candidate_kind` in (`RENUMBER`, `SPLIT`, `MERGE`), `removed_locators text[]`, `added_locators text[]` (ordered),
 `normalized_hash`.
+
+2026-12-30 final review: candidate key is (diff_id, candidate_ordinal); the locator arrays exceeded the btree row limit.
 
 `comply.catalog_diff_run` — PK `(diff_id, side, run_id)`: `side` in (`BEFORE`, `AFTER`), `source_id`,
 `request_key`, `source_published`, `source_effective`.

@@ -848,6 +848,7 @@ classes:
     dispositionPolicyId: POL-REG-EVIDENCE
     columns:
       diff_id: {purpose: which diff the row belongs to, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
+      candidate_ordinal: {purpose: position of the candidate in the diff's deterministic order and the row key, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       candidate_kind: {purpose: RENUMBER SPLIT or MERGE, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       removed_locators: {purpose: the removed unit locators with identical normalized text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}
       added_locators: {purpose: the added unit locators with identical normalized text, missing: reject, unknown: reject, notApplicable: reject, stale: not applicable}

@@ -67,6 +67,12 @@ Command (2026-12-30): `cd platform && ./mvnw -q -pl comply-adapters -am verify -
 - **Cause:** the RKG-24 test in `JdbcCarryForwardPublicationIT` published a legacy ruleset (`legacyRelease`), which leaves the current ruleset without the other worlds' rules. `JdbcCopyRunPublicationIT#RKG12_anIdenticalCopy...` (run earlier in this order) leaves a copy run and a crawler run both holding a rule at one locator; with no current twin to exclude the older one, the next world read two base rules at that locator. In default order the copy world runs after the legacy publication and is never exposed. Bisected to those two classes plus `JdbcCarryDecisionRepositoryIT`.
 - **Fix:** the RKG-24 test no longer does a legacy publication (it needs none: b1's publication carries a1's rule unless the retire excludes it). This branch after the fix: exit 0, 202 integration tests, 0 failures.
 
+## 6b. Final fix: candidate key (2026-12-30)
+
+`catalog_diff_candidate` is keyed `(diff_id, candidate_ordinal)` (V16 edited, never deployed). The old key held both locator arrays and failed with `index row size 2752 exceeds btree version 4 maximum 2704` for a 300+300 locator RENUMBER group. New IT `DiffDataIT.RKG18_aLargeAmbiguousRenumberCandidateStoresAndReadsBackWhole`.
+- `cd platform && ./mvnw -q verify`: exit 0.
+- `./mvnw -q -pl comply-adapters -am verify -Dfailsafe.runOrder=reversealphabetical -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`: exit 0, 203 integration tests (adapters), 0 failures.
+
 ## 7. Open items
 
 1. Dev rollout order is in the runbook (backup, push, backfill once, read one diff). Not run.

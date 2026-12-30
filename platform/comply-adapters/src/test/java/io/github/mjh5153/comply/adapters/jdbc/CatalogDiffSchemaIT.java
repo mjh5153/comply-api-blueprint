@@ -51,9 +51,9 @@ class CatalogDiffSchemaIT {
         su.sql("insert into comply.catalog_diff_rule (diff_id, unit_locator, rule_change) "
                 + "values (:d, 'nist:ac-1', 'RETIRED')").param("d", diff).update();
         su.sql("""
-                insert into comply.catalog_diff_candidate (diff_id, candidate_kind, removed_locators, added_locators,
-                    normalized_hash)
-                values (:d, 'RENUMBER', array['nist:ac-1'], array['nist:ac-2'], :h)""")
+                insert into comply.catalog_diff_candidate (diff_id, candidate_ordinal, candidate_kind,
+                    removed_locators, added_locators, normalized_hash)
+                values (:d, 0, 'RENUMBER', array['nist:ac-1'], array['nist:ac-2'], :h)""")
                 .param("d", diff).param("h", hash).update();
         su.sql("insert into comply.catalog_diff_run (diff_id, side, run_id, source_id, request_key) "
                 + "values (:d, 'AFTER', :run, 'nist-sp-800-53-r5', 'k')").param("d", diff).param("run", run).update();

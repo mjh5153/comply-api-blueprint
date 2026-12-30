@@ -68,12 +68,13 @@ CREATE TABLE comply.catalog_diff_rule (
 );
 
 CREATE TABLE comply.catalog_diff_candidate (
-    diff_id          uuid   NOT NULL REFERENCES comply.catalog_diff (diff_id),
+    diff_id           uuid    NOT NULL REFERENCES comply.catalog_diff (diff_id),
+    candidate_ordinal integer NOT NULL CHECK (candidate_ordinal >= 0),
     candidate_kind   text   NOT NULL CHECK (candidate_kind IN ('RENUMBER', 'SPLIT', 'MERGE')),
     removed_locators text[] NOT NULL CHECK (cardinality(removed_locators) >= 1),
     added_locators   text[] NOT NULL CHECK (cardinality(added_locators) >= 1),
     normalized_hash  text   NOT NULL CHECK (normalized_hash ~ '^sha256:[0-9a-f]{64}$'),
-    PRIMARY KEY (diff_id, candidate_kind, removed_locators, added_locators)
+    PRIMARY KEY (diff_id, candidate_ordinal)
 );
 
 CREATE TABLE comply.catalog_diff_run (

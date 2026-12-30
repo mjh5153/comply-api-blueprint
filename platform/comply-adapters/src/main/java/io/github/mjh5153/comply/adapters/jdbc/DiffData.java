@@ -133,12 +133,15 @@ final class DiffData {
                     .param("noAfter", noAfter).param("toRuleset", h.toRuleset().value())
                     .param("bh", hash(rr.beforePredicateHash())).param("ah", hash(rr.afterPredicateHash())).update();
         }
-        for (DiffCandidate k : r.candidates()) {
+        // The ordinal is the candidate's index in the core's deterministic order. It is the key because the locator
+        // arrays of a large ambiguous group are too long for a btree key.
+        for (int ordinal = 0; ordinal < r.candidates().size(); ordinal++) {
+            DiffCandidate k = r.candidates().get(ordinal);
             jdbc.sql("""
-                            insert into comply.catalog_diff_candidate (diff_id, candidate_kind, removed_locators,
-                                added_locators, normalized_hash)
-                            values (:id, :kind, :removed, :added, :hash)""")
-                    .param("id", h.diffId()).param("kind", k.kind().name())
+                            insert into comply.catalog_diff_candidate (diff_id, candidate_ordinal, candidate_kind,
+                                removed_locators, added_locators, normalized_hash)
+                            values (:id, :ordinal, :kind, :removed, :added, :hash)""")
+                    .param("id", h.diffId()).param("ordinal", ordinal).param("kind", k.kind().name())
                     .param("removed", k.removedLocators().toArray(String[]::new))
                     .param("added", k.addedLocators().toArray(String[]::new))
                     .param("hash", k.normalizedHash().value()).update();
@@ -215,7 +218,8 @@ final class DiffData {
                 .list();
         List<DiffCandidate> candidates = jdbc.sql("""
                         select candidate_kind, removed_locators, added_locators, normalized_hash
-                        from comply.catalog_diff_candidate where diff_id = :d""")
+                        from comply.catalog_diff_candidate where diff_id = :d
+                        order by candidate_ordinal""")
                 .param("d", id)
                 .query((rs, n) -> new DiffCandidate(CandidateKind.valueOf(rs.getString("candidate_kind")),
                         strings(rs.getArray("removed_locators")), strings(rs.getArray("added_locators")),
@@ -231,13 +235,10 @@ final class DiffData {
                         instant(rs.getObject("source_effective", OffsetDateTime.class))))
                 .list();
         Head h = head.get();
-        // Rows are read unordered: the database collation is not Java's String order, which CatalogDiff uses, so sort
+        // Units, rules and runs are read unordered (candidates by their stored ordinal): the database collation is not Java's String order, which CatalogDiff uses, so sort
         // exactly as it does.
         units = units.stream().sorted(Comparator.comparing(DiffUnitRow::locator)).toList();
         rules = rules.stream().sorted(Comparator.comparing(DiffRuleRow::unitLocator)).toList();
-        candidates = candidates.stream().sorted(Comparator.comparing(DiffCandidate::kind)
-                .thenComparing(c -> String.join("\u0000", c.removedLocators()))
-                .thenComparing(c -> String.join("\u0000", c.addedLocators()))).toList();
         runs = runs.stream().sorted(Comparator.comparing((DiffRunRow r) -> r.side().equals("BEFORE") ? 0 : 1)
                 .thenComparing(r -> r.runId().toString())).toList();
         return Optional.of(new StoredDiff(h.header(), h.normalizerVersion(),
