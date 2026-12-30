@@ -50,12 +50,12 @@ final class CarryForwardData {
             return Set.of();
         }
         return Set.copyOf(jdbc.sql("""
-                        select d.base_proposal_id from comply.rule_carry_decision d
-                        join comply.catalog_version v on v.draft_id = d.draft_id
-                        where d.base_proposal_id = any(:p)
-                          and d.decision = 'RETIRE'
-                          and d.decided_at = (select max(d2.decided_at) from comply.rule_carry_decision d2
-                                              where d2.draft_id = d.draft_id and d2.unit_locator = d.unit_locator)""")
+                        select e.base_proposal_id from (
+                            select distinct on (d.draft_id, d.unit_locator) d.base_proposal_id, d.decision
+                            from comply.rule_carry_decision d
+                            join comply.catalog_version v on v.draft_id = d.draft_id
+                            order by d.draft_id, d.unit_locator, d.decided_at desc, d.decision_id desc) e
+                        where e.decision = 'RETIRE' and e.base_proposal_id = any(:p)""")
                 .param("p", base.stream().map(BaseRule::proposalId).distinct().toArray(UUID[]::new))
                 .query(UUID.class).list());
     }

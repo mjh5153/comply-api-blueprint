@@ -62,7 +62,7 @@ class JdbcCarryForwardPublicationIT {
      */
     @Test
     @Tag("RKG-24")
-    void RKG24_aRuleRetiredWhileItsRunStayedIsNotResurrected() {
+    void RKG24_aRuleRetiredWhileItsRunStayedIsDroppedQuietly() {
         ScenarioWorld w = new ScenarioWorld(DB);
         w.run("a1", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"));
         w.propose("a1", "nist:ac-1", ScenarioWorld.baseline("LOW"), "nist:ac-1");
@@ -82,32 +82,24 @@ class JdbcCarryForwardPublicationIT {
         assertThat(w.carryInputs("b1").baseRules()).extracting(r -> r.runId()).contains(w.runId("a1"));
         assertThat(w.carryInputs("b1").retiredProposals()).doesNotContain(w.proposalId("a1", "nist:ac-1"));
 
-        try {
-            UUID ruleId = DB.admin().sql("select rule_id from comply.catalog_rule where ruleset_version_id = :r"
-                            + " and unit_locator = :l").param("r", a.rulesetVersionId().value())
-                    .param("l", w.loc("nist:ac-1")).query(UUID.class).single();
-            DB.admin().sql("""
-                            insert into comply.rule_carry_decision (decision_id, draft_id, unit_locator, base_rule_id,
-                                base_proposal_id, base_hash, decision, reason, subject_ref, role, decided_at)
-                            values (:id, :draft, :locator, :rule, :proposal, :hash, 'RETIRE', 'RULE_NO_LONGER_SUPPORTED',
-                                'it-reviewer', 'CATALOG_REVIEWER', :at)""")
-                    .param("id", UUID.randomUUID()).param("draft", w.draftId("a1")).param("locator", w.loc("nist:ac-1"))
-                    .param("rule", ruleId).param("proposal", w.proposalId("a1", "nist:ac-1"))
-                    .param("hash", "sha256:" + "0".repeat(64)).param("at", OffsetDateTime.now()).update();
+        UUID ruleId = DB.admin().sql("select rule_id from comply.catalog_rule where ruleset_version_id = :r"
+                        + " and unit_locator = :l").param("r", a.rulesetVersionId().value())
+                .param("l", w.loc("nist:ac-1")).query(UUID.class).single();
+        DB.admin().sql("""
+                        insert into comply.rule_carry_decision (decision_id, draft_id, unit_locator, base_rule_id,
+                            base_proposal_id, base_hash, decision, reason, subject_ref, role, decided_at)
+                        values (:id, :draft, :locator, :rule, :proposal, :hash, 'RETIRE', 'RULE_NO_LONGER_SUPPORTED',
+                            'it-reviewer', 'CATALOG_REVIEWER', :at)""")
+                .param("id", UUID.randomUUID()).param("draft", w.draftId("a1")).param("locator", w.loc("nist:ac-1"))
+                .param("rule", ruleId).param("proposal", w.proposalId("a1", "nist:ac-1"))
+                .param("hash", "sha256:" + "0".repeat(64)).param("at", OffsetDateTime.now()).update();
 
-            assertThat(w.carryInputs("b1").retiredProposals()).containsExactly(w.proposalId("a1", "nist:ac-1"));
-            ReviewResult b = w.release("b1");
-            assertThat(b.outcome()).isEqualTo(ReviewOutcome.FAILED);
-            assertThat(b.findings()).contains(FindingCode.RETIRED_RULE_RESURRECTION);
-            assertThat(b.rulesetVersionId()).isNull();
-        } finally {
-            // The RETIRE row is append-only and the guard reads it for every later publication in the shared
-            // database while a1's run is a catalog member, so replace the run: a2 re-publishes the request with an
-            // accepted rule at the same unit.
-            w.run("a2", "part-a", ScenarioWorld.control("nist:ac-1", "Access policy"));
-            w.propose("a2", "nist:ac-1", ScenarioWorld.baseline("LOW"), "nist:ac-1");
-            w.accept("a2", "nist:ac-1");
-            assertThat(w.released("a2").outcome()).isEqualTo(ReviewOutcome.SUCCEEDED);
-        }
+        assertThat(w.carryInputs("b1").retiredProposals()).containsExactly(w.proposalId("a1", "nist:ac-1"));
+        ReviewResult b = w.release("b1");
+        assertThat(b.findings()).isEmpty();
+        assertThat(b.outcome()).isEqualTo(ReviewOutcome.SUCCEEDED);
+        assertThat(w.ruleOrigins(b.rulesetVersionId().value())).as("a1's retired rule is not in the ruleset")
+                .noneMatch(o -> o.startsWith("nist:ac-1="));
+        assertThat(w.ruleOrigins(b.rulesetVersionId().value())).contains("nist:si-1=ACCEPTED");
     }
 }

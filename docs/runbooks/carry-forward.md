@@ -198,19 +198,17 @@ the publisher computes those with `CarryForwardPlan`, the same plan validation r
 
 ## Retired rules are not carried again (RKG-24)
 
-A rule that a reviewer retired must not come back by a later carry. Publication and validation now refuse to carry a
-base rule when its originating proposal has an effective `RETIRE` decision (the latest decision on that unit in the
-draft) in a draft that was published, and the unit is still in the catalog. The finding is `RETIRED_RULE_RESURRECTION`, shown by validation and returned by a
-refused publication, and the unit is named in the draft's findings.
+A rule that a reviewer retired must not come back by a later carry. Publication and validation leave out a base rule
+when its originating proposal has an effective `RETIRE` decision (the latest decision on that unit in the draft, ties
+broken by decision id) in a draft that was published. The rule is dropped quietly: there is no finding, the
+publication is not refused, and the rule needs no keep or retire decision. The stored diff of that publication shows
+the rule as removed.
 
 What the reviewer does:
 
 - **To bring the rule back deliberately:** accept a new rule for the unit on the draft. A new accepted rule is not a
-  carry, so the guard does not apply to it.
-- **To leave it retired:** have no rule for the unit. The finding does not clear by itself: it remains, and blocks
-  the publication, until the unit leaves the catalog (a later run without the unit), because the old rule is still
-  the base rule and is still retired. Plainly: there is no "confirm it stays retired" decision; a retired unit that
-  stays in the catalog with no new rule keeps the finding.
+  carry, so it is planned as usual and takes precedence.
+- **To leave it retired:** do nothing. The retire stands until a new rule is accepted for the unit.
 
 The guard reads decisions of published drafts only, so a `RETIRE` that was never published does not trigger it. A unit
 that has left the catalog is `REMOVED_WITH_UNIT` as before and raises no finding.

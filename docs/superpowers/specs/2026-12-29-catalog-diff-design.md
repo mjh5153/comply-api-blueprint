@@ -151,7 +151,6 @@ Size: Parts 160/162/164 are about 1–2k units; only changed units get rows.
   content hash. No database, no clock, order-independent.
 - `PublicationService` computes the diff after the carry-forward plan, against the current published version, and
   passes it to the publication repository.
-- `RETIRED_RULE_RESURRECTION` appended to `FindingCode` (§11).
 
 ### comply-adapters (JDBC)
 - The publication repository writes the five tables in the publish transaction through the publisher pool.
@@ -193,8 +192,12 @@ rule of a run while the run stayed in the catalog, a later publication would rea
 older ruleset and carry them as `CARRIED_IDENTICAL`.
 
 Guard: when building base rules, a base rule whose `proposal_id` has a `RETIRE` row in `rule_carry_decision` for a
-draft that reached `PUBLISHED` is excluded from carry-forward and produces the plan finding
-`RETIRED_RULE_RESURRECTION`, which refuses the publication until a reviewer accepts a new rule for that locator.
+draft that reached `PUBLISHED` is excluded from carry-forward: it is not planned into the new ruleset, and there is no finding and no refusal. The
+reviewer's retire stands until someone accepts a new rule for that locator (an accepted rule at the locator already
+takes precedence over a base rule). The excluded rule is in no plan count and needs no carry decision.
+
+2026-12-30 owner decision: exclude quietly instead of refusing (the first design raised a finding that refused every
+later publication of any request while the unit stayed in the catalog).
 
 This uses the carry decisions directly, not the diff tables, so it is correct before the backfill runs and cannot
 mistake a pre-V15 drop for a retire.
@@ -215,7 +218,7 @@ mistake a pre-V15 drop for a retire.
 Unit (comply-core): each change kind, moved/reordered, `FORMAT_ONLY` vs `TEXT_CHANGED`, unknown body shape, first
 publication, source removed; renumber, ordered split, merge, ambiguous many-to-many; future, unknown and back-dated
 effective dates; order-independence of rows and `content_hash`; identical copy and dropped stale copy produce no rows;
-`TextNormalizer` fixed vectors pinned to version 1; `CarryForwardPlanTest` for `RETIRED_RULE_RESURRECTION`.
+`TextNormalizer` fixed vectors pinned to version 1; `CarryForwardPlanTest` for the quiet exclusion of a retired rule (§11).
 
 Integration (Testcontainers): one diff per publication with counts equal to rows; forced diff-write failure publishes
 nothing; deferred trigger refuses a version without a diff; append-only on all five tables; grants; two concurrent

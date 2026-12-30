@@ -1,5 +1,7 @@
 # Catalog and ruleset diff (RKG-1) Implementation Plan
 
+> 2026-12-30 owner decision: RKG-24 now excludes a retired rule quietly instead of refusing; `RETIRED_RULE_RESURRECTION` was removed. Task 4 and the V16/R16 text below describe the superseded first design.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Every publication stores, in its own transaction, an immutable deterministic diff between the catalog and
@@ -48,7 +50,7 @@ generated web types (`web/`).
 | RKG-21 | Diff tables append-only, grants, R16 refuses after a PUBLISH diff | 1 |
 | RKG-22 | Operator preview (read-only) and stored-diff read endpoints | 6 |
 | RKG-23 | Idempotent operator backfill, audited | 7 |
-| RKG-24 | Carry-forward refuses a base rule with an effective RETIRE decision in a published draft (`RETIRED_RULE_RESURRECTION`) | 4 |
+| RKG-24 | Carry-forward excludes, quietly (no finding, no refusal; owner decision 2026-12-30), a base rule with an effective RETIRE decision in a published draft | 4 |
 | RKG-25 | Eval `diff-0NN` cases scored exactly, each with a human significance tag | 8 |
 
 ### Planning clarifications of the spec (bind every task)

@@ -50,7 +50,7 @@ curl -sS -X POST https://<api-host>/v1/admin/catalog-drafts/<draftId>/validate \
    Success: `{"draftId":"<draftId>","state":"VALIDATED","version":1,"outcome":"SUCCEEDED","findings":[]}`.
    A failed validation still returns 200, with `"outcome":"FAILED"`, the state unchanged and the
    findings listed (`RUN_NOT_SUCCEEDED`, `UNIT_SCHEMA_INVALID`, `LOCATOR_MISSING`,
-   `DUPLICATE_CITATION`, `CURRENT_CONFLICT`, `CARRY_DECISION_MISSING`, `RULE_UNIT_AMBIGUOUS`, `STALE_COPY`, `RETIRED_RULE_RESURRECTION`).
+   `DUPLICATE_CITATION`, `CURRENT_CONFLICT`, `CARRY_DECISION_MISSING`, `RULE_UNIT_AMBIGUOUS`, `STALE_COPY`).
    The last four are explained in `docs/runbooks/carry-forward.md`. The failed check is recorded as a review decision.
    Fix the cause (a new normalization run makes a new draft) or reject the draft.
 

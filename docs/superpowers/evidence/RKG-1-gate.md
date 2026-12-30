@@ -5,15 +5,15 @@
 - Runbook: `docs/runbooks/catalog-diff.md` (and `docs/runbooks/carry-forward.md`, "Retired rules are not carried again")
 - Branch: `rkg-1-catalog-diff`, worktree `.claude/worktrees/rkg-1`. Everything here is local. Nothing was pushed, planned, applied or deployed, no Google Cloud call was made, and no query was run against a deployed database.
 
-## 1. Status: NOT GREEN
+## 1. Status: GREEN (default order)
 
-`./mvnw -q verify` does **not** exit 0 on this branch. Four tests of `JdbcCarryDecisionRepositoryIT` fail with
-`release of a1 did not publish: FAILED [RETIRED_RULE_RESURRECTION]`, and `TraceabilityIT` fails because of them
-(rule 6: RKG-03, RKG-06 and RKG-08 are IMPLEMENTED but their tests failed). They fail the same way on commit
-`115f8b9` (HEAD before this task) in a clean checkout, so they predate this task. Cause, not fixed here: the RKG-24
-guard reads a retired base rule for as long as its unit stays in the catalog, and `RKG03_aNewerRetireSupersedesAnOlderKeep`
-retires a rule on a unit that stays, so later drafts in the same shared test database get the finding.
-Everything else passed: no other failure in any module.
+`./mvnw -q verify` exits 0 on this branch, including `TraceabilityIT` and `ArchitectureTest`. The earlier red build
+(four `JdbcCarryDecisionRepositoryIT` tests failing with `RETIRED_RULE_RESURRECTION`, and `TraceabilityIT` rule 6 as a
+knock-on) came from the RKG-24 guard refusing every later publication once a reviewer retired a rule whose unit stayed
+in the catalog. Owner decision 2026-12-30: exclude quietly instead of refusing. A base rule whose proposal has an
+effective `RETIRE` in a published draft is now left out of carry-forward with no finding and no refusal, and
+`RETIRED_RULE_RESURRECTION` no longer exists. One known limit: in `-Dfailsafe.runOrder=reversealphabetical` the two
+classes in section 6 still fail (a shared-database order dependence unrelated to the guard).
 
 ## 2. Commits
 
@@ -21,7 +21,7 @@ Everything else passed: no other failure in any module.
 -` `d0fe7ac Backfill catalog diffs for published history
 -` `84cc8e7 Name the published version in a preview refusal and refuse a preview that straddles a publication
 -` `7728a52 Serve catalog diff previews and stored diffs to operators
--` `0226934 Refuse to carry a rule a reviewer retired
+-` `0226934 Refuse to carry a rule a reviewer retired (later changed to exclude quietly)
 -` `117799c Store the catalog diff in each publication
 -` `8ce9586 Prove the stored diff re-sort with locators the database orders differently
 -` `e21a333 Read stored diff rows back in the core's String order
@@ -31,19 +31,18 @@ Everything else passed: no other failure in any module.
 
 ## 3. Java: `cd platform && ./mvnw -q verify`
 
-Run with `-Dmaven.test.failure.ignore=true` so every module ran past the failing IT (without it the build stops at
-comply-adapters, exit 1). Exit 0 with that flag; real exit without it: 1. Counts (surefire unit / failsafe integration), from the last run:
+Exit 0 (no `-Dmaven.test.failure.ignore`). Counts (surefire unit / failsafe integration, 0 failures everywhere):
 
 | Module | Unit | Integration |
 |---|---|---|
-| comply-core | 320 | - |
-| comply-adapters | 196 | 202 (4 failures, all `JdbcCarryDecisionRepositoryIT`) |
+| comply-core | 321 | - |
+| comply-adapters | 196 | 202 |
 | comply-observability | 10 | - |
 | comply-api | 35 | 140 |
 | comply-ingestion | 5 | 25 |
 | comply-scan-worker | 10 | 20 |
 | comply-crawler-perf | 48 | 2 |
-| comply-traceability-check | 101 | 1 (`TraceabilityIT`: fails only on the rule 6 lines above) |
+| comply-traceability-check | 101 | 1 (`TraceabilityIT` passes) |
 
 Fixed in this task so the check could run: `Phase`/`SpecRegister` did not know phase `RKG-1`; the extra `@Tag`s on
 `JdbcCatalogDiffPublicationIT.RKG16_theStoredDiffEqualsARecomputation` broke rule 4.
@@ -62,9 +61,9 @@ Fixed in this task so the check could run: `Phase`/`SpecRegister` did not know p
 
 ## 6. Order check: `-Dfailsafe.runOrder=reversealphabetical`
 
-Run for `comply-adapters` and `comply-api` (with `-Dmaven.test.failure.ignore=true`; recorded, not fixed). Both: 202 integration tests in comply-adapters, 10 failures: `JdbcCarryDecisionRepositoryIT` 8 of 9 (4 in default order) and `JdbcCarryForwardPublicationIT` 2 of 3. `RegulatoryIntelligenceEvalIT` passed in this order.
+`./mvnw -q -pl comply-adapters -am verify -Dfailsafe.runOrder=reversealphabetical -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`: exit 1; 202 integration tests in comply-adapters, 10 failures: `JdbcCarryDecisionRepositoryIT` 8 of 9 and `JdbcCarryForwardPublicationIT` 2 of 3, the same counts as before the fix. The failure is now `release of a1 did not publish: FAILED [RULE_UNIT_AMBIGUOUS]`, not the retired-rule finding: in this order other classes' runs stay in the shared database with the same locators, so a1's request meets more than one base rule per unit. Not caused by the guard; not chased. Default order is green.
 
 ## 7. Open items
 
-1. Decide how the RKG-24 guard and `JdbcCarryDecisionRepositoryIT` should coexist (above); until then the build is red.
+1. Reverse-alphabetical order still fails 10 integration tests (section 6): test isolation in the shared database, not product behaviour.
 2. Dev rollout order is in the runbook (backup, push, backfill once, read one diff). Not run.

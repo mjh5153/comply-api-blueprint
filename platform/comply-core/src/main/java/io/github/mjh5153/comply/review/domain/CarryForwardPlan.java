@@ -91,7 +91,9 @@ public record CarryForwardPlan(List<PlannedRule> rules, List<CarryUnit> decision
                 continue;
             }
             if (in.retiredProposals().contains(r.proposalId())) {
-                findings.add(FindingCode.RETIRED_RULE_RESURRECTION); // RKG-24: never carry a retired rule again
+                // RKG-24 (owner decision 2026-12-30): a reviewer's retire stands. The rule is dropped quietly: no
+                // finding, not planned, and in no count (it is neither a fresh RETIRE needing a decision nor a removed
+                // unit). An accepted rule at the locator already took precedence above.
                 continue;
             }
             Map<String, CatalogUnit> old = ownView(r, oldCatalog, oldByRun);

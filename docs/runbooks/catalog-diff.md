@@ -119,9 +119,7 @@ curl -sS -X POST https://<api-host>/v1/admin/catalog-diffs/backfill -H "Authoriz
   stored history that cannot be recomputed from the then-current catalog. Roll forward instead: fix the code and
   deploy it. Before the first publication after V16, R16 plus the previous image digests rolls back cleanly.
 - Backfilled diffs do not block R16: they can be recomputed, and R16 drops them with the tables.
-- R16 also takes `RETIRED_RULE_RESURRECTION` out of the allowed findings. If a validation already recorded it, the
-  constraint is restored `NOT VALID` (stored rows keep the code, new rows are checked against the old list); otherwise
-  it is validated, as for R15.
+- V16 does not change the allowed findings list, so R16 does not either.
 
 ## Dev rollout order
 

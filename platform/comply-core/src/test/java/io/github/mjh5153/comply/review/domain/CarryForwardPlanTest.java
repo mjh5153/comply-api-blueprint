@@ -366,17 +366,35 @@ class CarryForwardPlanTest {
                 in.decisions(), retired);
     }
 
-    /** RKG-24: a base rule whose proposal a reviewer retired in a published draft is not carried again. */
+    /** RKG-24 (owner decision 2026-12-30): a rule a reviewer retired in a published draft is dropped quietly. */
     @Test
     @Tag("RKG-24")
-    void RKG24_aRetiredRuleReadByLookBackRefusesThePlan() {
+    void RKG24_aRetiredRuleReadByLookBackIsExcludedWithoutAFindingOrACount() {
         BaseRule retired = rule("a/1", OLD_A, "a/1");
         CarryForwardPlan plan = CarryForwardPlan.of(withRetired(inputs(
                 List.of(unit("a/1", NEW_A, "a1"), unit("a/2", NEW_A, "a2")),
                 List.of(retired, rule("b/1", RUN_B, "b/1")), List.of(), List.of()), Set.of(retired.proposalId())));
 
-        assertThat(plan.findings()).containsExactly(FindingCode.RETIRED_RULE_RESURRECTION);
+        assertThat(plan.findings()).isEmpty();
         assertThat(plan.rules()).extracting(PlannedRule::unitLocator).containsExactly("b/1");
+        assertThat(plan.pending()).isEmpty();
+        assertThat(plan.decisionUnits()).isEmpty();
+        assertThat(plan.counts().retired()).isZero();
+        assertThat(plan.counts().removedWithUnit()).isZero();
+    }
+
+    @Test
+    @Tag("RKG-24")
+    void RKG24_aRetiredRuleWhoseUnitChangedNeedsNoDecisionAndIsStillExcluded() {
+        BaseRule retired = rule("a/1", OLD_A, "a/1");
+        CarryForwardPlan plan = CarryForwardPlan.of(withRetired(inputs(
+                List.of(unit("a/1", NEW_A, "a1-changed")), List.of(retired), List.of(), List.of()),
+                Set.of(retired.proposalId())));
+
+        assertThat(plan.findings()).doesNotContain(FindingCode.CARRY_DECISION_MISSING);
+        assertThat(plan.findings()).isEmpty();
+        assertThat(plan.rules()).isEmpty();
+        assertThat(plan.pending()).isEmpty();
     }
 
     @Test

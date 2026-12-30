@@ -14,9 +14,6 @@ describe('labels', () => {
     expect(proposalStatusLabel('AI_PROPOSED')).toBe('Awaiting review');
     expect(validationFindingLabel('PROPOSAL_UNDECIDED')).toBe('Some AI proposals are not decided yet');
     expect(validationFindingLabel('STALE_COPY')).toBe('This copy no longer matches the crawler text');
-    expect(validationFindingLabel('RETIRED_RULE_RESURRECTION')).toBe(
-      'A retired rule would come back; accept a new rule for this unit',
-    );
     expect(actionLabel('PUBLISH')).toBe('Publish draft');
   });
 
